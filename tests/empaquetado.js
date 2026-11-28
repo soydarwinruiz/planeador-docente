@@ -15,15 +15,25 @@ const path = require('path');
   const errores = [];
   w.on('pageerror', (e) => errores.push(e.message));
   await w.waitForFunction(() => typeof S !== 'undefined' && S, null, { timeout: 60000 });
-  const r = await w.evaluate(async () => {
+  const r = await w.evaluate(async (enWindows) => {
     cerrarModal();
     S.config.institucion = 'IE Empaquetada';
     guardar(); await new Promise((ok) => setTimeout(ok, 600)); await cadenaGuardado;
     for (const v of Object.keys(RENDERS).filter((k) => !k.endsWith('_despues'))) ir(v, {});
+    S.config.voz = { proveedor: 'gemini', modelo: 'modelo-de-prueba' }; // configuración anterior a la elección de modo
+    ir('configuracion', {});
+    const selectorVoz = document.getElementById('voz-modo');
+    if (selectorVoz?.value !== (enWindows ? 'windows' : 'ia')) throw new Error('Modo de dictado predeterminado incorrecto');
+    if (typeof api.activarDictadoWindows !== 'function') throw new Error('Falta la integración con el dictado de Windows');
+    selectorVoz.value = 'ia';
+    selectorVoz.dispatchEvent(new Event('change', { bubbles: true }));
+    if (modoVoz() !== 'ia' || proveedorVoz() !== 'gemini' || S.config.voz.modelo !== 'modelo-de-prueba') {
+      throw new Error('No se conservó el proveedor de transcripción al elegir dictado con IA');
+    }
     const ial = await api.iaLocalEstado(); // el módulo de la IA local va en el instalador
     if (!ial || !ial.modelos) throw new Error('La IA local no responde en el programa empaquetado');
     return { version: (await api.infoVersion()).version, empaquetado: !!(await api.infoVersion()).instalada || !!(await api.infoVersion()).portable };
-  });
+  }, process.platform === 'win32');
   await app.close();
   if (!fs.existsSync(path.join(dir, 'tiza.db'))) throw new Error('No se creó la base de datos');
   // Windows: las bibliotecas de Visual C++ para el motor de la IA local van en el instalador

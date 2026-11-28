@@ -1,7 +1,7 @@
 {
   "name": "planeador-docente",
   "productName": "Tiza",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Tiza: planeador y asistente del docente para educación básica y media (Colombia, grados 1.° a 11.°)",
   "main": "main.js",
   "author": "DocenTech",
@@ -27,6 +27,7 @@
       "pagina-celular.html",
       "exportar-word.js",
       "ia.js",
+      "dictado-windows.js",
       "ia-local.js",
       "src/**/*",
       "package.json",

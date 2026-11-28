@@ -1,8 +1,12 @@
 // ================= Dictado por voz =================
-// Botón 🎤 junto al campo de texto activo. Graba, convierte a WAV y lo transcribe con OpenAI, Gemini o un servicio compatible.
+// Botón 🎤 junto al campo de texto activo. Abre el dictado de Windows o transcribe con un servicio de IA.
 
 const voz = { campo: null, grabando: false, rec: null, trozos: [], stream: null, inicio: 0, timer: null };
 function vozActiva() { return S?.config?.voz?.activo !== false; }
+function modoVoz() {
+  if (!api.dictadoWindowsDisponible) return 'ia';
+  return S.config.voz?.modo === 'ia' ? 'ia' : 'windows';
+}
 function proveedorVoz() {
   const ia = S.config.ia || {}, v = S.config.voz || {};
   if (v.proveedor && v.proveedor !== 'auto') return v.proveedor;
@@ -17,7 +21,7 @@ function botonVoz() {
   let b = document.getElementById('boton-voz');
   if (!b) {
     b = document.createElement('button');
-    b.id = 'boton-voz'; b.type = 'button'; b.title = 'Dictar por voz (Ctrl + Shift + D)';
+    b.id = 'boton-voz'; b.type = 'button';
     b.addEventListener('mousedown', (e) => e.preventDefault()); // no quitar el foco del campo
     b.addEventListener('click', alternarDictado);
     document.documentElement.appendChild(b); // fuera del <body> para no heredar el zoom de la letra
@@ -31,6 +35,7 @@ function ubicarBotonVoz() {
   b.style.display = 'flex';
   b.style.top = `${r.top + 4}px`;
   b.style.left = `${r.right - 34}px`;
+  b.title = (modoVoz() === 'windows' ? 'Dictado de Windows' : 'Dictado con IA') + ' (Ctrl + Shift + D)';
   b.className = voz.grabando ? 'grabando' : voz.procesando ? 'procesando' : '';
   b.innerHTML = voz.grabando ? `⏹ <span>${Math.floor((Date.now() - voz.inicio) / 1000)} s</span>` : voz.procesando ? '<span class="cargando"></span>' : '🎤';
 }
@@ -40,11 +45,28 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', () => setTimeout(() => { if (!voz.grabando && !voz.procesando && !campoDictable(document.activeElement)) { voz.campo = null; ubicarBotonVoz(); } }, 150));
 document.addEventListener('scroll', () => ubicarBotonVoz(), true);
 window.addEventListener('resize', () => ubicarBotonVoz());
-document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd' && (voz.grabando || campoDictable(document.activeElement))) { e.preventDefault(); alternarDictado(); } });
+document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd' && (voz.grabando || campoDictable(document.activeElement))) { e.preventDefault(); if (!e.repeat) alternarDictado(); } });
 
 async function alternarDictado() {
   if (voz.procesando) return;
   if (voz.grabando) return detenerDictado();
+  const campo = voz.campo;
+  if (!vozActiva() || !campoDictable(campo) || !document.body.contains(campo)) return;
+  if (modoVoz() === 'windows') {
+    campo.focus({ preventScroll: true });
+    voz.procesando = true;
+    ubicarBotonVoz();
+    try {
+      const r = await api.activarDictadoWindows();
+      if (!r.ok) aviso(r.error, 'error');
+    } catch {
+      aviso('No se pudo activar el dictado. Con el cursor en el campo, pulsa Windows + H.', 'error');
+    } finally {
+      voz.procesando = false;
+      ubicarBotonVoz();
+    }
+    return;
+  }
   if (!proveedorVoz()) return ayudaDictado();
   try {
     voz.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -117,15 +139,24 @@ function ayudaDictado() {
 }
 function tarjetaVoz() {
   const v = S.config.voz || {};
+  const modo = modoVoz();
   const p = proveedorVoz();
   return `<div class="tarjeta" id="tarjeta-voz"><h2>🎤 Dictado por voz</h2>
-    <p class="ayuda">Al escribir en cualquier campo aparece el botón 🎤: púlsalo, habla y vuelve a pulsarlo. También con <b>Ctrl + Shift + D</b>. El audio se envía al servicio elegido solo para transcribirlo.</p>
-    <div class="rejilla r3" style="align-items:end">
+    <p class="ayuda">Pulsa 🎤 junto al campo o usa <b>Ctrl + Shift + D</b>. ${modo === 'windows'
+      ? 'Windows abre su panel de dictado y escribe en el campo activo. Controla el micrófono desde ese panel.'
+      : 'Habla y vuelve a pulsar para terminar. Tiza envía el audio al servicio de transcripción elegido.'}</p>
+    <div class="rejilla r2" style="align-items:end">
       <div class="campo"><label><input type="checkbox" ${v.activo !== false ? 'checked' : ''} onchange="S.config.voz={...(S.config.voz||{}),activo:this.checked};guardar()"> Mostrar el botón 🎤</label></div>
+      <div class="campo"><label for="voz-modo">Modo de dictado</label><select id="voz-modo" onchange="S.config.voz={...(S.config.voz||{}),modo:this.value};guardar();render()">
+        <option value="windows" ${modo === 'windows' ? 'selected' : ''} ${api.dictadoWindowsDisponible ? '' : 'disabled'}>Dictado de Windows (Windows + H)</option>
+        <option value="ia" ${modo === 'ia' ? 'selected' : ''}>Dictado con IA</option>
+      </select></div>
+    </div>
+    ${modo === 'ia' ? `<div class="rejilla r2" style="align-items:end">
       <div class="campo"><label>Servicio de transcripción</label><select onchange="S.config.voz={...(S.config.voz||{}),proveedor:this.value};guardar();render()">
         ${[['auto', 'Automático (según tus claves)'], ['openai', 'OpenAI'], ['gemini', 'Gemini (Google)'], ['compatible', 'Servicio compatible (p. ej. Groq)']].map(([k, t]) => `<option value="${k}" ${(v.proveedor || 'auto') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="campo"><label>Modelo (opcional)</label><input value="${esc(v.modelo || '')}" placeholder="${p === 'gemini' ? 'gemini-flash-latest' : p === 'compatible' ? 'whisper-large-v3' : 'gpt-4o-mini-transcribe'}" onchange="S.config.voz={...(S.config.voz||{}),modelo:this.value.trim()};guardar()"></div>
     </div>
     <p class="ayuda">${p ? `✔ Se usará <b>${{ openai: 'OpenAI', gemini: 'Gemini', compatible: 'el servicio compatible' }[p]}</b>.` : '⚠ No hay una clave de OpenAI ni de Gemini. Agrégala en la tarjeta de Inteligencia artificial (puedes tener varias claves y usar otra para las sugerencias).'}
-    Alternativa gratuita: <b>Windows + H</b> (dictado de Windows).</p></div>`;
+    </p>` : ''}</div>`;
 }

@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { generarDocxInforme, generarDocxTabla, generarDocxComunicados, generarDocxPrueba, generarDocxPlaneacion, generarDocxMalla, generarDocxPlanArea, generarDocxPlanPeriodo, generarDocxPlanAula, generarDocxProgramacion, generarDocxApoyo, generarDocxPiar } = require('./exportar-word');
 const { sugerirConIA, transcribirAudio, listarModelos } = require('./ia');
+const { abrirDictadoWindows } = require('./dictado-windows');
 const { iniciarActualizaciones } = require('./actualizaciones');
 const { iniciarAplicacionMovil, detenerAplicacionMovil } = require('./servidor-aula');
 
@@ -454,6 +455,20 @@ ipcMain.handle('tabla:abrir', async () => {
     if (!filas.length) return { ok: false, error: 'El archivo está vacío.' };
     return { ok: true, nombre: path.basename(filePaths[0]), filas };
   } catch (e) { return { ok: false, error: 'No se pudo leer el archivo: ' + e.message + ' (si es .xls antiguo, guárdalo como .xlsx o .csv).' }; }
+});
+
+// ---------- Dictado por voz ----------
+ipcMain.handle('voz:windows', async (e) => {
+  if (process.platform !== 'win32') return { ok: false, error: 'El dictado del sistema está disponible en Windows.' };
+  if (!ventana || e.sender !== ventana.webContents || e.senderFrame !== e.sender.mainFrame || !ventana.isFocused() || estaBloqueado()) {
+    return { ok: false, error: 'Selecciona un campo de texto en Tiza e inténtalo de nuevo.' };
+  }
+  try {
+    await abrirDictadoWindows(ventana);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'No se pudo activar el dictado. Con el cursor en el campo, pulsa Windows + H.' };
+  }
 });
 
 // ---------- IA ----------

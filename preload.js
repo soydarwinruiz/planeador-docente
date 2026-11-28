@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('api', {
   guardarCSV: (nombre, contenido) => ipcRenderer.invoke('csv:guardar', { nombre, contenido }),
   sugerirIA: (payload) => ipcRenderer.invoke('ia:sugerir', payload),
   abrirTabla: () => ipcRenderer.invoke('tabla:abrir'),
+  dictadoWindowsDisponible: process.platform === 'win32',
+  activarDictadoWindows: () => ipcRenderer.invoke('voz:windows'),
   transcribir: (d) => ipcRenderer.invoke('ia:transcribir', d),
   modelosIA: (d) => ipcRenderer.invoke('ia:modelos', d),
   iaLocalEstado: () => ipcRenderer.invoke('ialocal:estado'),
