@@ -500,7 +500,22 @@ ipcMain.handle('voz:windows', async (e) => {
 });
 
 // ---------- IA ----------
-ipcMain.handle('ia:sugerir', async (_e, payload) => sugerirConIA(payload));
+let solicitudLocal = null;
+ipcMain.handle('ia:sugerir', async (evento, payload) => {
+  if (payload.ia?.proveedor !== 'local') return sugerirConIA(payload);
+  if (solicitudLocal) return { ok: false, error: 'Ya hay una solicitud de IA local en curso. Espera o cancélala.' };
+  const control = new AbortController();
+  solicitudLocal = control;
+  const enviar = (estado) => {
+    if (!evento.sender.isDestroyed()) evento.sender.send('ialocal:solicitud', estado);
+  };
+  try {
+    const resultado = await sugerirConIA(payload, { signal: control.signal, informar: (fase) => enviar({ fase }) });
+    enviar({ terminado: true, fase: control.signal.aborted ? 'Solicitud cancelada' : resultado.ok ? 'Respuesta lista' : resultado.error });
+    return resultado;
+  } finally { solicitudLocal = null; }
+});
+ipcMain.handle('ialocal:cancelarSolicitud', () => solicitudLocal?.abort());
 ipcMain.handle('ia:transcribir', async (_e, payload) => transcribirAudio(payload));
 // IA local (motor y modelo descargados una vez; funciona sin internet)
 const iaLocal = require('./ia-local');

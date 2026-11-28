@@ -26,8 +26,14 @@ const MODELO = 'Qwen3-0.6B-Q8_0.gguf';
     assert.ok(est.instalado, 'no quedó instalada');
     assert.strictEqual(await w.evaluate(() => S.config.ia.proveedor), 'local');
     // Probar conexión y generar una planeación real con el motor local
+    await w.evaluate(() => {
+      window.fasesDePrueba = [];
+      api.alEstadoSolicitudLocal(({ fase }) => window.fasesDePrueba.push(fase));
+    });
     const prob = await w.evaluate(() => api.sugerirIA({ ia: S.config.ia, tarea: 'prueba', contexto: '' }));
     assert.ok(prob.ok, 'probar conexión: ' + prob.error);
+    await w.waitForFunction(() => window.fasesDePrueba.includes('Respuesta lista'));
+    assert.ok(await w.evaluate(() => window.fasesDePrueba.some((f) => f.startsWith('Generando la respuesta'))), 'faltó el avance real de la generación');
     const id = await w.evaluate(() => {
       nuevaPlaneacion(); document.getElementById('m-titulo').value = 'Fracciones equivalentes'; crearPlaneacion(); cerrarModal();
       return S.planeaciones.at(-1).id;

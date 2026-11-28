@@ -607,7 +607,7 @@ async function ejecutarIAPlanArea(id) {
   const contexto = [`Área: ${nombreArea(p.areaId)}`, p.asignaturas ? `Asignaturas: ${p.asignaturas}` : '', `Grados: ${gradosDeArea(p.areaId).map((g) => g + '°').join(', ')} (Colombia)`,
     S.config.municipio ? `Municipio: ${S.config.municipio}` : '', extra ? `Contexto: ${extra}` : ''].filter(Boolean).join('\n');
   const btn = document.getElementById('m-ia-btn');
-  btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Generando… (puede tardar un minuto)';
+  btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Generando…';
   const r = await api.sugerirIA({ ia: S.config.ia, contexto, tarea: 'planArea', campos });
   if (!document.getElementById('m-ia-btn')) return;
   if (!r.ok) {

@@ -475,3 +475,6 @@ details.semana[open] > summary::after { content: ' ⌄'; }
 .ia-modelo { margin-top: 4px; }
 .ia-modelo select optgroup { font-style: normal; color: var(--texto-suave, #667); }
 @media (max-width: 900px) { .ia-fila { grid-template-columns: 1fr; } }
+
+#estado-solicitud-local { position: fixed; z-index: 9500; bottom: 12px; right: 12px; width: min(330px, 88vw); margin: 0; overflow-wrap: anywhere; }
+#estado-solicitud-local[hidden] { display: none; }

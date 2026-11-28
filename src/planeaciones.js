@@ -584,7 +584,7 @@ async function ejecutarIA(id) {
 
   const btn = document.getElementById('m-ia-btn');
   btn.disabled = true;
-  btn.innerHTML = '<span class="cargando"></span> Generando… (puede tardar un minuto)';
+  btn.innerHTML = '<span class="cargando"></span> Generando…';
   const r = await api.sugerirIA({ ia: S.config.ia, contexto, campos, numSesiones: conSesiones ? p.sesiones.length : 0 });
   if (!document.getElementById('m-ia-btn')) return; // el modal se cerró
   if (!r.ok) {

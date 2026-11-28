@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <section id="estado-solicitud-local" class="tarjeta" aria-label="IA local" hidden>
+    <strong>IA local</strong> <small class="ayuda"></small><p role="status"></p><button class="btn pequeno" type="button">Cancelar solicitud</button>
+  </section>
   <aside id="menu">
     <div class="marca">
       <img class="logo" src="icono.svg" alt="" style="width:36px;height:36px">
@@ -79,6 +82,7 @@
   <script src="buscador.js"></script>
   <script src="compartir.js"></script>
   <script src="voz.js"></script>
+  <script src="estado-ia-local.js"></script>
   <script src="configuracion.js"></script>
   <script>iniciar();</script>
 </body>

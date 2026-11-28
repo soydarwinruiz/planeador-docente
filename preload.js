@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('api', {
   activarDictadoWindows: () => ipcRenderer.invoke('voz:windows'),
   transcribir: (d) => ipcRenderer.invoke('ia:transcribir', d),
   modelosIA: (d) => ipcRenderer.invoke('ia:modelos', d),
+  cancelarSolicitudLocal: () => ipcRenderer.invoke('ialocal:cancelarSolicitud'),
+  alEstadoSolicitudLocal: (fn) => ipcRenderer.on('ialocal:solicitud', (_e, estado) => fn(estado)),
   iaLocalEstado: () => ipcRenderer.invoke('ialocal:estado'),
   iaLocalInstalar: (d) => ipcRenderer.invoke('ialocal:instalar', d),
   iaLocalCancelar: () => ipcRenderer.invoke('ialocal:cancelar'),

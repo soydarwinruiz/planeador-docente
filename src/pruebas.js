@@ -175,7 +175,7 @@ async function generarPreguntasIA(id) {
     v('contexto').checked ? 'Usa contextos (lecturas cortas, situaciones cotidianas colombianas, tablas o gráficas descritas en texto); varias preguntas pueden compartir un contexto.' : 'Preguntas directas, sin contextos largos.',
     p.preguntas.length ? `Ya existen ${p.preguntas.length} preguntas; no las repitas:\n${p.preguntas.map((q) => '- ' + q.enunciado.slice(0, 120)).join('\n')}` : ''].filter(Boolean).join('\n');
   const btn = document.getElementById('pia-btn');
-  btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Generando… (puede tardar un minuto)';
+  btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Generando…';
   const r = await api.sugerirIA({ ia: S.config.ia, contexto, tarea: 'saber' });
   if (!document.getElementById('pia-btn')) return;
   btn.disabled = false; btn.textContent = '✨ Generar';

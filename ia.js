@@ -211,15 +211,67 @@ async function llamarGemini({ clave, modelo }, sistema, prompt, imagenes = []) {
   return texto;
 }
 
-async function llamarModelo(ia, sistema, prompt, imagenes = []) {
+// llama.cpp envía eventos SSE. Solo se muestra el avance del texto de respuesta.
+async function generarLocal(url, sistema, prompt, signal, informar) {
+  const limite = AbortSignal.timeout(900000);
+  const cancelar = signal ? AbortSignal.any([signal, limite]) : limite;
+  try {
+    const respuesta = await fetch(url + '/chat/completions', {
+      method: 'POST', signal: cancelar, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'local', stream: true, response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }] }),
+    });
+    if (!respuesta.ok) throw new ErrorIA('El motor local rechazó la solicitud (HTTP ' + respuesta.status + '). ' + (await respuesta.text()).slice(0, 400));
+    const lector = respuesta.body.pipeThrough(new TextDecoderStream()).getReader();
+    let texto = '', pendiente = '', ultimoAviso = 0;
+    try {
+      while (true) {
+        const { value, done } = await lector.read();
+        pendiente += done ? '\n' : value;
+        const lineas = pendiente.split('\n');
+        pendiente = lineas.pop();
+        for (const linea of lineas) {
+          if (!linea.startsWith('data:')) continue;
+          const dato = linea.slice(5).trim();
+          if (dato === '[DONE]') {
+            if (!texto) throw new ErrorIA('El motor local terminó sin generar texto.');
+            informar('Revisando la respuesta');
+            return texto;
+          }
+          const evento = JSON.parse(dato);
+          if (evento.error) throw new ErrorIA(evento.error.message || 'El motor local informó de un error.');
+          const eleccion = evento.choices?.[0];
+          if (eleccion?.finish_reason === 'length') throw new ErrorIA(RESPUESTA_LARGA);
+          if (eleccion?.delta?.content) {
+            texto += eleccion.delta.content;
+            if (Date.now() - ultimoAviso >= 500) {
+              informar('Generando la respuesta · ' + texto.length + ' caracteres');
+              ultimoAviso = Date.now();
+            }
+          }
+        }
+        if (done) throw new ErrorIA('Se interrumpió la respuesta del motor local. Vuelve a intentarlo.');
+      }
+    } finally { await lector.cancel().catch(() => {}); }
+  } catch (e) {
+    if (signal?.aborted) throw new ErrorIA('Solicitud cancelada.');
+    if (limite.aborted) throw new ErrorIA('El motor local agotó el tiempo de respuesta. Prueba con menos campos o con el modelo ligero.');
+    if (e instanceof ErrorIA) throw e;
+    throw new ErrorIA('No se pudo leer la respuesta del motor local: ' + e.message);
+  }
+}
+
+async function llamarModelo(ia, sistema, prompt, imagenes = [], { signal, informar = () => {} } = {}) {
   const p = ia.proveedor || 'anthropic';
   const cfg = { clave: (ia.claves?.[p] || '').trim(), modelo: (ia.modelos?.[p] || PROVEEDORES[p]?.modelo || '').trim(), url: (ia.url || '').trim() };
   if (p === 'local') {
     // IA local: el motor se enciende si hace falta; responde siempre en JSON (no lee imágenes)
+    informar('Comprobando el motor local');
     let url;
-    try { url = await require('./ia-local').asegurar(); } catch (e) { throw new ErrorIA(e.message); }
+    try { url = await require('./ia-local').asegurar(signal, informar); } catch (e) { throw new ErrorIA(e.message); }
     if (imagenes.length) throw new ErrorIA('La IA local no puede leer imágenes. Para esto usa un proveedor en línea (Gemini, Claude o ChatGPT).');
-    return llamarCompatibleOpenAI({ url, modelo: 'local', json: true }, sistema, prompt);
+    informar('Motor listo · esperando el primer texto');
+    return generarLocal(url, sistema, prompt, signal, informar);
   }
   if (p !== 'compatible' && !cfg.clave) throw new ErrorIA(`Falta la clave de API de ${PROVEEDORES[p]?.nombre || p}. Configúrala en Configuración > Inteligencia artificial.`);
   if (p === 'compatible' && (!cfg.url || !cfg.modelo)) throw new ErrorIA('Para un servicio compatible con OpenAI indica la dirección (URL) y el nombre del modelo.');
@@ -256,7 +308,7 @@ Devuelve un JSON con solo esas claves (los valores de texto pueden usar saltos d
 ${sesionesTxt}`;
 }
 
-async function sugerirConIA({ ia, contexto, campos = [], numSesiones = 0, tarea = 'clase', numItems = 3, imagenes = [] }) {
+async function sugerirConIA({ ia, contexto, campos = [], numSesiones = 0, tarea = 'clase', numItems = 3, imagenes = [] }, opciones) {
   if (!ia) return { ok: false, error: 'Configura la inteligencia artificial en Configuración.' };
   const prompt = tarea === 'malla' ? promptMalla(contexto, numItems)
     : tarea === 'planArea' ? promptPlanArea(contexto, campos)
@@ -300,7 +352,7 @@ Las preguntas abiertas tienen "contexto", "enunciado" y "respuesta" (respuesta e
 Devuelve un JSON: {"instrucciones": "instrucciones para el estudiante", "preguntas": [{"tipo": "multiple" o "abierta", "contexto": "", "enunciado": "", "opciones": ["", "", "", ""], "correcta": "A", "competencia": "", "explicacion": "", "respuesta": ""}]}`
     : promptClase(contexto, campos, numSesiones);
   try {
-    const texto = await llamarModelo(ia, SISTEMA, prompt, imagenes);
+    const texto = await llamarModelo(ia, SISTEMA, prompt, imagenes, opciones);
     return { ok: true, datos: extraerJSON(texto) };
   } catch (e) {
     if (e instanceof ErrorIA) return { ok: false, error: e.message };

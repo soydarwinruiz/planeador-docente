@@ -196,7 +196,8 @@ function detener() {
 // Borra con reintentos: en Windows el antivirus o un proceso que acaba de cerrarse pueden bloquear un archivo un instante
 const borrar = (r, opciones = {}) => fs.rmSync(r, { force: true, maxRetries: 10, retryDelay: 300, ...opciones });
 // Devuelve la dirección del motor encendido (lo enciende y espera a que cargue el modelo)
-async function asegurar() {
+async function asegurar(signal, informar = () => {}) {
+  signal?.throwIfAborted();
   clearTimeout(apagarPorInactividad);
   apagarPorInactividad = setTimeout(() => { detener(); }, 20 * 60000); // libera la memoria si no se usa en 20 minutos
   const e = leerEstado();
@@ -204,6 +205,8 @@ async function asegurar() {
   if (servidor && !servidor.terminado && servidor.modelo === e.modelo) { await servidor.listo; return servidor.url; }
   await detener();
   const puerto = await puertoLibre();
+  signal?.throwIfAborted();
+  informar('Iniciando el motor y cargando ' + MODELOS[e.modelo].nombre);
   const exe = rutaEjecutable();
   const proc = spawn(exe, ['-m', path.join(ARCHIVOS(), MODELOS[e.modelo].archivo), '--host', '127.0.0.1', '--port', String(puerto), '-c', '8192', '--jinja', '--reasoning-budget', '0'],
     { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, LD_LIBRARY_PATH: path.dirname(exe) } });
@@ -218,11 +221,12 @@ async function asegurar() {
   s.listo = (async () => {
     const limite = Date.now() + 240000; // cargar el modelo desde un disco lento puede tardar
     while (Date.now() < limite) {
+      if (signal?.aborted) { await detener(); throw new Error('Solicitud cancelada.'); }
       if (s.terminado) {
         if (/FALTA_DLL/.test(s.salida)) throw new Error('La IA local no pudo arrancar porque a Windows le falta "Microsoft Visual C++ Redistributable". Instálalo gratis desde aka.ms/vs/17/release/vc_redist.x64.exe y vuelve a intentarlo.');
         throw new Error('La IA local no pudo arrancar. ' + (/memory|alloc/i.test(s.salida) ? 'Parece que falta memoria: cierra otros programas o instala el modelo ligero.' : 'Detalle: ' + s.salida.slice(-300)));
       }
-      try { const r = await net.fetch(`http://127.0.0.1:${puerto}/health`); if (r.ok) return; } catch { /* aún cargando */ }
+      try { const r = await net.fetch(`http://127.0.0.1:${puerto}/health`, { signal: AbortSignal.timeout(2000) }); if (r.ok) return; } catch { /* aún cargando */ }
       await new Promise((ok) => setTimeout(ok, 500));
     }
     await detener();
