@@ -35,7 +35,7 @@ function ubicarBotonVoz() {
   b.style.display = 'flex';
   b.style.top = `${r.top + 4}px`;
   b.style.left = `${r.right - 34}px`;
-  b.title = (modoVoz() === 'windows' ? 'Dictado de Windows' : 'Dictado con IA') + ' (Ctrl + Shift + D)';
+  b.title = modoVoz() === 'windows' ? 'Abrir dictado de Windows (Windows + H)' : 'Dictado con IA (Ctrl + Shift + D)';
   b.className = voz.grabando ? 'grabando' : voz.procesando ? 'procesando' : '';
   b.innerHTML = voz.grabando ? `⏹ <span>${Math.floor((Date.now() - voz.inicio) / 1000)} s</span>` : voz.procesando ? '<span class="cargando"></span>' : '🎤';
 }
@@ -45,7 +45,7 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', () => setTimeout(() => { if (!voz.grabando && !voz.procesando && !campoDictable(document.activeElement)) { voz.campo = null; ubicarBotonVoz(); } }, 150));
 document.addEventListener('scroll', () => ubicarBotonVoz(), true);
 window.addEventListener('resize', () => ubicarBotonVoz());
-document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd' && (voz.grabando || campoDictable(document.activeElement))) { e.preventDefault(); if (!e.repeat) alternarDictado(); } });
+document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd' && S && modoVoz() === 'ia' && (voz.grabando || campoDictable(document.activeElement))) { e.preventDefault(); if (!e.repeat) alternarDictado(); } });
 
 async function alternarDictado() {
   if (voz.procesando) return;
@@ -142,9 +142,9 @@ function tarjetaVoz() {
   const modo = modoVoz();
   const p = proveedorVoz();
   return `<div class="tarjeta" id="tarjeta-voz"><h2>🎤 Dictado por voz</h2>
-    <p class="ayuda">Pulsa 🎤 junto al campo o usa <b>Ctrl + Shift + D</b>. ${modo === 'windows'
-      ? 'Windows abre su panel de dictado y escribe en el campo activo. Controla el micrófono desde ese panel.'
-      : 'Habla y vuelve a pulsar para terminar. Tiza envía el audio al servicio de transcripción elegido.'}</p>
+    <p class="ayuda">Pulsa 🎤 junto al campo. ${modo === 'windows'
+      ? 'También puedes pulsar <b>Windows + H</b> para abrir el dictado en el campo activo. Controla el micrófono desde ese panel.'
+      : 'También puedes usar <b>Ctrl + Shift + D</b>. Habla y vuelve a pulsar para terminar. Tiza envía el audio al servicio de transcripción elegido.'}</p>
     <div class="rejilla r2" style="align-items:end">
       <div class="campo"><label><input type="checkbox" ${v.activo !== false ? 'checked' : ''} onchange="S.config.voz={...(S.config.voz||{}),activo:this.checked};guardar()"> Mostrar el botón 🎤</label></div>
       <div class="campo"><label for="voz-modo">Modo de dictado</label><select id="voz-modo" onchange="S.config.voz={...(S.config.voz||{}),modo:this.value};guardar();render()">

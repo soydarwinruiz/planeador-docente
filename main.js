@@ -182,6 +182,32 @@ ipcMain.handle('almacen:borrarAntes2', () => { exigirDesbloqueo(); return almace
 ipcMain.handle('ortografia:activar', (_e, activo) => { ventana?.webContents.session.setSpellCheckerEnabled(!!activo); return true; });
 ipcMain.handle('datos:abrirCarpeta', () => shell.openPath(DATA_DIR()));
 
+// El PDF institucional permanece en el equipo. La planeación usa las orientaciones elegidas.
+const rutaPEI = () => path.join(DATA_DIR(), 'PEI.pdf');
+ipcMain.handle('pei:disponible', () => { exigirDesbloqueo(); return fs.existsSync(rutaPEI()); });
+ipcMain.handle('pei:abrir', async () => {
+  exigirDesbloqueo();
+  return shell.openPath(rutaPEI());
+});
+ipcMain.handle('pei:adjuntar', async () => {
+  exigirDesbloqueo();
+  const { canceled, filePaths } = await dialog.showOpenDialog(ventana, {
+    title: 'Seleccionar el PEI de la institución', properties: ['openFile'], filters: [{ name: 'Documento PDF', extensions: ['pdf'] }],
+  });
+  if (canceled || !filePaths.length) return false;
+  const temporal = rutaPEI() + '.' + require('node:crypto').randomUUID() + '.tmp';
+  try {
+    await fs.promises.copyFile(filePaths[0], temporal);
+    const archivo = await fs.promises.open(temporal, 'r');
+    const cabecera = Buffer.alloc(5);
+    try { await archivo.read(cabecera, 0, 5, 0); } finally { await archivo.close(); }
+    if (cabecera.toString() !== '%PDF-') throw new Error('Selecciona un documento PDF válido.');
+    exigirDesbloqueo();
+    await fs.promises.rename(temporal, rutaPEI());
+    return true;
+  } finally { await fs.promises.rm(temporal, { force: true }); }
+});
+
 // ---------- Respaldos ----------
 // El respaldo manual es completo (incluye las imágenes de los tableros) y no lleva las claves de IA
 ipcMain.handle('respaldo:exportar', async (_e, texto) => {
@@ -466,7 +492,9 @@ ipcMain.handle('voz:windows', async (e) => {
   try {
     await abrirDictadoWindows(ventana);
     return { ok: true };
-  } catch {
+  } catch (error) {
+    if (error.code === 2) return { ok: false, error: 'Vuelve al campo de Tiza y pulsa el micrófono de nuevo.' };
+    if (error.code === 3) return { ok: false, error: 'Suelta las teclas y vuelve a pulsar el micrófono.' };
     return { ok: false, error: 'No se pudo activar el dictado. Con el cursor en el campo, pulsa Windows + H.' };
   }
 });

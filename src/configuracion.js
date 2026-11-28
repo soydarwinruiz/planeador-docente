@@ -51,6 +51,16 @@ RENDERS.configuracion = () => {
 
   ${tarjetaMembrete()}`)}
 
+  ${seccionConfig('convivencia', '📖', 'Manual de convivencia', 'Situaciones tipo I, II y III y acciones previstas por la institución', tarjetaManualConvivencia())}
+
+  ${seccionConfig('pei', '📄', 'Proyecto Educativo Institucional (PEI)', 'PDF y orientaciones para planear clases', `
+    <div class="tarjeta"><h2>PEI de la institución</h2>
+    <p class="ayuda">Adjunta el PDF para consultarlo en este computador. Puedes escribir las orientaciones aunque no tengas el PDF.</p>
+    <div class="fila"><button class="btn" id="pei-adjuntar" onclick="adjuntarPEI()">Adjuntar PDF</button>
+    <button class="btn" id="pei-abrir" disabled onclick="consultarPEI()">Abrir PDF</button></div>
+    <div class="campo"><label for="pei-orientaciones">Orientaciones para la planeación</label>
+    <textarea id="pei-orientaciones" rows="5" placeholder="Por ejemplo, cómo aplicar el enfoque pedagógico del colegio, sus proyectos transversales o sus acuerdos de evaluación." oninput="S.config.peiOrientaciones=this.value;guardar()">${esc(c.peiOrientaciones || '')}</textarea></div></div>`)}
+
   ${seccionConfig('evaluacion', '📊', 'Evaluación (SIEE)', 'Escala, desempeños, recuperaciones, periodos y componentes de evaluación', `
   <div class="tarjeta"><h2>Escala de valoración (SIEE)</h2>
     <div class="rejilla r4">
@@ -150,9 +160,32 @@ function irAConfig(seccion, idElemento) {
   setTimeout(() => (document.getElementById(idElemento) || document.querySelector(`[data-sec="${seccion}"]`))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
 }
 RENDERS.configuracion_despues = async () => {
+  await actualizarPDFdelPEI();
   const el = document.getElementById('ubicacion-datos');
   if (el) el.textContent = 'Ubicación de los datos: ' + (await api.ubicacionDatos());
 };
+
+async function actualizarPDFdelPEI() {
+  const abrir = document.getElementById('pei-abrir');
+  const adjuntar = document.getElementById('pei-adjuntar');
+  if (!abrir || !adjuntar) return;
+  const disponible = await api.peiDisponible();
+  abrir.disabled = !disponible;
+  adjuntar.textContent = disponible ? 'Reemplazar PDF' : 'Adjuntar PDF';
+}
+async function adjuntarPEI() {
+  try {
+    if (await api.adjuntarPEI()) {
+      await actualizarPDFdelPEI();
+      aviso('PDF del PEI guardado en este equipo', 'ok');
+    }
+  } catch (e) { aviso('No se pudo guardar el PDF. ' + e.message, 'error'); }
+}
+async function consultarPEI() {
+  try {
+    if (await api.abrirPEI()) aviso('No se pudo abrir el PDF del PEI.', 'error');
+  } catch (e) { aviso(e.message, 'error'); }
+}
 
 function agregarPeriodo() {
   const ult = S.config.periodos[S.config.periodos.length - 1];

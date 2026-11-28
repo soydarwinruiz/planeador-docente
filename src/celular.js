@@ -300,15 +300,20 @@ const ACCIONES_CEL = {
 
 // ---------- Anotaciones de los estudiantes (también se pueden hacer en el PC) ----------
 function tarjetaAnotaciones(alumnoId, grupoId) {
-  const lista = (S.anotaciones || []).filter((x) => x.alumnoId === alumnoId).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.creada).localeCompare(String(a.creada)));
-  return `<div class="tarjeta"><div class="cabecera" style="margin-bottom:6px"><h3 style="margin:0">📝 Anotaciones</h3><button class="btn pequeno" onclick="dialogoAnotacion('${alumnoId}','${grupoId}')">＋ Anotación</button></div>
-    ${lista.length ? `<ul class="lista-simple">${lista.map((x) => `<li><div><b>${esc(TIPOS_ANOTACION[x.tipo] || x.tipo)}</b> · ${esc(fechaCorta(x.fecha))}${x.areaId ? ' · ' + esc(nombreArea(x.areaId)) : ''}${x.origen === 'celular' ? ' · 📱' : ''}<br>${esc(x.texto)}</div>
+  const lista = historialAnotaciones(alumnoId);
+  return `<div class="tarjeta"><h3>Seguimiento disciplinario y anotaciones</h3><div class="fila">
+    <button class="btn pequeno" onclick="dialogoAnotacion('${alumnoId}','${grupoId}','positiva')">＋ Anotación positiva</button>
+    <button class="btn pequeno" onclick="dialogoSituacion('${alumnoId}','${grupoId}')">＋ Situación de convivencia</button>
+    <button class="btn pequeno" onclick="dialogoAnotacion('${alumnoId}','${grupoId}')">Otra anotación</button>
+    <button class="btn pequeno" onclick="exportarHistorialAnotaciones('${alumnoId}')" ${lista.length ? '' : 'disabled'}>Exportar historial a Word</button></div>
+    ${lista.length ? `<ul class="lista-simple">${lista.map((x) => `<li><div><b>${esc(tipoDeAnotacion(x))}</b> · ${esc(fechaCorta(x.fecha))}${x.areaId ? ' · ' + esc(nombreArea(x.areaId)) : ''}${x.origen === 'celular' ? ' · 📱' : ''}<br>${esc(x.texto)}
+      ${x.situacion ? `<p style="white-space:pre-wrap">${esc(detalleSituacion(x))}</p><button class="btn pequeno" onclick="dialogoSeguimientoSituacion('${x.id}')">Agregar seguimiento</button>` : ''}</div>
       <button class="icono" title="Eliminar" onclick="eliminarAnotacion('${x.id}')">🗑️</button></li>`).join('')}</ul>`
-      : '<p class="ayuda">Sin anotaciones. Puedes hacerlas aquí o desde tu celular durante la clase.</p>'}</div>`;
+      : '<p class="ayuda">Este estudiante aún no tiene anotaciones.</p>'}</div>`;
 }
-function dialogoAnotacion(alumnoId, grupoId) {
-  abrirModal(`<h2>📝 Anotación</h2>
-    <div class="campo"><label>Tipo</label><select id="an-tipo">${Object.entries(TIPOS_ANOTACION).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
+function dialogoAnotacion(alumnoId, grupoId, tipo = 'general') {
+  abrirModal(`<h2>${tipo === 'positiva' ? 'Anotación positiva' : 'Anotación'}</h2>
+    <div class="campo"><label>Tipo</label><select id="an-tipo">${Object.entries(TIPOS_ANOTACION).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="campo"><label>Área (opcional)</label><select id="an-area">${opcionesAreas('', '—', areasDeGrupo(grupoId))}</select></div>
     <div class="campo"><label>Anotación</label><textarea id="an-texto" rows="3"></textarea></div>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarAnotacion('${alumnoId}','${grupoId}')">Guardar</button></div>`);

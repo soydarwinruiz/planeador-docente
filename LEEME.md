@@ -78,7 +78,7 @@ Las listas, la asistencia, las planillas, la programación evaluativa y el crono
 
 **Informe de cierre de periodo** (Evaluación y notas → 📑): un Word para coordinación con resultados por grupo y área, estudiantes en riesgo, planes de apoyo, avance de la malla, asistencia, PIAR, comunicación con familias y tus observaciones.
 
-**Dictado por voz**: al enfocar un campo de texto, pulsa 🎤 o Ctrl + Shift + D. En Windows se abre por defecto el panel de dictado de Windows (Windows + H). En Configuración → Inteligencia artificial y dictado puedes cambiar a «Dictado con IA» y elegir un servicio de transcripción.
+**Dictado por voz**: al enfocar un campo de texto, pulsa 🎤. En el modo predeterminado de Windows también puedes abrir el panel con Windows + H. El atajo para dictar con IA es Ctrl + Shift + D. En Configuración → Inteligencia artificial y dictado puedes cambiar a «Dictado con IA» y elegir un servicio de transcripción.
 
 **Alertas y pendientes**: Inicio muestra lo que requiere atención (cierre de periodo, actividades sin calificar, asistencia sin registrar, estudiantes con muchas faltas, planes de apoyo vencidos, observaciones del boletín por redactar, clases sin planear) y tu lista de **pendientes** con fecha. El número rojo en *Inicio* indica cuántas hay.
 

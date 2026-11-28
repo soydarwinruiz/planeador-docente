@@ -1,3 +1,4 @@
 node_modules/
 dist/
 ia-local-cache/
+build/dictado/

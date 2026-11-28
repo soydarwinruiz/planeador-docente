@@ -1,7 +1,7 @@
 {
   "name": "planeador-docente",
   "productName": "Tiza",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "Tiza: planeador y asistente del docente para educación básica y media (Colombia, grados 1.° a 11.°)",
   "main": "main.js",
   "author": "DocenTech",
@@ -45,6 +45,10 @@
           "filter": [
             "*.dll"
           ]
+        },
+        {
+          "from": "build/dictado/DictadoTiza.exe",
+          "to": "DictadoTiza.exe"
         }
       ]
     },
@@ -69,7 +73,8 @@
         "owner": "soydarwinruiz",
         "repo": "planeador-docente"
       }
-    ]
+    ],
+    "beforePack": "./scripts/preparar-dictado.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

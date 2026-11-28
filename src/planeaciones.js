@@ -244,6 +244,7 @@ RENDERS.editor = ({ id }) => {
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
   ${avisoPendienteEnPlan(p)}
+  ${S.config.peiOrientaciones?.trim() ? `<details class="tarjeta"><summary>Orientaciones del PEI</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
   <div class="tarjeta"><h2>1. Identificación</h2>
     <div class="rejilla r4">
@@ -556,6 +557,7 @@ function dialogoIA(id) {
       <label style="font-weight:normal;color:inherit;font-size:14px"><input type="checkbox" id="m-ia-crit" ${!(p.criterios || []).length ? 'checked' : ''}> Criterios de evaluación por niveles (Superior, Alto, Básico, Bajo)</label>
       <label style="font-weight:normal;color:inherit;font-size:14px"><input type="checkbox" id="m-ia-ses" ${sesionesVacias ? 'checked' : ''}> Momentos de las ${p.sesiones.length} sesión(es)</label>
     </div>
+    ${S.config.peiOrientaciones?.trim() ? `<div class="campo"><label><input type="checkbox" id="m-ia-pei"> Incluir las orientaciones del PEI en esta solicitud a ${esc(nombreIA())}</label><details><summary>Ver texto que se incluirá</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details></div>` : ''}
     <div class="campo"><label>Indicaciones adicionales (opcional)</label><textarea id="m-ia-extra" placeholder="Ej.: grupo numeroso, sin sala de sistemas, enfocar en trabajo cooperativo, contexto rural…"></textarea></div>
     <div class="campo"><label><input type="checkbox" id="m-ia-reemplazar"> Reemplazar el contenido existente (si no, solo se llenan campos vacíos)</label></div>
     <div id="m-ia-error"></div>
@@ -572,6 +574,7 @@ async function ejecutarIA(id) {
   const g = porId(S.grupos, p.grupoId);
   const contexto = [
     contextoAulaIA(p),
+    document.getElementById('m-ia-pei')?.checked ? 'Orientaciones del PEI de la institución: ' + S.config.peiOrientaciones : '',
     `Tipo de planeación: ${TIPOS_PLAN[p.tipo]} con ${p.sesiones.length} sesión(es) de ${p.sesiones[0]?.duracion || 55} minutos`,
     p.sesiones.some((s) => s.titulo) ? `Títulos de sesiones: ${p.sesiones.map((s, i) => `${i + 1}) ${s.titulo || '-'}`).join('; ')}` : '',
     ...CAMPOS_TEXTO.filter((c) => p[c.k] && !campos.includes(c.k)).map((c) => `${c.t} (ya definido): ${p[c.k]}`),
