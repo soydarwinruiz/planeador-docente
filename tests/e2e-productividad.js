@@ -175,7 +175,16 @@ if (require.main === module) (async () => {
       S.pendientes.push({ id: 'pe1', texto: 'Llevar regletas', fecha: hoy, hecho: false });
       ir('inicio');
       const semana = document.querySelector('details.semana').textContent;
+      S.horario = { sabado: true, bloques: [{ id: 'actual', inicio: '00:00', fin: '24:00' }], celdas: {
+        [diaSemana(hoy) + '|actual']: { grupoId: 'g1', areaId: 'a1' }
+      } };
       abrirMiClase();
+      abrirCierreClase();
+      document.getElementById('mc-recuento').value = 'Terminamos la comparación de fracciones';
+      document.getElementById('mc-retomar').value = 'Retomar con regletas';
+      document.querySelector('#modal .primario').click();
+      if (ultimoRecuento({ grupoId: 'g1', areaId: 'a1', fecha: sumarDias(hoy, 1) })?.pendiente !== 'Retomar con regletas') throw new Error('No se recuperó el cierre');
+      if (ultimoRecuento({ grupoId: 'g1', areaId: 'otra', fecha: sumarDias(hoy, 1) })) throw new Error('Se mezclaron áreas');
       mcTodosPresentes(); mcAsistencia('al0'); // P → A
       mcMomento('p1', 's1', 'exploracion', true);
       proyectarClase(); moverProyeccion(1); const diapo = document.querySelector('#proyeccion h1').textContent; cerrarProyeccion();

@@ -8,7 +8,7 @@ function entradaDiario(grupoId, areaId, fecha) {
 // Último pendiente sin retomar de un grupo y área, anterior a una fecha
 function pendienteAnterior(grupoId, areaId, fecha) {
   return S.diario.filter((d) => d.grupoId === grupoId && d.areaId === areaId && d.fecha < fecha && (d.pendiente || '').trim() && !d.retomado)
-    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0] || null;
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.inicioBloque || '').localeCompare(a.inicioBloque || ''))[0] || null;
 }
 
 function abrirDiario(grupoId, areaId, fecha = hoyISO(), id = '') {
@@ -93,7 +93,7 @@ RENDERS.diario = () => {
     <div><label>Periodo</label><select onchange="ui.diario.periodoId=this.value;render()">${opcionesPeriodos(f.periodoId, 'Todo el año')}</select></div>
   </div>
   ${lista.length ? lista.map((d) => { const p = d.planeacionId && porId(S.planeaciones, d.planeacionId); return `<div class="tarjeta diario-entrada">
-    <div class="cabecera" style="margin-bottom:6px"><div><b>${esc(fechaLarga(d.fecha))}</b> · ${esc(nombreGrupoId(d.grupoId))} · ${esc(nombreArea(d.areaId))} ${d.clima ? `<span class="chip">${CLIMA_DIARIO[d.clima]}</span>` : ''}
+    <div class="cabecera" style="margin-bottom:6px"><div><b>${esc(fechaLarga(d.fecha))} ${esc(d.inicioBloque || '')}</b> · ${esc(nombreGrupoId(d.grupoId))} · ${esc(nombreArea(d.areaId))} ${d.clima ? `<span class="chip">${CLIMA_DIARIO[d.clima]}</span>` : ''}
       ${p ? `<br><a href="#" class="ayuda" onclick="editarPlaneacion('${p.id}');return false">📝 ${esc(p.titulo || 'Planeación')}</a>` : ''}</div>
       <button class="btn pequeno" onclick="abrirDiario('','','','${d.id}')">Editar</button></div>
     ${d.logrado ? `<p style="margin:4px 0"><b>Se alcanzó:</b> ${esc(d.logrado)}</p>` : ''}

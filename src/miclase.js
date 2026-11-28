@@ -4,23 +4,39 @@
 
 function claseActual() {
   const hoy = hoyISO(), ahora = new Date().toTimeString().slice(0, 5);
-  const clases = typeof clasesDelDia === 'function' ? clasesDelDia(hoy) : [];
+  const clases = typeof clasesDelDia === 'function' ? clasesDelDia(hoy).sort((a, b) => a.b.inicio.localeCompare(b.b.inicio)) : [];
   return clases.find(({ b }) => ahora >= b.inicio && ahora < b.fin) || clases.find(({ b }) => b.inicio > ahora) || null;
+}
+function resumenClaseAhora() {
+  const cl = claseActual();
+  if (!cl) return '';
+  const { b, c } = cl;
+  const ahora = new Date().toTimeString().slice(0, 5);
+  const plan = planDeClase(c.grupoId, c.areaId, hoyISO());
+  return `<div class="tarjeta"><div class="cabecera"><div><p class="ayuda">${ahora < b.inicio ? 'Próxima clase' : 'Clase en curso'} · ${esc(b.inicio)}–${esc(b.fin)}</p>
+    <h2>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h2>${plan ? esc(plan.titulo) : 'Sin planeación para hoy'}</div>
+    <button class="btn primario" onclick="abrirMiClase()">Abrir mi clase</button></div></div>`;
 }
 function abrirMiClase() { ui.mc = null; ir('miClase'); }
 
 RENDERS.miClase = () => {
   if (!S.grupos.length) return '<h1>🎯 Mi clase ahora</h1><div class="tarjeta vacio">Primero crea tus grupos y estudiantes.</div>';
-  if (!ui.mc) {
+  if (!ui.mc || ui.mc.automatico) {
     const cl = claseActual();
-    ui.mc = { grupoId: cl?.c.grupoId || '', areaId: cl?.c.areaId || '', fecha: hoyISO(), bloque: cl?.b || null };
+    ui.mc = { automatico: true, grupoId: cl?.c.grupoId || '', areaId: cl?.c.areaId || '', fecha: hoyISO(), bloque: cl?.b || null };
   }
   const c = ui.mc;
-  contextoPorDefecto(c);
+  const opcionesClase = [...S.grupos].sort(ordenGrupos).flatMap((g) => areasDeGrupo(g.id).map((a) =>
+    `<option value="${esc(g.id)}|${esc(a.id)}" ${g.id === c.grupoId && a.id === c.areaId ? 'selected' : ''}>${esc(nombreGrupo(g))} · ${esc(a.nombre)}</option>`)).join('');
+  const selector = `<select aria-label="Elegir clase" style="width:auto" onchange="const [g,a]=this.value.split('|');ui.mc={grupoId:g,areaId:a,fecha:hoyISO(),bloque:null};render()">
+    <option value="" disabled ${c.grupoId ? '' : 'selected'}>Elegir clase…</option>${opcionesClase}</select>`;
+  if (!c.grupoId) return `<h1>Mi clase ahora</h1><div class="tarjeta"><p>No quedan clases programadas para hoy. Puedes elegir un grupo o consultar el horario.</p>${selector} <button class="btn" onclick="ir('horario')">Ver horario</button></div>`;
   const hoy = c.fecha;
   const plan = planDeClase(c.grupoId, c.areaId, hoy);
   const ses = plan?.sesiones.find((s) => s.fecha === hoy);
   const pend = typeof pendienteAnterior === 'function' ? pendienteAnterior(c.grupoId, c.areaId, hoy) : null;
+  const cierre = cierreDelBloque(c);
+  const anterior = ultimoRecuento(c);
   const alumnos = alumnosDe(c.grupoId);
   const dia = S.asistencia[`${c.grupoId}|${c.areaId}`]?.[hoy] || {};
   const cuenta = { P: 0, A: 0, T: 0, E: 0 };
@@ -33,21 +49,22 @@ RENDERS.miClase = () => {
   const faltan = b && hoy === hoyISO() && ahora >= b.inicio && ahora < b.fin ? difMinutos(ahora, b.fin) : null;
   const momentos = ses ? MOMENTOS.filter((m) => (ses[m.k] || '').trim()) : [];
   return `<div class="cabecera"><div><h1>🎯 ${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h1>
-      <p class="sub">${esc(fechaLarga(hoy))}${b ? ` · ${esc(b.inicio)}–${esc(b.fin)}` : ''}${faltan != null ? ` · <b>quedan ${faltan} min</b>` : ''}${plan ? ' · 📝 ' + esc(plan.titulo || 'Planeación sin título') : ''}</p></div>
-    <div class="acciones"><select style="width:auto" onchange="const [g,a]=this.value.split('|');ui.mc={grupoId:g,areaId:a,fecha:hoyISO(),bloque:null};render()">
-      ${[...S.grupos].sort(ordenGrupos).flatMap((g) => areasDeGrupo(g.id).map((a) => `<option value="${g.id}|${a.id}" ${g.id === c.grupoId && a.id === c.areaId ? 'selected' : ''}>${esc(nombreGrupo(g))} · ${esc(a.nombre)}</option>`)).join('')}</select></div></div>
+      <p class="sub">${b ? (faltan != null ? 'En curso · ' : ahora < b.inicio ? 'Próxima clase · ' : 'Clase finalizada · ') : ''}${esc(fechaLarga(hoy))}${b ? ` · ${esc(b.inicio)}–${esc(b.fin)}` : ''}${faltan != null ? ` · <b>quedan ${faltan} min</b>` : ''}${plan ? ' · 📝 ' + esc(plan.titulo || 'Planeación sin título') : ''}</p></div>
+    <div class="acciones">${selector}${c.automatico ? '' : '<button class="btn" onclick="abrirMiClase()">Volver al horario actual</button>'}</div></div>
   <div class="mc-acciones">
     <button class="btn primario" onclick="proyectarClase()" ${ses ? '' : 'disabled title="No hay sesión planeada para hoy"'}>📽️ Proyectar la clase</button>
     ${ses ? `<button class="btn" onclick="${pzTablerosDeSesion(plan.id, ses.id).length ? `pzAbrirDeSesion('${plan.id}','${ses.id}')` : `pzCrearParaSesion('${plan.id}','${ses.id}')`}">🖍️ Tablero</button>` : ''}
     <button class="btn" onclick="abrirAula('${c.grupoId}','${c.areaId}','azar')">🎲 Al azar</button>
     <button class="btn" onclick="abrirAula('${c.grupoId}','${c.areaId}','temporizador')">⏱️ Temporizador</button>
     <button class="btn" onclick="abrirAula('${c.grupoId}','${c.areaId}','equipos')">👥 Grupos de trabajo</button>
-    ${plan ? `<button class="btn" onclick="editarPlaneacion('${plan.id}')">📝 Planeación</button>` : `<button class="btn" onclick="nuevaPlaneacion('${hoy}')">＋ Planear esta clase</button>`}
+    ${plan ? `<button class="btn" onclick="editarPlaneacion('${plan.id}')">📝 Planeación</button>` : `<button class="btn" onclick="planearClaseDe('${c.grupoId}','${c.areaId}','${hoy}')">＋ Planear esta clase</button>`}
     <button class="btn" onclick="ui.cal={grupoId:'${c.grupoId}',areaId:'${c.areaId}',periodoId:'${per?.id || ''}',pestana:'entregas'};ir('calificaciones')">📥 Entregas</button>
     <span style="flex:1"></span>
-    <button class="btn primario" onclick="abrirDiario('${c.grupoId}','${c.areaId}','${hoy}')">✅ Terminar clase (diario)</button>
+    <button class="btn primario" onclick="abrirCierreClase()">${cierre ? 'Editar cierre' : 'Cerrar clase'}</button>
   </div>
-  ${pend ? `<div class="alerta info">📓 Quedó pendiente de la clase del ${esc(fechaCorta(pend.fecha))}: <b>${esc(pend.pendiente)}</b></div>` : ''}
+  ${anterior ? `<div class="tarjeta"><h2>¿Dónde quedó el grupo?</h2><p class="ayuda">${esc(fechaCorta(anterior.fecha))} ${esc(anterior.inicioBloque || '')}</p>
+    ${anterior.logrado ? `<p>${esc(anterior.logrado)}</p>` : ''}${anterior.pendiente && !anterior.retomado ? `<p><b>Para retomar</b> · ${esc(anterior.pendiente)}</p>` : ''}</div>` : ''}
+  ${pend && pend !== anterior ? `<div class="alerta info">📓 Quedó pendiente de la clase del ${esc(fechaCorta(pend.fecha))}: <b>${esc(pend.pendiente)}</b></div>` : ''}
   <div class="rejilla r2" style="align-items:start">
     <div class="tarjeta"><div class="cabecera" style="margin-bottom:8px"><h2 style="margin:0">✅ Asistencia</h2>
       <span class="ayuda">✅ ${cuenta.P} · ❌ ${cuenta.A} · ⏰ ${cuenta.T} · 📄 ${cuenta.E}${alumnos.length - Object.keys(dia).length ? ` · sin marcar ${alumnos.length - Object.keys(dia).length}` : ''}</span></div>
@@ -63,6 +80,48 @@ RENDERS.miClase = () => {
     </div>
   </div>`;
 };
+function cierreDelBloque(c) {
+  return S.diario.find((d) => d.grupoId === c.grupoId && d.areaId === c.areaId && d.fecha === c.fecha &&
+    (d.bloqueId || '') === (c.bloque?.id || '') && d.cierreClase);
+}
+function ultimoRecuento(c) {
+  return S.diario.filter((d) => d.grupoId === c.grupoId && d.areaId === c.areaId &&
+    (d.logrado || (d.pendiente && !d.retomado)) && (d.fecha < c.fecha ||
+    (d.fecha === c.fecha && d.inicioBloque && d.inicioBloque < (c.bloque?.inicio || ''))))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.inicioBloque || '').localeCompare(a.inicioBloque || ''))[0];
+}
+function abrirCierreClase() {
+  const c = ui.mc;
+  const d = cierreDelBloque(c);
+  abrirModal(`<h2>Cerrar clase</h2><p>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))} · ${esc(fechaCorta(c.fecha))} ${esc(c.bloque?.inicio || '')}</p>
+    <div class="campo"><label for="mc-recuento">¿Hasta dónde llegó el grupo?</label><textarea id="mc-recuento" rows="3">${esc(d?.logrado || '')}</textarea></div>
+    <div class="campo"><label for="mc-retomar">¿Por dónde empezar la próxima clase?</label><textarea id="mc-retomar" rows="2">${esc(d?.pendiente || '')}</textarea></div>
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">Guardar cierre</button></div>`);
+  document.getElementById('modal').querySelector('.primario').onclick = () => guardarCierreClase(c);
+  document.getElementById('mc-recuento').focus();
+}
+function guardarCierreClase(c) {
+  const logrado = document.getElementById('mc-recuento').value.trim();
+  const pendiente = document.getElementById('mc-retomar').value.trim();
+  if (!logrado && !pendiente) return aviso('Escribe el recuento o lo que quieres retomar.', 'error');
+  let d = cierreDelBloque(c);
+  if (!d) {
+    d = { id: uid(), creado: new Date().toISOString(), grupoId: c.grupoId, areaId: c.areaId, fecha: c.fecha,
+      bloqueId: c.bloque?.id || '', inicioBloque: c.bloque?.inicio || '', cierreClase: true, clima: '', novedades: '' };
+    S.diario.push(d);
+  }
+  if (pendiente !== d.pendiente) delete d.retomado;
+  Object.assign(d, { logrado, pendiente });
+  const plan = planDeClase(c.grupoId, c.areaId, c.fecha);
+  if (plan) d.planeacionId = plan.id;
+  guardar(); cerrarModal(); render(); aviso('Cierre guardado en el diario de campo', 'ok');
+}
+function abrirBloqueDeHoy(id) {
+  const clase = clasesDelDia(hoyISO()).find(({ b }) => b.id === id);
+  if (!clase) return abrirMiClase();
+  ui.mc = { grupoId: clase.c.grupoId, areaId: clase.c.areaId, fecha: hoyISO(), bloque: clase.b };
+  ir('miClase');
+}
 function difMinutos(a, b) { const m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5); return m(b) - m(a); }
 function mcAsistencia(alumnoId) {
   const c = ui.mc;
@@ -86,6 +145,10 @@ function mcMomento(planId, sesId, k, hecho) {
 }
 // Repinta cada minuto para el tiempo que queda de la clase
 setInterval(() => {
+  if (ui.vista === 'inicio') {
+    const resumen = document.getElementById('clase-en-inicio');
+    if (resumen && !resumen.contains(document.activeElement)) resumen.innerHTML = resumenClaseAhora();
+  }
   if (ui.vista === 'miClase' && !document.getElementById('proyeccion') && document.getElementById('modal-fondo').classList.contains('oculto') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render();
 }, 60000);
 
