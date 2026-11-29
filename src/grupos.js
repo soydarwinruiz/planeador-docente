@@ -10,6 +10,7 @@ RENDERS.grupos = () => {
   const grupos = [...S.grupos].sort(ordenGrupos);
   return `
   <div class="cabecera"><div><h1>Grupos y alumnos</h1><p class="sub">Registra tus áreas, los grupos donde las dictas y la lista de estudiantes.</p></div></div>
+  ${resumenCargaDocente()}
   <div class="rejilla" style="grid-template-columns: 340px 1fr; align-items:start">
     <div class="tarjeta">
       <div class="cabecera"><h2 style="margin:0">Áreas / asignaturas</h2><button class="btn pequeno primario" onclick="editarArea()">＋ Área</button></div>
@@ -24,7 +25,7 @@ RENDERS.grupos = () => {
       ${grupos.map((g) => `<tr>
         <td><b>${esc(nombreGrupo(g))}</b>${g.director ? '<br><span class="ayuda">Director(a) de grupo</span>' : ''}</td>
         <td>${esc(g.jornada || '')}</td>
-        <td>${(g.areas || []).map((x) => `${esc(nombreArea(x.areaId))} <span class="ayuda">(${esc(x.horas || '?')} h)</span>`).join('<br>') || '<span class="ayuda">Sin áreas asignadas</span>'}</td>
+        <td>${(g.areas || []).map((x) => `${esc(nombreArea(x.areaId))} <span class="ayuda">(${esc(x.horas || '?')} h · ${horasSemanales(g.id, x.areaId)} franjas)</span>`).join('<br>') || '<span class="ayuda">Sin áreas asignadas</span>'}</td>
         <td class="num">${alumnosDe(g.id).length}</td>
         <td style="white-space:nowrap"><button class="btn pequeno" onclick="ir('alumnos',{grupoId:'${g.id}'})">👥 Alumnos</button>
           <button class="btn pequeno" title="Datos que se copian en cada planeación de este grupo" onclick="plantillaDeGrupo('${g.id}')">📋 Plantilla</button>
@@ -85,12 +86,17 @@ function editarGrupo(id) {
       <div class="campo"><label>Jornada</label><select id="m-jornada">${opcionesJornada(id ? g.jornada || '' : undefined)}</select></div>
     </div>
     <div class="campo"><label><input type="checkbox" id="m-director" ${g.director ? 'checked' : ''}> Soy director(a) de este grupo</label></div>
-    <h3>Áreas que dictas en este grupo</h3>
+    <h3>Áreas que dictas en este grupo</h3><p>Intensidad del grupo: <b id="carga-grupo">0</b> horas semanales</p>
     ${S.areas.length ? `<table class="tabla"><thead><tr><th></th><th>Área</th><th>Horas semanales</th></tr></thead><tbody>
-      ${S.areas.map((a) => `<tr><td><input type="checkbox" class="m-area" value="${a.id}" ${a.id in asignadas ? 'checked' : ''}></td><td>${esc(a.nombre)}</td>
-        <td><input type="number" min="1" max="20" id="h-${a.id}" value="${esc(asignadas[a.id] || 4)}" style="width:80px"></td></tr>`).join('')}</tbody></table>`
+      ${S.areas.map((a) => `<tr><td><input type="checkbox" class="m-area" onchange="actualizarCargaGrupo()" value="${a.id}" ${a.id in asignadas ? 'checked' : ''}></td><td>${esc(a.nombre)}</td>
+        <td><input type="number" min="1" max="20" id="h-${a.id}" oninput="actualizarCargaGrupo()" value="${esc(asignadas[a.id] || 4)}" style="width:80px"></td></tr>`).join('')}</tbody></table>`
       : '<p class="alerta">Primero crea las áreas en la columna izquierda.</p>'}
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarGrupo('${id || ''}')">Guardar</button></div>`);
+  actualizarCargaGrupo();
+}
+function actualizarCargaGrupo() {
+  const seleccionadas = [...document.querySelectorAll('#modal .m-area:checked')];
+  document.getElementById('carga-grupo').textContent = seleccionadas.reduce((total, c) => total + (+document.getElementById('h-' + c.value).value || 0), 0);
 }
 function guardarGrupo(id) {
   const nombre = document.getElementById('m-nombre').value.trim();

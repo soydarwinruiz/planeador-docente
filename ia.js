@@ -312,6 +312,9 @@ async function sugerirConIA({ ia, contexto, campos = [], numSesiones = 0, tarea 
   if (!ia) return { ok: false, error: 'Configura la inteligencia artificial en Configuración.' };
   const prompt = tarea === 'malla' ? promptMalla(contexto, numItems)
     : tarea === 'planArea' ? promptPlanArea(contexto, campos)
+    : tarea === 'evaluarProyecto' ? `Redacta una evaluación de este proyecto docente a partir de los avances registrados. Vincula los resultados con los criterios, distingue actividades pendientes y realizadas, señala las evidencias que faltan y no inventes resultados. Devuelve JSON con un único campo de texto "evaluacion".\n${contexto}`
+    : tarea === 'proyecto' ? `Ayuda al docente a planificar este proyecto o centro de interés en Colombia. Usa el contexto como referencia. Devuelve JSON con "plan" (actividades realizables, secuencia, tiempos y recursos) y "criterios" (criterios observables para evaluar).
+${contexto}`
     : tarea === 'apoyo' ? `Datos del plan de apoyo (Decreto 1290) para un estudiante con desempeño bajo:\n${contexto}\n\nPropón un plan de apoyo realizable en casa y en clase en 2 a 3 semanas. Devuelve un JSON con:\n- "actividades": 3 a 5 actividades numeradas, concretas y graduales (de repaso a aplicación), con lo que debe entregar en cada una y una sustentación final.\n- "recursos": materiales y recursos accesibles.\n- "criterios": criterios de evaluación observables del plan.`
     : tarea === 'prueba' ? 'Responde exactamente con este JSON: {"ok": true}'
     : tarea === 'boletin' ? `Redacta la observación del boletín de periodo para cada estudiante (identificados como E1, E2…; no conoces sus nombres).

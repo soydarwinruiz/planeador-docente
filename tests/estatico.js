@@ -9,6 +9,9 @@ const RAIZ = path.join(__dirname, '..');
 let fallas = 0;
 const falla = (m) => { console.error('✗ ' + m); fallas++; };
 
+const novedades = require('../src/novedades.json')[require('../package.json').version];
+if (!Array.isArray(novedades) || !novedades.some((t) => typeof t === 'string' && t.trim())) falla('Agrega las novedades de esta versión a src/novedades.json.');
+
 const archivosRaiz = fs.readdirSync(RAIZ).filter((f) => f.endsWith('.js')).map((f) => path.join(RAIZ, f));
 const html = fs.readFileSync(path.join(RAIZ, 'src', 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+\.js)"><\/script>/g)].map((m) => path.join(RAIZ, 'src', m[1]));

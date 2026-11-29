@@ -2,6 +2,23 @@
 
 // ---------- Actualizaciones ----------
 let estadoAct = { fase: 'inicial' };
+async function comprobarNovedades(teniaDatos) {
+  const info = await api.infoVersion();
+  const ultima = localStorage.getItem('tiza-version-vista');
+  if (!teniaDatos && !ultima) localStorage.setItem('tiza-version-vista', info.version);
+  else if (ultima !== info.version && info.novedades?.length) {
+    ui.novedades = info;
+    if (ui.vista === 'inicio') render();
+  }
+}
+function tarjetaNovedades(info) {
+  return `<section class="tarjeta"><h2>Novedades de Tiza ${esc(info.version)}</h2><ul>${info.novedades.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    <button class="btn" onclick="cerrarNovedades()">Entendido</button></section>`;
+}
+function cerrarNovedades() {
+  localStorage.setItem('tiza-version-vista', ui.novedades.version);
+  delete ui.novedades; render();
+}
 async function buscarActualizaciones(silencioso = false) {
   if (!silencioso) { estadoAct = { fase: 'buscando' }; pintarAct(); }
   const r = await api.buscarActualizacion();

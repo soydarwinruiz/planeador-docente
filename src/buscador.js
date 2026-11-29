@@ -172,3 +172,34 @@ function tarjetaMenu() {
     }).join('')}</ul>
     <button class="btn" onclick="S.config.menu={};guardar();render()">Restablecer menú original</button></div>`;
 }
+
+function tarjetaMenusDocente() {
+  return `<div class="tarjeta"><h2>Mis menús</h2>${(S.config.menusDocente || []).map((m, i) =>
+    `<p>${esc(m.nombre)} <button class="btn pequeno" onclick="editarMenuDocente(${i})">Editar</button></p>`).join('')}
+    <button class="btn" onclick="editarMenuDocente()">Crear menú</button></div>`;
+}
+function editarMenuDocente(indice = -1) {
+  const menu = S.config.menusDocente?.[indice] || { nombre: '', modulos: [] };
+  abrirModal(`<h2>${indice < 0 ? 'Crear' : 'Editar'} menú</h2><label>Nombre del menú<input id="menu-nombre" value="${esc(menu.nombre)}"></label>
+    <h3>Módulos</h3><div class="rejilla r2">${VISTAS.map((v) => `<label><input type="checkbox" name="menu-modulo" value="${v.id}" ${menu.modulos.includes(v.id) ? 'checked' : ''}> ${esc(v.nombre)}</label>`).join('')}</div>
+    <div class="botones">${indice >= 0 ? `<button class="btn peligro" onclick="eliminarMenuDocente(${indice})">Eliminar menú</button>` : ''}
+    <button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarMenuDocente(${indice})">Guardar</button></div>`);
+}
+async function eliminarMenuDocente(i) {
+  if (!await confirmar('¿Quitar este menú personalizado? Los módulos conservan sus datos.', {boton: 'Quitar menú', papelera: false})) return;
+  S.config.menusDocente.splice(i, 1); guardar(); render();
+}
+function guardarMenuDocente(i) {
+  const nombre = document.getElementById('menu-nombre').value.trim();
+  const modulos = [...document.querySelectorAll('input[name=menu-modulo]:checked')].map((c) => c.value);
+  if (!nombre || !modulos.length) return aviso('Escribe un nombre y selecciona al menos un módulo.', 'error');
+  const menus = S.config.menusDocente ||= [];
+  if (i < 0) menus.push({nombre, modulos}); else menus[i] = {nombre, modulos};
+  guardar(); cerrarModal(); render();
+}
+RENDERS.menuDocente = ({indice}) => {
+  const menu = S.config.menusDocente?.[indice];
+  if (!menu) return '';
+  return `<h1>${esc(menu.nombre)}</h1><div class="rejilla r3">${VISTAS.filter((v) => menu.modulos.includes(v.id)).map((v) =>
+    `<button class="tarjeta" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}">${v.ico} ${esc(v.nombre)}</button>`).join('')}</div>`;
+};

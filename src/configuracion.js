@@ -95,7 +95,7 @@ RENDERS.configuracion = () => {
 
   ${tarjetaComponentes()}`)}
 
-  ${seccionConfig('apariencia', '🎨', 'Apariencia y menú', 'Tema, colores, tipo y tamaño de letra, corrector y menú lateral', `${tarjetaApariencia()}${tarjetaMenu()}`)}
+  ${seccionConfig('apariencia', '🎨', 'Apariencia y menú', 'Tema, colores, tipo y tamaño de letra, corrector y menú lateral', `${tarjetaApariencia()}${tarjetaMenu()}${tarjetaMenusDocente()}`)}
 
   ${seccionConfig('frases', '⚡', 'Frases rápidas', 'Atajos de texto para escribir más rápido en cualquier campo', tarjetaFrases())}
 
@@ -364,7 +364,7 @@ function aplicarNuevoAnio(op) {
   if (!op.portafolio) S.portafolio = { evidencias: [], reflexiones: {} };
 
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
-  Object.assign(S, { asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
+  Object.assign(S, { proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
   S.config.anio = anio;
   S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio); p.fin = correrAnio(p.fin); });

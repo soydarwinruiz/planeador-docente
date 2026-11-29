@@ -28,7 +28,7 @@ function iniciarActualizaciones(ventana) {
     autoUpdater.on('error', (e) => enviar({ fase: 'error', error: String(e.message || e).slice(0, 300) }));
   }
 
-  ipcMain.handle('act:info', () => ({ version: app.getVersion(), instalada: app.isPackaged && !esPortable(), portable: esPortable() }));
+  ipcMain.handle('act:info', () => ({ version: app.getVersion(), novedades: require('./src/novedades.json')[app.getVersion()] || [], instalada: app.isPackaged && !esPortable(), portable: esPortable() }));
 
   ipcMain.handle('act:buscar', async () => {
     try {

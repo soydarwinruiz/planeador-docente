@@ -70,6 +70,7 @@ function estadoInicial() {
     recuperaciones: {},
     entregas: {}, fechasEntregas: {},
     anotaciones: [],
+    proyectos: [],
     portafolio: { evidencias: [], reflexiones: {} },
   };
 }
@@ -381,6 +382,7 @@ const VISTAS = [
   { id: 'cronograma', ico: '🧭', nombre: 'Cronograma' },
   { id: 'grupos', ico: '👥', nombre: 'Grupos y alumnos' },
   { id: 'piar', ico: '🤝', nombre: 'Inclusión (PIAR)' },
+  { id: 'proyectos', ico: '🌱', nombre: 'Proyectos y centros de interés' },
   { id: 'diario', ico: '📓', nombre: 'Diario de campo' },
   { id: 'asistencia', ico: '✅', nombre: 'Asistencia' },
   { id: 'calificaciones', ico: '📊', nombre: 'Evaluación y notas' },
@@ -457,7 +459,7 @@ function renderNav() {
   const insignia = typeof numeroAlertas === 'function' ? numeroAlertas() : 0;
   document.getElementById('nav').innerHTML = vistasMenu().map((v) =>
     `<button class="${ui.vista === v.id || (ui.vista === 'editor' && v.id === 'planeaciones') || ((ui.vista === 'alumnos' || ui.vista === 'perfil') && v.id === 'grupos') || (ui.vista === 'piarEditor' && v.id === 'piar') || ((ui.vista === 'pruebaEditor' || ui.vista === 'bancoPreguntas') && v.id === 'pruebas') || (ui.vista === 'pizarra' && v.id === 'pizarras') ? 'activo' : ''}" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}" title="${esc(v.nombre)}"><span class="ico">${v.ico}</span><span class="nom">${v.nombre}</span>${v.id === 'inicio' && insignia ? `<span class="insignia" title="Alertas y pendientes">${insignia}</span>` : ''}</button>`
-  ).join('');
+  ).join('') + (S.config.menusDocente || []).map((m, i) => `<button title="${esc(m.nombre)}" onclick="ir('menuDocente',{indice:${i}})"><span class="ico">📁</span><span class="nom">${esc(m.nombre)}</span></button>`).join('');
   document.getElementById('marca-sub').textContent = S.config.institucion || 'Planeador docente';
 }
 
@@ -465,7 +467,7 @@ const RENDERS = {};
 function render() {
   renderNav();
   const fn = RENDERS[ui.vista] || RENDERS.inicio;
-  document.getElementById('contenido').innerHTML = (ui.archivo ? bandaArchivo() : '') + fn(ui.params);
+  document.getElementById('contenido').innerHTML = (ui.archivo ? bandaArchivo() : '') + (ui.vista === 'inicio' && ui.novedades ? tarjetaNovedades(ui.novedades) : '') + fn(ui.params);
   aplicarMenu();
   if (RENDERS[ui.vista + '_despues']) RENDERS[ui.vista + '_despues'](ui.params);
 }
@@ -577,4 +579,5 @@ async function iniciar() {
     api.limpiarRecursosTableros(ids).catch(() => {});
   }, 15000);
   iniciarCelular();
+  comprobarNovedades(!!datos);
 }

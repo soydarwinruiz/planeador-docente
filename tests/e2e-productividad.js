@@ -85,6 +85,52 @@ if (require.main === module) (async () => {
     assert.deepStrictEqual(registroDe(dir).map((x) => x.despues), [4, 4.5]);
   });
 
+  await prueba('Carga semanal, centros de interés, menús del docente y novedades', async () => {
+    const dir = nuevaCarpeta();
+    const { app, w } = await abrir(dir);
+    try {
+      await sembrar(w);
+      const resultado = await w.evaluate(async () => {
+        cerrarModal();
+        const h = horario(), bloque = h.bloques[0];
+        for (const dia of [1, 6]) h.celdas[dia + '|' + bloque.id] = {grupoId: 'g1', areaId: 'a1'};
+        const sinSabado = horasSemanales('g1', 'a1');
+        h.sabado = true;
+        const conSabado = horasSemanales('g1', 'a1');
+        bloque.descanso = true;
+        const descanso = horasSemanales('g1', 'a1');
+        ir('proyectos'); nuevoProyecto();
+        document.getElementById('pry-nombre').value = 'Huerta';
+        document.getElementById('pry-tipo').value = 'Centro de interés';
+        crearProyecto(); participantesProyecto();
+        document.querySelector('[name=pry-alumno]').checked = true;
+        guardarParticipantesProyecto(); editarTareaProyecto();
+        document.getElementById('pry-tarea').value = 'Sembrar';
+        document.getElementById('pry-responsable').selectedIndex = 1;
+        guardarTareaProyecto(-1);
+        editarMenuDocente();
+        document.getElementById('menu-nombre').value = 'Mis actividades';
+        document.querySelector('[name=menu-modulo][value=proyectos]').checked = true;
+        guardarMenuDocente(-1);
+        document.querySelector('#nav [title="Mis actividades"]').click();
+        document.querySelector('#contenido button').click();
+        const vista = ui.vista;
+        localStorage.setItem('tiza-version-vista', 'anterior');
+        await comprobarNovedades(true);
+        const novedades = ui.novedades.novedades.length;
+        cerrarNovedades(); await comprobarNovedades(true);
+        return {sinSabado, conSabado, descanso, vista, novedades, repetida: !!ui.novedades};
+      });
+      assert.deepStrictEqual([resultado.sinSabado, resultado.conSabado, resultado.descanso], [1, 2, 0]);
+      assert.strictEqual(resultado.vista, 'proyectos');
+      assert.ok(resultado.novedades && !resultado.repetida);
+      await esperarGuardado(w);
+      const proyecto = datos(dir).proyectos[0];
+      assert.strictEqual(proyecto.tipo, 'Centro de interés');
+      assert.deepStrictEqual(proyecto.alumnos, [proyecto.actividades[0].responsable]);
+    } finally { await app.close(); }
+  });
+
   await prueba('Los diálogos caben al ampliar la letra y sus acciones siguen accesibles', async () => {
     const { app, w } = await abrir(nuevaCarpeta());
     try {

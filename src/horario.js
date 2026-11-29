@@ -29,9 +29,26 @@ function proximasClases(grupoId, areaId, desde, n) {
   return r;
 }
 function horasSemanales(grupoId, areaId) {
-  return Object.values(horario().celdas).filter((c) => c.grupoId === grupoId && c.areaId === areaId).length;
+  const h = horario();
+  let total = 0;
+  for (const [dia] of DIAS_HORARIO) {
+    if (dia === 6 && !h.sabado) continue;
+    for (const b of h.bloques) {
+      const c = h.celdas[`${dia}|${b.id}`];
+      if (!b.descanso && c?.grupoId === grupoId && c.areaId === areaId) total++;
+    }
+  }
+  return total;
 }
 
+function resumenCargaDocente() {
+  let asignadas = 0, programadas = 0;
+  for (const g of S.grupos) for (const area of g.areas || []) {
+    asignadas += Number(area.horas) || 0;
+    programadas += horasSemanales(g.id, area.areaId);
+  }
+  return `<div class="tarjeta"><h2>Carga docente semanal</h2><p><b>${asignadas}</b> horas de clase asignadas · <b>${programadas}</b> franjas programadas</p></div>`;
+}
 // ---------- Vista ----------
 RENDERS.horario = () => {
   const h = horario();
@@ -44,6 +61,7 @@ RENDERS.horario = () => {
     <p class="sub">Con tu horario la app muestra tus clases de hoy, propone las fechas de las sesiones al planear y abre la asistencia del grupo correcto.</p></div>
     <div class="acciones"><label class="btn" style="margin:0;font-weight:normal;color:inherit"><input type="checkbox" ${h.sabado ? 'checked' : ''} onchange="horario().sabado=this.checked;guardar();render()"> Incluir sábado</label>
       <button class="btn" onclick="agregarBloque()">＋ Franja</button></div></div>
+  ${resumenCargaDocente()}
   ${tarjetaSemanaSinPlan()}
   ${!combos.length ? '<div class="alerta">Primero crea tus grupos y asígnales las áreas que dictas en <a href="#" onclick="ir(\'grupos\');return false">Grupos y alumnos</a>.</div>' : ''}
   <div class="envoltura-tabla"><table class="tabla horario"><thead><tr><th style="width:150px">Hora</th>${dias.map(([, n]) => `<th>${n}</th>`).join('')}<th style="width:40px"></th></tr></thead><tbody>
