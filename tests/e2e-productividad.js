@@ -85,6 +85,38 @@ if (require.main === module) (async () => {
     assert.deepStrictEqual(registroDe(dir).map((x) => x.despues), [4, 4.5]);
   });
 
+  await prueba('Los diálogos caben al ampliar la letra y sus acciones siguen accesibles', async () => {
+    const { app, w } = await abrir(nuevaCarpeta());
+    try {
+      await sembrar(w);
+      const periodoId = await sembrarPlanilla(w);
+      await w.setViewportSize({ width: 800, height: 500 });
+      const fallos = await w.evaluate(async (periodoId) => {
+        ui.cal = { grupoId: 'g1', areaId: 'a1', periodoId };
+        const visibles = (elemento) => {
+          const r = elemento.getBoundingClientRect();
+          return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+        };
+        const fallos = [];
+        for (const zoom of TAMANOS) {
+          S.config.apariencia = { ...S.config.apariencia, zoom };
+          aplicarApariencia();
+          for (const abrir of [editarArea, editarPlantilla, dialogoRetro]) {
+            abrir();
+            await new Promise((fin) => setTimeout(fin, 50));
+            const m = document.getElementById('modal');
+            if (!visibles(m) || !visibles(m.querySelector('h2'))) fallos.push([abrir.name, zoom, 'título']);
+            m.scrollTop = m.scrollHeight;
+            if (!visibles(m.querySelector('.botones button:last-child'))) fallos.push([abrir.name, zoom, 'acciones']);
+            cerrarModal();
+          }
+        }
+        return fallos;
+      }, periodoId);
+      assert.deepStrictEqual(fallos, []);
+    } finally { await app.close(); }
+  });
+
   await prueba('Personalización (barra, acento, letra) y configuración por secciones desplegables con buscador', async () => {
     const dir = nuevaCarpeta();
     const { app, w, errores } = await abrir(dir);

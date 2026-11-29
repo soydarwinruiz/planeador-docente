@@ -300,8 +300,10 @@ function abrirModal(html, { ancho = false } = {}) {
   m.className = ancho ? 'ancho' : '';
   m.innerHTML = html;
   document.getElementById('modal-fondo').classList.remove('oculto');
+  m.scrollTop = 0;
+  m.scrollLeft = 0;
   const primero = m.querySelector('input, select, textarea');
-  if (primero) setTimeout(() => { if (!m.contains(document.activeElement)) primero.focus(); }, 30);
+  if (primero) setTimeout(() => { if (m.contains(primero) && !m.contains(document.activeElement)) primero.focus({ preventScroll: true }); }, 30);
 }
 function cerrarModal() { document.getElementById('modal-fondo').classList.add('oculto'); document.getElementById('modal').innerHTML = ''; }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
