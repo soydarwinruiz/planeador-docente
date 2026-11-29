@@ -574,6 +574,7 @@ async function ejecutarIA(id) {
   const g = porId(S.grupos, p.grupoId);
   const contexto = [
     contextoAulaIA(p),
+    contextoBancoIA(p.areaId, g?.grado || p.gradoOrigen, [p.titulo, p.objetivo, ...p.sesiones.map((s) => s.titulo)].join(' ')),
     document.getElementById('m-ia-pei')?.checked ? 'Orientaciones del PEI de la institución: ' + S.config.peiOrientaciones : '',
     `Tipo de planeación: ${TIPOS_PLAN[p.tipo]} con ${p.sesiones.length} sesión(es) de ${p.sesiones[0]?.duracion || 55} minutos`,
     p.sesiones.some((s) => s.titulo) ? `Títulos de sesiones: ${p.sesiones.map((s, i) => `${i + 1}) ${s.titulo || '-'}`).join('; ')}` : '',

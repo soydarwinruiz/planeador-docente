@@ -564,7 +564,7 @@ async function ejecutarIAMalla(mId, perId) {
   const otros = S.config.periodos.map((x) => `${x.nombre}: ${(m.periodos[x.id]?.items || []).map((i) => i.eje).filter(Boolean).join(', ') || '(vacío)'}`).join('\n');
   const extra = document.getElementById('m-extra').value.trim();
   const contexto = [`Área: ${nombreArea(m.areaId)}`, `Grado: ${m.grado}° (Colombia)`, `Periodo: ${per.nombre} (${idx + 1} de ${S.config.periodos.length})`,
-    `Intensidad: ${intensidadDe(m.areaId, m.grado) || 'no indicada'} horas semanales`, `Ejes ya definidos en la malla del año:\n${otros}`,
+    contextoBancoIA(m.areaId, m.grado, [extra, m.periodos[perId]?.pregunta].join(' ')), `Intensidad: ${intensidadDe(m.areaId, m.grado) || 'no indicada'} horas semanales`, `Ejes ya definidos en la malla del año:\n${otros}`,
     extra ? `Indicaciones del docente: ${extra}` : '',
     camposMalla().some((f) => f.propio) ? `La institución usa además estos campos en cada eje; inclúyelos en cada objeto de "items" con estas claves exactas: ${camposMalla().filter((f) => f.propio).map((f) => `"${f.k}" (${f.t})`).join(', ')}` : '',
     textoReferentes(areaReferenteDe(m.areaId), bandaDeGrado(m.grado)) ? `Referentes oficiales del MEN para este grado (en "estandares", "dba", "competencias" y "evidencias" copia textualmente los pertinentes; no inventes referentes):\n${textoReferentes(areaReferenteDe(m.areaId), bandaDeGrado(m.grado))}` : ''].filter(Boolean).join('\n');
@@ -605,6 +605,7 @@ async function ejecutarIAPlanArea(id) {
   if (!campos.length) return aviso('Selecciona al menos una sección', 'error');
   const extra = document.getElementById('m-extra').value.trim();
   const contexto = [`Área: ${nombreArea(p.areaId)}`, p.asignaturas ? `Asignaturas: ${p.asignaturas}` : '', `Grados: ${gradosDeArea(p.areaId).map((g) => g + '°').join(', ')} (Colombia)`,
+    contextoBancoIA(p.areaId, gradosDeArea(p.areaId), [extra, p.asignaturas].join(' ')),
     S.config.municipio ? `Municipio: ${S.config.municipio}` : '', extra ? `Contexto: ${extra}` : ''].filter(Boolean).join('\n');
   const btn = document.getElementById('m-ia-btn');
   btn.disabled = true; btn.innerHTML = '<span class="cargando"></span> Generando…';

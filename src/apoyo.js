@@ -145,6 +145,7 @@ async function iaPlanApoyo(id) {
   const al = porId(S.alumnos, p.alumnoId);
   const g = porId(S.grupos, p.grupoId);
   const contexto = [`Área: ${nombreArea(p.areaId)}`, `Grado: ${g ? g.grado + '° (' + nivelDeGrado(g.grado) + ')' : ''}`, `Periodo: ${nombrePeriodo(p.periodoId)}`,
+    contextoBancoIA(p.areaId, g?.grado, [p.dificultades, p.desempenos].join(' ')),
     `Nota del periodo: ${fmtNota(p.notaInicial)} (aprobación desde ${S.config.notaAprobacion})`,
     p.dificultades ? `Dificultades evidenciadas:\n${p.dificultades}` : '', p.desempenos ? `Desempeños por alcanzar:\n${p.desempenos}` : '',
     al?.piar ? `El estudiante tiene PIAR${al.observaciones ? ': ' + al.observaciones : ''}. Incluye ajustes razonables.` : ''].filter(Boolean).join('\n');

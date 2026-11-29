@@ -170,7 +170,7 @@ async function generarPreguntasIA(id) {
   if (!nm && !na) return aviso('Indica cuántas preguntas quieres', 'error');
   p.tema = v('tema').value.trim(); p.referentesIA = v('ref').value.trim();
   const grado = gradoPrueba(p);
-  const contexto = [`Área: ${nombreArea(p.areaId)}`, `Grado: ${grado}° (${nivelDeGrado(grado)})`, p.tema ? `Tema: ${p.tema}` : '', p.referentesIA ? `Referentes:\n${p.referentesIA}` : '',
+  const contexto = [contextoBancoIA(p.areaId, grado, p.tema), `Área: ${nombreArea(p.areaId)}`, `Grado: ${grado}° (${nivelDeGrado(grado)})`, p.tema ? `Tema: ${p.tema}` : '', p.referentesIA ? `Referentes:\n${p.referentesIA}` : '',
     `Cantidad: ${nm} pregunta(s) de selección múltiple con única respuesta y ${na} pregunta(s) abierta(s).`, `Dificultad: ${v('nivel').value}.`,
     v('contexto').checked ? 'Usa contextos (lecturas cortas, situaciones cotidianas colombianas, tablas o gráficas descritas en texto); varias preguntas pueden compartir un contexto.' : 'Preguntas directas, sin contextos largos.',
     p.preguntas.length ? `Ya existen ${p.preguntas.length} preguntas; no las repitas:\n${p.preguntas.map((q) => '- ' + q.enunciado.slice(0, 120)).join('\n')}` : ''].filter(Boolean).join('\n');

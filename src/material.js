@@ -44,7 +44,7 @@ async function materialRubrica(planId, sesId) {
   const { p, s } = planYSesion(planId, sesId);
   const niveles = nivelesDesempeno();
   const b = document.getElementById('mat-rub'); b.disabled = true; b.querySelector('b').innerHTML = '<span class="cargando"></span> Generando…';
-  const contexto = [textoSesion(p, s), `Área: ${nombreArea(p.areaId)}`, `Niveles de desempeño, de mayor a menor: ${niveles.map((n) => n.nombre).join(', ')}`].join('\n');
+  const contexto = [textoSesion(p, s), contextoBancoIA(p.areaId, porId(S.grupos, p.grupoId)?.grado || p.gradoOrigen, s.titulo || p.titulo), `Área: ${nombreArea(p.areaId)}`, `Niveles de desempeño, de mayor a menor: ${niveles.map((n) => n.nombre).join(', ')}`].join('\n');
   const r = await api.sugerirIA({ ia: S.config.ia, contexto, tarea: 'rubrica' });
   if (!document.getElementById('mat-rub')) return;
   b.disabled = false; b.querySelector('b').textContent = 'Rúbrica';

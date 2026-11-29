@@ -15,6 +15,7 @@ const CAMPOS_BANCO = [
   { k: 'pasos', t: 'Cómo aplicarla (pasos)', ph: '1. …\n2. …' },
   { k: 'recursos', t: 'Recursos necesarios', ph: '' },
   { k: 'areas', t: 'Áreas o grados recomendados', ph: 'Ej.: todas, Ciencias Naturales, 1° a 5°' },
+  { k: 'ejemplo', t: 'Ejemplo de aplicación', ph: 'Una actividad que puedas adaptar a tu grupo' },
   { k: 'fuente', t: 'Fuente / referencia', ph: '' },
 ];
 
@@ -22,10 +23,17 @@ const CAMPOS_BANCO = [
 function sembrarBanco() {
   if (typeof BANCO_INICIAL === 'undefined' || !BANCO_INICIAL.items?.length) return;
   if ((S.bancoSemilla || 0) >= BANCO_INICIAL.version) return;
-  const existentes = new Set(S.bancoPedagogico.map((x) => x.id));
+  const existentes = new Map(S.bancoPedagogico.map((x) => [x.id, x]));
   const eliminados = new Set(S.bancoEliminados || []);
   for (const it of BANCO_INICIAL.items) {
-    if (!existentes.has(it.id) && !eliminados.has(it.id)) S.bancoPedagogico.push({ ...it, momentos: [...(it.momentos || [])], predeterminado: true });
+    if (eliminados.has(it.id)) continue;
+    const actual = existentes.get(it.id);
+    if (actual && it.ejemplo) {
+      for (const clave of ['areas', 'recursos', 'ejemplo']) {
+        if (!actual[clave]?.trim()) actual[clave] = it[clave];
+      }
+    }
+    if (!actual) S.bancoPedagogico.push({ ...it, momentos: [...(it.momentos || [])], predeterminado: true });
   }
   S.bancoSemilla = BANCO_INICIAL.version;
 }
@@ -37,8 +45,46 @@ function filtrarBanco({ tipo, texto, clasificacion, momento, favoritos }) {
   const q = normalizar(texto);
   return S.bancoPedagogico.filter((x) => (!tipo || x.tipo === tipo) && (!clasificacion || x.clasificacion === clasificacion) &&
     (!momento || (x.momentos || []).includes(momento)) && (!favoritos || x.favorito) &&
-    (!q || normalizar([x.codigo, x.nombre, x.clasificacion, x.descripcion, x.pasos, x.areas].join(' ')).includes(q)))
+    (!q || normalizar([x.codigo, x.nombre, x.clasificacion, x.descripcion, x.pasos, x.areas, x.recursos, x.ejemplo].join(' ')).includes(q)))
     .sort((a, b) => (b.favorito ? 1 : 0) - (a.favorito ? 1 : 0) || String(a.codigo || '~').localeCompare(String(b.codigo || '~'), 'es', { numeric: true }) || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+// Selecciona del banco vigente, también cuando el docente ha editado o creado fichas.
+function contextoBancoIA(areaId, grados, tema = '') {
+  const area = normalizar(nombreArea(areaId));
+  const familias = [/matemat/, /lenguaje|lengua castellana|castellano|espanol|lectura/, /sociales|historia|geografia/,
+    /ciencias naturales|biologia|quimica|^fisica$/];
+  const familia = familias.find((patron) => patron.test(area));
+  const grupo = [].concat(grados || []).map(Number).filter(Boolean);
+  const palabras = [...new Set(normalizar(tema).match(/[a-z]{4,}/g) || [])]
+    .filter((p) => !['para', 'sobre', 'como', 'desde', 'esta', 'este', 'cada', 'entre', 'grado'].includes(p));
+  const opciones = [];
+  for (const ficha of S.bancoPedagogico) {
+    const alcance = normalizar(ficha.areas).trim();
+    const rangos = [...alcance.matchAll(/\b(\d{1,2})(?:[°º.º]*\s*(?:[-–]|al?)\s*(\d{1,2}))?/g)];
+    if (rangos.length && grupo.length && !rangos.some(([, desde, hasta]) =>
+      grupo.some((g) => g >= +desde && g <= +(hasta || desde)))) continue;
+    const transversal = !alcance || /\btodas?\b|transversal/.test(alcance);
+    const afin = areaId && (alcance.includes(area) || familia?.test(alcance));
+    const etiquetaArea = alcance.replace(/\b(grados?|al?|de|primaria|secundaria|media)\b/g, '');
+    if (!transversal && !afin && /[a-z]{2,}/.test(etiquetaArea)) continue;
+    const contenido = normalizar([ficha.nombre, ficha.descripcion, ficha.ejemplo, ficha.clasificacion].join(' '));
+    const coincidencias = palabras.filter((p) => contenido.includes(p)).length;
+    opciones.push({ ficha, puntos: (afin ? 5 : 0) + Math.min(coincidencias, 6) * 2 + (ficha.favorito ? 2 : 0) + (ficha.ejemplo ? 1 : 0) });
+  }
+  opciones.sort((a, b) => b.puntos - a.puntos);
+  const elegidas = [];
+  const tipos = new Set();
+  for (const { ficha } of opciones) {
+    if (tipos.has(ficha.tipo)) continue;
+    elegidas.push(ficha);
+    tipos.add(ficha.tipo);
+    if (elegidas.length === 3) break;
+  }
+  if (!elegidas.length) return '';
+  return ['Banco pedagógico del docente. Adapta las propuestas pertinentes al objetivo, al grado y a los recursos disponibles.',
+    ...elegidas.map((x) => [String(x.nombre).slice(0, 90), (x.ejemplo || x.pasos || x.descripcion || '').slice(0, 780),
+      x.recursos ? 'Recursos sugeridos: ' + x.recursos.slice(0, 140) : ''].filter(Boolean).join(' — '))].join('\n');
 }
 
 // ---------- Vista ----------
@@ -131,7 +177,7 @@ function alternarFavorito(id) { const x = porId(S.bancoPedagogico, id); x.favori
 const COLUMNAS_BANCO = [
   ['tipo', ['tipo']], ['codigo', ['codigo', 'cod', 'n.°', 'no']], ['nombre', ['nombre', 'estrategia', 'metodologia', 'tecnica', 'titulo']], ['clasificacion', ['clasificacion', 'categoria', 'clase', 'grupo']],
   ['descripcion', ['descripcion', 'definicion', 'en que consiste']], ['pasos', ['pasos', 'como aplicarla', 'aplicacion', 'procedimiento', 'desarrollo']],
-  ['momentos', ['momentos', 'momento']], ['recursos', ['recursos', 'materiales']], ['areas', ['areas', 'area', 'grados']], ['fuente', ['fuente', 'referencia', 'autor']],
+  ['momentos', ['momentos', 'momento']], ['recursos', ['recursos', 'materiales']], ['areas', ['areas', 'area', 'grados']], ['ejemplo', ['ejemplo', 'ejemplo de aplicacion']], ['fuente', ['fuente', 'referencia', 'autor']],
 ];
 function tipoDesdeTexto(t, porDefecto) {
   const n = normalizar(t);
@@ -148,7 +194,7 @@ function momentosDesdeTexto(t) {
 function dialogoImportarBanco() {
   abrirModal(`<h2>Importar desde Excel</h2>
     <p class="ayuda">Copia la tabla desde Excel (incluyendo la fila de títulos) y pégala aquí. Columnas reconocidas:
-    <b>Tipo</b> (Estrategia / Metodología / Técnica), <b>Nombre</b>, <b>Clasificación</b>, <b>Descripción</b>, <b>Pasos</b>, <b>Momentos</b>, <b>Recursos</b>, <b>Áreas</b>, <b>Fuente</b>.
+    <b>Tipo</b> (Estrategia / Metodología / Técnica), <b>Nombre</b>, <b>Clasificación</b>, <b>Descripción</b>, <b>Pasos</b>, <b>Momentos</b>, <b>Recursos</b>, <b>Áreas</b>, <b>Fuente</b>, <b>Ejemplo</b>.
     Solo <b>Nombre</b> es obligatoria; si no hay columna Tipo se usará el tipo elegido abajo.</p>
     <div class="campo"><label>Tipo por defecto</label><select id="b-imp-tipo">${Object.entries(TIPOS_BANCO).map(([k, v]) => `<option value="${k}" ${ui.bp?.tipo === k ? 'selected' : ''}>${v.uno}</option>`).join('')}</select></div>
     <textarea id="b-imp" style="min-height:220px" placeholder="Tipo&#9;Nombre&#9;Clasificación&#9;Descripción…"></textarea>
@@ -188,7 +234,7 @@ function importarBanco() {
     if (!v('nombre')) continue;
     S.bancoPedagogico.push({
       id: uid(), tipo: tipoDesdeTexto(v('tipo'), porDefecto), codigo: v('codigo'), nombre: v('nombre'), clasificacion: v('clasificacion'),
-      momentos: momentosDesdeTexto(v('momentos')), descripcion: v('descripcion'), pasos: v('pasos'), recursos: v('recursos'), areas: v('areas'), fuente: v('fuente'),
+      momentos: momentosDesdeTexto(v('momentos')), descripcion: v('descripcion'), pasos: v('pasos'), recursos: v('recursos'), areas: v('areas'), ejemplo: v('ejemplo'), fuente: v('fuente'),
     });
     n++;
   }
@@ -196,10 +242,10 @@ function importarBanco() {
   aviso(`Se importaron ${n} entrada(s)`, 'ok');
 }
 function exportarBanco() {
-  const filas = [['Tipo', 'Código', 'Nombre', 'Clasificación', 'Momentos', 'Descripción', 'Pasos', 'Recursos', 'Áreas', 'Fuente']];
+  const filas = [['Tipo', 'Código', 'Nombre', 'Clasificación', 'Momentos', 'Descripción', 'Pasos', 'Recursos', 'Áreas', 'Fuente', 'Ejemplo']];
   for (const x of [...S.bancoPedagogico].sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre, 'es'))) {
     filas.push([TIPOS_BANCO[x.tipo].uno, x.codigo || '', x.nombre, x.clasificacion, (x.momentos || []).map((m) => (MOMENTOS_BANCO.find((z) => z[0] === m) || [m, m])[1]).join(', '),
-      x.descripcion, x.pasos, x.recursos, x.areas, x.fuente]);
+      x.descripcion, x.pasos, x.recursos, x.areas, x.fuente, x.ejemplo || '']);
   }
   exportarExcel('Banco pedagógico', filas);
 }

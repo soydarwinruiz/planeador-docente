@@ -298,7 +298,7 @@ async function generarFichaIA() {
   const grado = porId(S.grupos, f.grupoId)?.grado || f.grado;
   const tema = document.getElementById('fia-tema').value.trim();
   if (!tema) return aviso('Escribe el tema', 'error');
-  const contexto = [`Tipo de ficha: ${f.tipo}`, `Tema: ${tema}`, f.areaId ? `Área: ${nombreArea(f.areaId)}` : '', grado ? `Grado: ${grado}° (${nivelDeGrado(grado)})` : '', document.getElementById('fia-det').value.trim()].filter(Boolean).join('\n');
+  const contexto = [contextoBancoIA(f.areaId, grado, tema), `Tipo de ficha: ${f.tipo}`, `Tema: ${tema}`, f.areaId ? `Área: ${nombreArea(f.areaId)}` : '', grado ? `Grado: ${grado}° (${nivelDeGrado(grado)})` : '', document.getElementById('fia-det').value.trim()].filter(Boolean).join('\n');
   const b = document.getElementById('fia-btn'); b.disabled = true; b.innerHTML = '<span class="cargando"></span> Generando…';
   const r = await api.sugerirIA({ ia: S.config.ia, contexto, tarea: 'ficha' });
   if (!document.getElementById('fia-btn')) return;

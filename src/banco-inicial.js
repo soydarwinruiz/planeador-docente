@@ -1,8 +1,9 @@
 // Entradas predeterminadas del banco pedagógico (se cargan una sola vez; el docente puede editarlas o eliminarlas).
 // Fuente: compendios de estrategias (Radar 360°), técnicas y los nueve métodos universales de enseñanza-aprendizaje.
+// Los ejemplos y recursos de aplicación son adaptaciones para Tiza a partir de la guía de selección didáctica por área.
 // Al agregar entradas nuevas, súbele el número a "version" para que se carguen en los equipos que ya tienen la app.
 const BANCO_INICIAL = {
-  version: 2,
+  version: 3,
   items: [
  {
   "id": "bi-EG-P01",
@@ -14,10 +15,11 @@ const BANCO_INICIAL = {
    "exploracion"
   ],
   "fuente": "Compendio Completo de las Estrategias de Enseñanza-Aprendizaje (Radar 360°)",
-  "recursos": "",
-  "areas": "",
+  "recursos": "Consigna, ejemplo de producto y criterios visibles.",
+  "areas": "Todas las áreas · 1–11",
   "descripcion": "Pregunta orientadora: «¿Cuál es el objetivo de esta tarea/técnica/método y cuál será exactamente el producto o resultado final?»\nVariable: Meta clara.",
-  "pasos": "El estudiante define por escrito qué entregable concreto va a producir (un ensayo, un prototipo, una solución) y para qué sirve antes de buscar información."
+  "pasos": "El estudiante define por escrito qué entregable concreto va a producir (un ensayo, un prototipo, una solución) y para qué sirve antes de buscar información.",
+  "ejemplo": "Antes de comenzar, cada pareja explica qué entregará y cómo sabrá si su trabajo responde al propósito."
  },
  {
   "id": "bi-EG-P02",
@@ -427,10 +429,11 @@ const BANCO_INICIAL = {
    "valoracion"
   ],
   "fuente": "Compendio Completo de las Estrategias de Enseñanza-Aprendizaje (Radar 360°)",
-  "recursos": "",
-  "areas": "",
+  "recursos": "Producto final y una situación semejante con un dato nuevo.",
+  "areas": "Todas las áreas · 1–11",
   "descripcion": "Pregunta orientadora: «¿En qué otras asignaturas, problemas reales o contextos profesionales aplicarás lo que acabas de aprender?»\nVariable: Transferibilidad vital.",
-  "pasos": "Proyecta el uso futuro de las técnicas y criterios aprendidos hacia escenarios nuevos y complejos."
+  "pasos": "Proyecta el uso futuro de las técnicas y criterios aprendidos hacia escenarios nuevos y complejos.",
+  "ejemplo": "Al cierre, explicar dónde más se podría usar lo aprendido y qué habría que adaptar."
  },
  {
   "id": "bi-EE-I01",
@@ -830,9 +833,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Recoger datos empíricos directos de fenómenos, objetos o conductas.",
   "pasos": "1. Definir la unidad de observación\n2. Establecer indicadores objetivos en una ficha de registro\n3. Observar sin intervenir ni emitir juicios prematuros\n4. Anotar frecuencias o descripciones exactas.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Muestras del entorno, lupa si está disponible y hoja de registro.",
+  "areas": "Ciencias Naturales · 1–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Observar dos hojas y describir semejanzas y diferencias. Comprobar que cada descripción distingue lo observado de lo inferido."
  },
  {
   "id": "bi-TB-03",
@@ -965,9 +969,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Decodificar y asimilar el significado global y específico de un texto.",
   "pasos": "1. Análisis e interpretación del título\n2. Predicción lectora (formular hipótesis sobre el contenido)\n3. Lectura exploratoria (skimming)\n4. Lectura analítica párrafo por párrafo\n5. Identificación y glosario de términos desconocidos\n6. Subrayado\n7. Resumen\n8. Síntesis.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Texto breve y copias con margen para anotar.",
+  "areas": "Lenguaje · 1–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Leer una noticia, distinguir qué afirma el autor y subrayar la frase que sostiene cada interpretación."
  },
  {
   "id": "bi-TC-02",
@@ -1100,9 +1105,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Comprender mediante el contraste sistemático de semejanzas y diferencias.",
   "pasos": "1. Ubicar los objetos, teorías o fenómenos a comparar en el eje horizontal\n2. Definir los criterios o variables de comparación en el eje vertical\n3. Llenar cada intersección con datos verificados\n4. Formular una conclusión comparativa.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Dos fuentes identificadas y matriz de doble entrada.",
+  "areas": "Ciencias Sociales · 4–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Contrastar un testimonio y una fotografía del mismo lugar. Registrar coincidencias y límites antes de concluir qué cambió."
  },
  {
   "id": "bi-TC-11",
@@ -1304,9 +1310,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Representar visualmente la duración, secuencia y distancia proporcional de eventos históricos o evolutivos.",
   "pasos": "1. Trazar un eje recto con escala cronológica exacta y proporcional\n2. Marcar los hitos con fechas precisas\n3. Incorporar etiquetas breves e iconos ilustrativos.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Tarjetas con hechos fechados, cuerda o papel y dos fuentes.",
+  "areas": "Ciencias Sociales · 3–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Ordenar cambios de un municipio y anotar la fuente de cada fecha. Distinguir la sucesión temporal de una posible relación causal."
  },
  {
   "id": "bi-TR-10",
@@ -1352,9 +1359,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Representar visualmente datos numéricos, frecuencias, tendencias y proporciones.",
   "pasos": "1. Tabular los datos\n2. Elegir el gráfico según la variable (barras para categorías, histograma para intervalos continuos, líneas para series temporales, círculos proporcionales para porcentajes de un todo)\n3. Rotular ejes, unidades y título.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Tabla de datos, papel cuadriculado y regla.",
+  "areas": "Matemáticas · 4–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Representar el consumo semanal de agua y justificar la escala. Valorar si el gráfico permite comparar los días sin distorsionar las cantidades."
  },
  {
   "id": "bi-TR-13",
@@ -1400,9 +1408,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Condensar información dispersa en filas y columnas estructuradas.",
   "pasos": "1. Identificar las variables clave\n2. Diseñar encabezados claros\n3. Vaciar los datos sintetizados de manera uniforme en cada celda.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Hoja cuadriculada y registros de medición.",
+  "areas": "Ciencias Naturales · 3–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Organizar medidas de crecimiento por día, con unidades. Explicar qué tendencia respaldan los datos y qué pregunta sigue abierta."
  },
  {
   "id": "bi-TCm-01",
@@ -1468,9 +1477,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Defender y refutar posturas opuestas sobre una tesis controvertida mediante argumentación rigurosa.",
   "pasos": "1. Formular una moción o tesis polémica\n2. Asignar postura afirmativa y negativa\n3. Ejecutar rondas cronometradas: exposición de tesis, refutación con evidencia, contrarréplica y conclusión\n4. Evaluación por jurado o rúbrica.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Dos textos de posiciones distintas, tarjetas de argumentos y reloj.",
+  "areas": "Lenguaje · 6–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Debatir sobre un espacio de lectura escolar. Cada intervención relaciona una afirmación con una evidencia y responde a un argumento previo."
  },
  {
   "id": "bi-TCm-05",
@@ -1728,9 +1738,10 @@ const BANCO_INICIAL = {
   ],
   "descripcion": "Finalidad: Comunicar contenidos educativos mediante guiones sonoros o audiovisuales narrativos.",
   "pasos": "1. Redactar escaleta o guion técnico-literario\n2. Grabar locución cuidando dicción, ritmo y recursos sonoros\n3. Editar audio/video y publicar en plataformas educativas.",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "recursos": "Guion breve y grabadora de voz o celular compartido.",
+  "areas": "Lenguaje · 6–11",
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "ejemplo": "Preparar un pódcast sobre una historia local. Revisar en parejas si se distingue la voz de la fuente de la interpretación del narrador."
  },
  {
   "id": "bi-TCm-21",
@@ -1783,9 +1794,10 @@ const BANCO_INICIAL = {
   "momentos": [],
   "descripcion": "Finalidad: Demostrar paso a paso la ejecución experta para su dominio guiado.\nFases: 4 fases\nDuración y evaluación: 1 a 3 sesiones. Lista de cotejo procedimental.",
   "pasos": "Fase 1: Presentación del Modelo y Criterios — El docente muestra el producto terminado o la ejecución experta y explica los criterios exactos de calidad que debe cumplir. (Técnicas: Exposición, Flujograma del procedimiento, Lista de palabras clave)\nFase 2: Demostración Verbalizada («Pensar en Voz Alta») — El docente ejecuta la tarea paso a paso de manera lenta, verbalizando en voz alta cada decisión cognitiva y por qué evita ciertos errores. (Técnicas: Toma de apuntes, Flujograma, Observación sistemática)\nFase 3: Práctica Guiada con Retroalimentación — Los estudiantes replican el procedimiento paso a paso bajo supervisión directa; el docente corrige errores en el instante en que ocurren. (Técnicas: Diálogo académico, Paráfrasis procedimental, Borradores/bocetos)\nFase 4: Práctica Independiente y Transferencia — Los estudiantes ejecutan la habilidad de forma autónoma frente a nuevos ejercicios hasta lograr fluidez y automatización. (Técnicas: Informe técnico, Producción escrita o ejecución autónoma evaluada con lista de cotejo)",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "recursos": "Tablero, tiras de papel y una tarea semejante para resolver en parejas.",
+  "areas": "Matemáticas · 1–11",
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "ejemplo": "Modela cómo comparar 1/2 y 2/3 con tiras del mismo largo. La pareja representa 3/4 y 5/8 y explica qué comparó."
  },
  {
   "id": "bi-M04",
@@ -1809,9 +1821,10 @@ const BANCO_INICIAL = {
   "momentos": [],
   "descripcion": "Finalidad: Resolver problemas (párrafo + 1 pregunta) aplicando teoría.\nFases: 7 etapas\nDuración y evaluación: 1 semana (mín. 4 h). Rúbrica analítica en 7 etapas.",
   "pasos": "Etapa 1: Lectura y Clarificación de Términos — Leen el párrafo del problema, identifican vocablos técnicos desconocidos y los definen con precisión para asegurar comprensión unívoca. (Técnicas: Lectura comprensiva, Subrayado, Glosario técnico contextual)\nEtapa 2: Definición Exacta del Problema — Analizan la pregunta central única y delimitan qué es exactamente lo que el problema exige resolver o explicar. (Técnicas: Sumillado, Paráfrasis de la pregunta central)\nEtapa 3: Lluvia de Ideas e Hipótesis Previas — Realizan «contabilidad cognitiva»: listan qué saben y qué no saben, proponiendo posibles explicaciones o rutas de solución. (Técnicas: Formulación de preguntas, Conversación estructurada, Esquema vertical)\nEtapa 4: Clasificación y Sistematización — Ordenan las ideas surgidas descartando las irrelevantes y agrupando las hipótesis coherentes por categorías lógicas. (Técnicas: Árbol de problemas, Diagrama de Ishikawa, Mapa mental)\nEtapa 5: Formulación de Objetivos de Aprendizaje — Convierten los vacíos de conocimiento («lo que no sabemos») en objetivos concretos de investigación y distribuyen tareas en el equipo. (Técnicas: Esquema índice, Plan de búsqueda (fichaje))\nEtapa 6: Autoestudio e Investigación Independiente — Es la fase más extensa: cada integrante consulta libros, bases de datos y apuntes de la conferencia previa para reunir evidencia. (Técnicas: Búsqueda bibliográfica, Búsqueda electrónica, Fichaje, Resumen, Síntesis)\nEtapa 7: Discusión, Respuesta y Aplicación — En equipo discuten los hallazgos, redactan la respuesta definitiva a la pregunta central y explican cómo se aplica a la vida real. (Técnicas: Discusión guiada, Cuadro de resumen, Exposición oral breve)",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "recursos": "Croquis del huerto, medidas y precios por metro.",
+  "areas": "Matemáticas · 6–11",
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "ejemplo": "El grupo dispone de un presupuesto para cercar la huerta. Compara dos diseños y justifica su elección con medidas y costos."
  },
  {
   "id": "bi-M06",
@@ -1822,9 +1835,10 @@ const BANCO_INICIAL = {
   "momentos": [],
   "descripcion": "Finalidad: Analizar fuentes primarias (10+ preguntas) y tomar decisiones fundamentadas.\nFases: 5 etapas\nDuración y evaluación: 2 semanas (4 sesiones). Rúbrica en 5 etapas + ensayo/informe.",
   "pasos": "Etapa 1: Lectura Profunda y Extracción de Hechos — Cada estudiante lee individualmente la fuente primaria, separa hechos objetivos de opiniones y responde preliminarmente la batería de 10+ preguntas. (Técnicas: Lectura comprensiva, Subrayado estructural, Sumillado, Fichaje textual, Cronología simple)\nEtapa 2: Análisis Diagnóstico en Pequeños Grupos — En equipos contrastan respuestas, identifican actores, causas raíz, restricciones legales/técnicas y evalúan alternativas de solución con sus riesgos. (Técnicas: Cuadro comparativo (alternativas vs. riesgos), Diagrama de Ishikawa, Árbol de problemas)\nEtapa 3: Plenaria de Discusión y Confrontación — Los equipos exponen sus diagnósticos y debaten en plenaria defendiendo sus posturas con citas exactas de la evidencia del caso (Caso Tipo 2). (Técnicas: Debate formal, Discusión guiada, Panel)\nEtapa 4: Toma de Decisiones Fundamentadas — Cada equipo o estudiante formula su decisión final respaldada explícitamente por Evidencia 1, Evidencia 2 y Evidencia 3 extraídas del caso. (Técnicas: Cuadro de resumen de decisiones, Flujograma de implementación)\nEtapa 5: Contrastación y Producción Escrita — Se contrasta la decisión con el desenlace real del caso histórico/empresarial y se redacta el documento formal de cierre (Caso Tipo 3). (Técnicas: Informe técnico, Ensayo argumentativo o Artículo científico)",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "recursos": "Dos fuentes breves sobre un hecho local con autoría y fecha, mapa y hojas.",
+  "areas": "Ciencias Sociales · 6–11",
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "ejemplo": "Planeación modelo · Sociales, 8.º · 55 min. Objetivo: sustentar una interpretación sobre la transformación de un barrio con dos fuentes. Exploración (5 min): proponer qué cambió a partir de una fotografía. Estructuración (10 min): identificar autor, fecha y propósito de la foto y de un testimonio. Práctica (20 min): en parejas, completar un cuadro con coincidencias, diferencias y una limitación de cada fuente. Transferencia (15 min): escribir una conclusión y citar un indicio de cada fuente; un compañero contrasta la conclusión con los originales. Cierre (5 min): revisar una afirmación a partir de la devolución. Evidencias: cuadro y conclusión. Criterios: contextualiza ambas fuentes, distingue hechos de interpretaciones y sustenta su conclusión."
  },
  {
   "id": "bi-M07",
@@ -1835,9 +1849,10 @@ const BANCO_INICIAL = {
   "momentos": [],
   "descripcion": "Finalidad: Producir conocimiento aplicando el método científico cuantitativo o cualitativo.\nFases: 7 (Prim.) / 12 (Sec./Sup.)\nDuración y evaluación: 1 ciclo (4 meses). 7 o 12 fichas técnicas de seguimiento.",
   "pasos": "Etapa 1: Selección del Problema / Entidad (Prim. E1) — Delimitar el fenómeno o entidad observable, formular el problema de investigación y establecer los objetivos. (Técnicas: Observación sistemática, Formulación de preguntas, Árbol de problemas)\nEtapa 2: Revisión de la Literatura (Prim. E2) — Rastrear antecedentes científicos, teorías y estado del arte en fuentes arbitradas. (Técnicas: Búsqueda bibliográfica, Búsqueda electrónica, Fichaje, Resumen)\nEtapa 3: Hipótesis y Variables — Formular la hipótesis causal (X → Y) y operacionalizar las variables independiente, dependiente e intervinientes. (Técnicas: Mapa conceptual, Cuadro de operacionalización (tabla de datos))\nEtapa 4: Diseño Metodológico (Prim. E3) — Elegir el diseño (experimental con grupo control, cuasi-experimental o descriptivo) y definir población y muestra. (Técnicas: Flujograma del diseño, Esquema vertical)\nEtapa 5: Elaboración de Propuesta e Instrumentos — Redactar el plan de investigación y construir/validar los instrumentos de medición (guías, cuestionarios, sensores). (Técnicas: Cuestionario de encuesta, Ficha de observación, Informe técnico)\nEtapa 6: Trabajo de Campo y Cuaderno de Campo (Prim. E4) — Ejecutar el experimento o recolección de datos registrando cronológicamente cada medición en el cuaderno de campo. (Técnicas: Observación sistemática, Toma de apuntes, Cronología simple)\nEtapa 7: Procesamiento Estadístico (Prim. E5) — Tabular la data recolectada y aplicar estadísticos descriptivos o inferenciales (regresión lineal, ANOVA, chi-cuadrado). (Técnicas: Tabla de datos, Cuadro de resumen)\nEtapa 8: Construcción de Gráficos — Representar visualmente los resultados estadísticos según la naturaleza de las variables. (Técnicas: Gráficos estadísticos (barras, histograma, líneas, dispersión))\nEtapa 9: Interpretación y Discusión (Prim. E6) — Contrastar los resultados obtenidos con las hipótesis iniciales y con los antecedentes de la literatura científica. (Técnicas: Cuadro comparativo, Discusión guiada, Síntesis)\nEtapa 10: Configuración y Normativa — Auditar el aparato crítico, verificar citas, referencias y rigurosidad metodológica de todo el estudio. (Técnicas: Fichaje bibliográfico, Lista de cotejo de normas de citación)\nEtapa 11: Redacción Científica — Redactar los dos entregables escritos: el Informe de Investigación extenso y el Artículo Científico (formato IMRyD). (Técnicas: Informe científico, Artículo científico (IMRyD))\nEtapa 12: Presentación y Sustentación (Prim. E7) — Comunicar públicamente los hallazgos mediante póster científico y defensa oral ante jurado o feria STEAM. (Técnicas: Afiche científico (póster), Exposición académica, Foro/Debate)",
-  "recursos": "",
-  "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "recursos": "Semillas, recipientes iguales y cuaderno de observación.",
+  "areas": "Ciencias Naturales · 6–11",
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "ejemplo": "Investigar cómo influye la luz en el crecimiento. Acordar qué mantener constante, registrar medidas y contrastarlas con la predicción."
  },
  {
   "id": "bi-M08",
