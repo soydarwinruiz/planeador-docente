@@ -65,14 +65,24 @@ async function eliminarArea(id) {
   guardar(); render();
 }
 
+function jornadasInstitucion() {
+  return S.config.jornadas || ['Mañana', 'Tarde', 'Única', 'Noche', 'Fin de semana'].map((nombre) => ({ nombre, visible: true }));
+}
+function opcionesJornada(actual) {
+  const nombres = jornadasInstitucion().filter((j) => j.visible).map((j) => j.nombre);
+  if (actual && !nombres.includes(actual)) nombres.unshift(actual);
+  if (actual === '' || !nombres.length) nombres.unshift('');
+  return nombres.map((nombre) => `<option value="${esc(nombre)}" ${nombre === actual ? 'selected' : ''}>${esc(nombre || 'Sin jornada')}</option>`).join('');
+}
+
 function editarGrupo(id) {
-  const g = id ? porId(S.grupos, id) : { grado: 6, nombre: '', jornada: 'Mañana', director: false, areas: [] };
+  const g = id ? porId(S.grupos, id) : { grado: 6, nombre: '', jornada: '', director: false, areas: [] };
   const asignadas = Object.fromEntries((g.areas || []).map((x) => [x.areaId, x.horas]));
   abrirModal(`<h2>${id ? 'Editar' : 'Nuevo'} grupo</h2>
     <div class="rejilla r3">
       <div class="campo"><label>Grado</label><select id="m-grado">${GRADOS.map((n) => `<option value="${n}" ${+g.grado === n ? 'selected' : ''}>${n}°</option>`).join('')}</select></div>
       <div class="campo"><label>Nombre del grupo</label><input id="m-nombre" value="${esc(g.nombre)}" placeholder="Ej.: 601, 7A"></div>
-      <div class="campo"><label>Jornada</label><select id="m-jornada">${['Mañana', 'Tarde', 'Única', 'Noche', 'Fin de semana'].map((j) => `<option ${g.jornada === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>
+      <div class="campo"><label>Jornada</label><select id="m-jornada">${opcionesJornada(id ? g.jornada || '' : undefined)}</select></div>
     </div>
     <div class="campo"><label><input type="checkbox" id="m-director" ${g.director ? 'checked' : ''}> Soy director(a) de este grupo</label></div>
     <h3>Áreas que dictas en este grupo</h3>

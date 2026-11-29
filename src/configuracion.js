@@ -49,6 +49,7 @@ RENDERS.configuracion = () => {
     </div>
   </div>
 
+  ${editorJornadas()}
   ${tarjetaMembrete()}`)}
 
   ${seccionConfig('convivencia', '📖', 'Manual de convivencia', 'Situaciones tipo I, II y III y acciones previstas por la institución', tarjetaManualConvivencia())}
@@ -578,6 +579,35 @@ const ESCALAS = {
   '1-100': { escalaMin: 1, escalaMax: 100, notaAprobacion: 60, decimales: 0, desempenos: [['Bajo', 1, 59], ['Básico', 60, 79], ['Alto', 80, 94], ['Superior', 95, 100]] },
 };
 const PASOS_ASISTENTE = ['Institución', 'Periodos', 'Escala', 'Evaluación', 'Listo'];
+function editorJornadas() {
+  return `<section class="tarjeta editor-jornadas"><h3>Jornadas</h3>
+    <p class="ayuda">Marca las jornadas que quieres ofrecer al crear grupos.</p>
+    <div class="fila">${jornadasInstitucion().map((j, i) => `<label><input type="checkbox" ${j.visible ? 'checked' : ''} onchange="cambiarJornadaVisible(${i},this.checked)"> ${esc(j.nombre)}</label>`).join('')}</div>
+    <div class="fila"><label>Nueva jornada <input type="text" placeholder="Ej.: Sabatina"></label>
+      <button class="btn" type="button" onclick="agregarJornada(this)">Agregar jornada</button></div></section>`;
+}
+function actualizarEditoresJornadas() {
+  guardar();
+  document.querySelectorAll('.editor-jornadas').forEach((el) => { el.outerHTML = editorJornadas(); });
+}
+function cambiarJornadaVisible(indice, visible) {
+  const jornadas = jornadasInstitucion();
+  jornadas[indice].visible = visible;
+  S.config.jornadas = jornadas;
+  actualizarEditoresJornadas();
+}
+function agregarJornada(boton) {
+  const input = boton.closest('.editor-jornadas').querySelector('input[type=text]');
+  const nombre = input.value.trim().replace(/\s+/g, ' ');
+  if (!nombre) { input.focus(); return; }
+  const jornadas = jornadasInstitucion();
+  if (jornadas.some((j) => normalizar(j.nombre) === normalizar(nombre))) {
+    aviso('Esa jornada ya está en la lista.', 'error'); input.focus(); return;
+  }
+  S.config.jornadas = [...jornadas, { nombre, visible: true }];
+  actualizarEditoresJornadas();
+}
+
 function abrirAsistente() {
   const anio = +S.config.anio || new Date().getFullYear();
   const ps = S.config.periodos;
@@ -609,7 +639,7 @@ function dibujarAsistente() {
   const campoW = (k, t, tipo = 'text') => `<div class="campo"><label>${t}</label><input type="${tipo}" value="${esc(c[k] ?? '')}" onchange="S.config['${k}']=${tipo === 'number' ? '+this.value' : 'this.value'};guardar()"></div>`;
   let cuerpo = '';
   if (w.paso === 0) cuerpo = `<p>Vamos a ajustar el Planeador a tu institución y a tu forma de trabajar. Puedes cambiar todo después en Configuración.</p>
-    <div class="rejilla r2">${campoW('institucion', 'Institución educativa')}${campoW('sede', 'Sede')}${campoW('municipio', 'Municipio')}${campoW('docente', 'Tu nombre (docente)')}${campoW('coordinador', 'Coordinador(a) académico(a)')}${campoW('anio', 'Año lectivo', 'number')}</div>`;
+    <div class="rejilla r2">${campoW('institucion', 'Institución educativa')}${campoW('sede', 'Sede')}${campoW('municipio', 'Municipio')}${campoW('docente', 'Tu nombre (docente)')}${campoW('coordinador', 'Coordinador(a) académico(a)')}${campoW('anio', 'Año lectivo', 'number')}</div>${editorJornadas()}`;
   if (w.paso === 1) cuerpo = `<p>¿Cuántos periodos académicos tiene tu institución y en qué fechas va el año escolar?</p>
     <div class="rejilla r3">
       <div class="campo"><label>Número de periodos</label><select onchange="ui.wiz.n=+this.value">${[2, 3, 4, 5, 6].map((n) => `<option ${w.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
