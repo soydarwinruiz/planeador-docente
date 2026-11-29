@@ -30,7 +30,7 @@ nav.pestanas button span{font-size:21px} nav.pestanas button.on{color:#1f4e79;fo
 .asis{display:flex;gap:5px} .asis button{width:42px;height:42px;padding:0;font-weight:800;background:#eef1f5;color:#5f6b7d}
 .asis .P.on{background:#2e7d32;color:#fff} .asis .A.on{background:#c62828;color:#fff} .asis .T.on{background:#e67e22;color:#fff} .asis .E.on{background:#6a4c93;color:#fff}
 .nota{width:80px;text-align:center;font-weight:700}
-.ent{width:42px;height:42px;padding:0;background:#eef1f5;color:#5f6b7d;font-size:17px}.ent.E{background:#2e7d32;color:#fff}.ent.T{background:#e67e22;color:#fff}.ent.N{background:#c62828;color:#fff} .nota.bajo{color:#c62828;border-color:#f3b4b4}
+.ent{width:42px;height:42px;padding:0;background:#eef1f5;color:#5f6b7d;font-size:17px}.ent.E,.ent.T{width:auto;min-width:42px;padding:0 4px}.ent small{font-size:11px}.ent.E{background:#2e7d32;color:#fff}.ent.T{background:#e67e22;color:#fff}.ent.N{background:#c62828;color:#fff} .nota.bajo{color:#c62828;border-color:#f3b4b4}
 .cuenta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px} .cuenta span{background:#eef1f5;border-radius:8px;padding:4px 8px;font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px} .chips button{background:#eef1f5;color:#16202c;padding:9px 12px;font-size:14px} .chips button.on{background:#2e75b6;color:#fff}
 .azar{font-size:34px;font-weight:800;text-align:center;padding:30px 10px;min-height:120px;color:#1f4e79}
@@ -166,6 +166,9 @@ async function recargarClase() {
   catch (e) { pantallaError(e.message, recargarClase); return; }
   // aplica lo que aún está en la cola para no mostrar datos viejos
   for (const x of cola) if (x.accion === 'asistencia' && x.cuerpo.grupoId === ctx.grupoId && x.cuerpo.areaId === ctx.areaId && x.cuerpo.fecha === ctx.fecha) { if (x.cuerpo.estado) ctx.datos.asistencia[x.cuerpo.alumnoId] = x.cuerpo.estado; else delete ctx.datos.asistencia[x.cuerpo.alumnoId]; }
+  for (const { accion, cuerpo } of cola) {
+    if (accion === 'entrega' && ctx.datos.entregas[cuerpo.actividadId]) aplicarEntregaLocal(cuerpo);
+  }
   $('#atras').hidden = false;
   $('#titulo').textContent = ctx.datos.grupo + (ctx.datos.area ? ' · ' + ctx.datos.area : '');
   $('#sub').textContent = ctx.datos.fechaTexto;
@@ -225,14 +228,24 @@ async function vNotas() {
 const CICLO_ENTREGA = ['', 'E', 'T', 'N'], ICONO_ENTREGA = { '': '—', E: '✔', T: '⏰', N: '✖' };
 function botonEntrega(alumnoId) {
   const e = (ctx.datos.entregas[actividadSel] || {})[alumnoId] || '';
-  return `<button class="ent ${e}" title="Entrega" onclick="cambiarEntrega('${alumnoId}',this)">${ICONO_ENTREGA[e]}</button>`;
+  const fecha = (ctx.datos.fechasEntregas[actividadSel] || {})[alumnoId] || '';
+  return `<button class="ent ${e}" title="Entrega" onclick="cambiarEntrega('${alumnoId}',this)">${ICONO_ENTREGA[e]}${fecha ? '<br><small>' + esc(fecha) + '</small>' : ''}</button>`;
+}
+function aplicarEntregaLocal({ actividadId, alumnoId, estado, fecha }) {
+  const estados = ctx.datos.entregas[actividadId];
+  const fechas = ctx.datos.fechasEntregas[actividadId] || (ctx.datos.fechasEntregas[actividadId] = {});
+  if (estado === 'E' || estado === 'T') {
+    if (!['E', 'T'].includes(estados[alumnoId])) fechas[alumnoId] = fecha || '';
+  } else delete fechas[alumnoId];
+  if (estado) estados[alumnoId] = estado; else delete estados[alumnoId];
 }
 function cambiarEntrega(alumnoId, boton) {
-  const m = ctx.datos.entregas[actividadSel] || (ctx.datos.entregas[actividadSel] = {});
-  const sig = CICLO_ENTREGA[(CICLO_ENTREGA.indexOf(m[alumnoId] || '') + 1) % CICLO_ENTREGA.length];
-  if (sig) m[alumnoId] = sig; else delete m[alumnoId];
-  boton.className = 'ent ' + sig; boton.textContent = ICONO_ENTREGA[sig];
-  enviar('entrega', { actividadId: actividadSel, alumnoId, estado: sig });
+  const anterior = (ctx.datos.entregas[actividadSel] || {})[alumnoId] || '';
+  const estado = CICLO_ENTREGA[(CICLO_ENTREGA.indexOf(anterior) + 1) % CICLO_ENTREGA.length];
+  const cambio = { actividadId: actividadSel, alumnoId, estado, fecha: ctx.fecha };
+  aplicarEntregaLocal(cambio);
+  boton.outerHTML = botonEntrega(alumnoId);
+  enviar('entrega', cambio);
 }
 
 // ---------- Cámara: hojas de respuesta y trabajos ----------

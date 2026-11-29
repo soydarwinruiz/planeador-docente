@@ -116,7 +116,7 @@ function guardarRetro(siguiente) {
   if (n == null) return aviso('Completa la valoración de todos los criterios', 'error');
   const act = buscarActividad(R.actId);
   origenNotas('retro');
-  (S.notas[R.actId] ||= {})[R.alumnoId] = redondear(n);
+  registrarNota(R.actId, R.alumnoId, redondear(n));
   if (act?.rubricaId === r.id) (S.notasRubrica[R.actId] ||= {})[R.alumnoId] = { ...x.sel };
   ((S.retro ||= {})[R.actId] ||= {})[R.alumnoId] = { texto: document.getElementById('rt-ret').value.trim(), fortalezas: document.getElementById('rt-fort').value.trim(), mejoras: document.getElementById('rt-mej').value.trim(), rubricaId: r.id, fecha: hoyISO() };
   guardar();
@@ -134,9 +134,9 @@ function exportarRetroalimentaciones() {
   const acts = pl ? pl.criterios.flatMap((cr) => cr.actividades).filter((a) => S.retro?.[a.id] && Object.keys(S.retro[a.id]).length) : [];
   if (!acts.length) return aviso('Aún no hay retroalimentaciones guardadas en este periodo');
   const filas = [];
-  for (const a of acts) for (const al of alumnosDe(c.grupoId)) { const x = retroDe(a.id, al.id); if (x) filas.push([a.nombre, nombreAlumno(al), fmtNota(nota(a.id, al.id)), x.fortalezas, x.mejoras, x.texto]); }
+  for (const a of acts) for (const al of alumnosDe(c.grupoId)) { const x = retroDe(a.id, al.id); if (x) filas.push([a.nombre, nombreAlumno(al), fechaDeEntrega(a.id, al.id), fmtNota(nota(a.id, al.id)), x.fortalezas, x.mejoras, x.texto]); }
   api.exportarWordCurricular('tabla', `Retroalimentaciones ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)}`, {
     config: S.config, titulo: 'Retroalimentación de trabajos', subtitulo: `${nombreArea(c.areaId)} · ${nombreGrupoId(c.grupoId)} · ${nombrePeriodo(c.periodoId)}`, horizontal: true,
-    columnas: [{ t: 'Actividad', ancho: 12 }, { t: 'Estudiante', ancho: 14 }, { t: 'Nota', ancho: 6 }, { t: 'Fortalezas', ancho: 20 }, { t: 'Por mejorar', ancho: 20 }, { t: 'Retroalimentación', ancho: 28 }], filas,
+    columnas: [{ t: 'Actividad', ancho: 12 }, { t: 'Estudiante', ancho: 14 }, { t: 'Fecha de entrega', ancho: 11 }, { t: 'Nota', ancho: 6 }, { t: 'Fortalezas', ancho: 17 }, { t: 'Por mejorar', ancho: 17 }, { t: 'Retroalimentación', ancho: 23 }], filas,
   }).then((r) => { if (r.ok) aviso('Documento de Word creado', 'ok'); });
 }

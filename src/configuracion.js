@@ -197,7 +197,7 @@ async function eliminarPeriodo(i) {
   const p = S.config.periodos[i];
   const usos = S.planillas.filter((x) => x.periodoId === p.id).length;
   if (!(await confirmar(`¿Eliminar "${p.nombre}"?${usos ? ` Tiene ${usos} planilla(s) de calificaciones que se eliminarán.` : ''}`))) return;
-  S.planillas.filter((x) => x.periodoId === p.id).forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { delete S.notas[a.id]; delete S.notasRubrica[a.id]; })));
+  S.planillas.filter((x) => x.periodoId === p.id).forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; })));
   S.planillas = S.planillas.filter((x) => x.periodoId !== p.id);
   S.config.periodos.splice(i, 1);
   guardar(); render();
@@ -363,7 +363,7 @@ function aplicarNuevoAnio(op) {
   if (!op.portafolio) S.portafolio = { evidencias: [], reflexiones: {} };
 
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
-  Object.assign(S, { asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
+  Object.assign(S, { asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
   S.config.anio = anio;
   S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio); p.fin = correrAnio(p.fin); });

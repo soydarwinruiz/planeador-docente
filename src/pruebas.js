@@ -268,7 +268,7 @@ function enviarNotasPrueba(pid, perId) {
   const p = porId(S.pruebas, pid);
   const act = document.getElementById('pr-act').value;
   let n = 0;
-  for (const a of alumnosDe(p.grupoId)) { const r = resultadoAlumno(p, a.id); if (r?.nota != null) { (S.notas[act] ||= {})[a.id] = r.nota; n++; } }
+  for (const a of alumnosDe(p.grupoId)) { const r = resultadoAlumno(p, a.id); if (r?.nota != null) { registrarNota(act, a.id, r.nota); n++; } }
   p.actividadId = act; tocarPrueba(p); render();
   aviso(`Se enviaron ${n} nota(s) a la planilla de ${nombrePeriodo(perId)}.`, 'ok');
 }

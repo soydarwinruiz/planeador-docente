@@ -172,6 +172,7 @@ const ACCIONES_CEL = {
       asistencia: areaId ? S.asistencia[`${grupoId}|${areaId}`]?.[fecha] || {} : {},
       actividades: pl ? pl.criterios.flatMap((cr) => cr.actividades.map((a) => ({ id: a.id, nombre: a.nombre, componente: cr.nombre, fecha: a.fecha || '', rubrica: !!a.rubricaId }))) : [],
       entregas: pl ? Object.fromEntries(pl.criterios.flatMap((cr) => cr.actividades.map((a) => [a.id, S.entregas?.[a.id] || {}]))) : {},
+      fechasEntregas: pl ? Object.fromEntries(pl.criterios.flatMap((cr) => cr.actividades.map((a) => [a.id, S.fechasEntregas?.[a.id] || {}]))) : {},
       pruebas: (S.pruebas || []).filter((p) => p.grupoId === grupoId && preguntasCerradas(p).length).map((p) => ({ id: p.id, titulo: p.titulo || 'Prueba', n: preguntasCerradas(p).length })),
       sesion: plan ? { titulo: plan.titulo || '', sesion: ses?.titulo || '', objetivo: plan.objetivo || '', pregunta: plan.pregunta || '',
         momentos: ses ? MOMENTOS.map((m) => ({ t: m.t, texto: ses[m.k] || '', med: ses[m.k + 'Med'] || '' })).filter((m) => m.texto || m.med) : [] } : null,
@@ -205,12 +206,11 @@ const ACCIONES_CEL = {
     origenNotas('celular');
     if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
     const txt = String(valor ?? '').replace(',', '.').trim();
-    S.notas[actividadId] ||= {};
-    if (txt === '') delete S.notas[actividadId][alumnoId];
+    if (txt === '') registrarNota(actividadId, alumnoId, null);
     else {
       const v = +txt;
       if (isNaN(v) || v < +S.config.escalaMin || v > +S.config.escalaMax) return celFalla(400, `La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}.`);
-      S.notas[actividadId][alumnoId] = v;
+      registrarNota(actividadId, alumnoId, v);
     }
     guardar(); refrescarPorCelular(['calificaciones', 'seguimiento']);
     return celOk();
@@ -240,13 +240,13 @@ const ACCIONES_CEL = {
     refrescarPorCelular(['gamificacion']);
     return celOk({ puntos: puntosAlumno(juego(grupoId), alumnoId) });
   },
-  entrega({ actividadId, alumnoId, estado }) {
+  entrega({ actividadId, alumnoId, estado, fecha }) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
     if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
-    if (estado && !ESTADOS_ENTREGA[estado]) return celFalla(400, 'Estado no válido.');
-    const m = ((S.entregas ||= {})[actividadId] ||= {});
-    if (estado) m[alumnoId] = estado; else delete m[alumnoId];
+    if (estado && !Object.hasOwn(ESTADOS_ENTREGA, estado)) return celFalla(400, 'Estado no válido.');
+    if (fecha != null && (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || isoLocal(deISO(fecha)) !== fecha)) return celFalla(400, 'Fecha de entrega no válida.');
+    registrarEntrega(actividadId, alumnoId, estado, fecha || hoyISO());
     guardar(); refrescarPorCelular(['calificaciones', 'seguimiento', 'miClase', 'inicio']);
     return celOk();
   },

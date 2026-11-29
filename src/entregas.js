@@ -11,10 +11,45 @@ function actividadPendiente(a, alumnoId, hoy = hoyISO()) {
   if (e === 'E' || e === 'T') return false;
   return !!a.fecha && a.fecha <= hoy && nota(a.id, alumnoId) == null;
 }
+function borrarEntregasActividad(actId) {
+  delete S.entregas?.[actId];
+  delete S.fechasEntregas?.[actId];
+}
+function borrarEntregasAlumno(alumnoId) {
+  for (const mapa of [S.entregas, S.fechasEntregas]) {
+    for (const actId of Object.keys(mapa || {})) guardarDatoEntrega(mapa, actId, alumnoId, '');
+  }
+}
+function fechaDeEntrega(actId, alumnoId) {
+  return S.fechasEntregas?.[actId]?.[alumnoId] || '';
+}
+function resumenEntrega(actId, alumnoId) {
+  const estado = entrega(actId, alumnoId);
+  const fecha = fechaDeEntrega(actId, alumnoId);
+  return [ESTADOS_ENTREGA[estado]?.t || 'Sin marcar', fecha].filter(Boolean).join(' · ');
+}
+function guardarDatoEntrega(mapa, actId, alumnoId, valor) {
+  if (valor) (mapa[actId] ||= {})[alumnoId] = valor;
+  else if (mapa[actId]) {
+    delete mapa[actId][alumnoId];
+    if (!Object.keys(mapa[actId]).length) delete mapa[actId];
+  }
+}
+// Al cambiar entre entregada y tarde se conserva incluso una fecha antigua desconocida.
+function registrarEntrega(actId, alumnoId, estado, dia = hoyISO()) {
+  const anterior = entrega(actId, alumnoId);
+  const recibida = estado === 'E' || estado === 'T';
+  const fecha = anterior === 'E' || anterior === 'T' ? fechaDeEntrega(actId, alumnoId) : dia;
+  guardarDatoEntrega(S.entregas ||= {}, actId, alumnoId, estado);
+  guardarDatoEntrega(S.fechasEntregas ||= {}, actId, alumnoId, recibida ? fecha : '');
+}
+function corregirFechaEntrega(actId, alumnoId, fecha) {
+  if (!['E', 'T'].includes(entrega(actId, alumnoId))) return;
+  guardarDatoEntrega(S.fechasEntregas ||= {}, actId, alumnoId, fecha);
+  guardar();
+}
 function marcarEntrega(actId, alumnoId, estado) {
-  const m = ((S.entregas ||= {})[actId] ||= {});
-  if (!estado || m[alumnoId] === estado) delete m[alumnoId]; else m[alumnoId] = estado;
-  if (!Object.keys(m).length) delete S.entregas[actId];
+  registrarEntrega(actId, alumnoId, entrega(actId, alumnoId) === estado ? '' : estado);
   guardar();
 }
 
@@ -48,10 +83,11 @@ function vistaEntregas(c) {
         <label style="font-weight:normal;color:inherit;font-size:13px"><input type="checkbox" ${e.respetar ? 'checked' : ''} onchange="ui.ent.respetar=this.checked"> no cambiar las notas que ya están</label>
         <button class="btn primario" onclick="aplicarNotaLote()" ${a.rubricaId ? 'disabled' : ''}>Aplicar</button>
       </div>
-      <table class="tabla"><thead><tr><th style="width:32px"><input type="checkbox" title="Seleccionar todos" onchange="alumnosDe(ui.cal.grupoId).forEach((x)=>{ui.ent.sel[x.id]=this.checked});render()"></th><th>Estudiante</th><th>Entrega</th><th class="num">Nota</th></tr></thead><tbody>
+      <table class="tabla"><thead><tr><th style="width:32px"><input type="checkbox" title="Seleccionar todos" onchange="alumnosDe(ui.cal.grupoId).forEach((x)=>{ui.ent.sel[x.id]=this.checked});render()"></th><th>Estudiante</th><th>Entrega</th><th>Fecha de entrega</th><th class="num">Nota</th></tr></thead><tbody>
       ${alumnos.map((al, i) => { const x = entrega(a.id, al.id), n = nota(a.id, al.id); return `<tr><td><input type="checkbox" ${e.sel[al.id] ? 'checked' : ''} onchange="ui.ent.sel['${al.id}']=this.checked"></td>
         <td>${i + 1}. ${esc(nombreAlumno(al))}</td>
         <td class="asis" style="white-space:nowrap">${Object.entries(ESTADOS_ENTREGA).map(([k, v]) => `<button class="${k === 'E' ? 'P' : k === 'T' ? 'T' : 'A'} ${x === k ? 'on' : ''}" title="${v.t}" onclick="marcarEntrega('${a.id}','${al.id}','${k}');render()">${v.ico}</button>`).join('')}</td>
+        <td>${x === 'E' || x === 'T' ? `<input aria-label="Fecha de entrega de ${esc(nombreAlumno(al))}" type="date" value="${esc(fechaDeEntrega(a.id, al.id))}" onchange="corregirFechaEntrega('${a.id}','${al.id}',this.value)">` : '—'}</td>
         <td class="nota">${a.rubricaId ? `<button class="btn pequeno" onclick="calificarConRubrica('${a.id}','${al.id}')">${n == null ? 'Calificar' : fmtNota(n)}</button>`
           : `<input type="number" step="0.1" style="width:90px" class="${claseNota(n)}" value="${n == null ? '' : n}" data-fila="${i}" data-col="0" onchange="ponerNota('${a.id}','${al.id}',this)" onkeydown="navegarNotas(event,this)" oncontextmenu="event.preventDefault();verHistorialNota('${a.id}','${al.id}')">`}</td></tr>`; }).join('')}
       </tbody></table>
@@ -60,9 +96,8 @@ function vistaEntregas(c) {
 }
 function entregasTodos(estado) {
   const actId = ui.ent.actId;
-  const m = ((S.entregas ||= {})[actId] ||= {});
   for (const al of alumnosDe(ui.cal.grupoId)) {
-    if (estado === 'E') { if (!m[al.id]) m[al.id] = 'E'; } else if (!m[al.id]) m[al.id] = 'N';
+    if (!entrega(actId, al.id)) registrarEntrega(actId, al.id, estado);
   }
   guardar(); render();
 }
@@ -74,8 +109,7 @@ function aplicarNotaLote() {
   const aplicar = destino.filter((al) => !e.respetar || nota(e.actId, al.id) == null);
   if (!aplicar.length) return aviso(destino.length ? 'Todos ya tienen nota (desmarca "no cambiar las notas que ya están" para reemplazarlas).' : 'No hay estudiantes en ese grupo de la lista.', 'error');
   origenNotas('lote');
-  const m = (S.notas[e.actId] ||= {});
-  aplicar.forEach((al) => { m[al.id] = v; });
+  aplicar.forEach((al) => registrarNota(e.actId, al.id, v));
   guardar(); render();
   aviso(`Nota ${fmtNota(v)} puesta a ${aplicar.length} estudiante(s)`, 'ok');
 }

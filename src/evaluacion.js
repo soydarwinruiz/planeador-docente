@@ -121,6 +121,14 @@ function obtenerPlanilla(grupoId, areaId, periodoId) {
   }
   return p;
 }
+// Las fechas de entrega solo cambian cuando el docente registra la entrega.
+function registrarNota(actId, alumnoId, valor) {
+  if (valor == null) {
+    if (S.notas[actId]) delete S.notas[actId][alumnoId];
+  } else {
+    (S.notas[actId] ||= {})[alumnoId] = valor;
+  }
+}
 function nota(actId, alumnoId) { const v = S.notas[actId]?.[alumnoId]; return v === '' || v == null ? null : +v; }
 function promedioCriterio(crit, alumnoId) {
   const vals = [];
@@ -229,7 +237,7 @@ RENDERS.calificaciones = () => {
   contextoPorDefecto(c);
   const pestanas = `<div class="pestanas">${[['programacion', '📅 Programación evaluativa'], ['planilla', '📊 Planilla de notas'], ['entregas', '📥 Entregas y nota por lote'], ['anual', '📈 Consolidado anual'], ['apoyo', '🆘 Planes de apoyo'], ['riesgo', '🚦 Semáforo de riesgo'], ['observaciones', '📝 Observaciones del boletín'], ['rubricas', '📋 Instrumentos de evaluación'], ['registro', '🕘 Registro de cambios']].map(([k, t]) => `<button class="${c.pestana === k ? 'activo' : ''}" onclick="ui.cal.pestana='${k}';render()">${t}</button>`).join('')}</div>`;
   const cab = `<div class="cabecera"><div><h1>Evaluación y notas</h1><p class="sub">Escala ${S.config.escalaMin} a ${S.config.escalaMax} · Aprobación desde ${S.config.notaAprobacion} · Decreto 1290 de 2009</p></div>
-    <div class="acciones">${c.pestana === 'planilla' || c.pestana === 'anual' ? `<button class="btn" onclick="exportarCalificaciones()">⬇️ Exportar a Excel</button>` : ''}
+    <div class="acciones">${['planilla', 'anual', 'entregas'].includes(c.pestana) ? `<button class="btn" onclick="exportarCalificaciones()">⬇️ Exportar a Excel</button>` : ''}
       <button class="btn" onclick="dialogoInformeCierre()" title="Informe del periodo para coordinación">📑 Informe de cierre</button></div></div>`;
   if (c.pestana === 'rubricas') return cab + pestanas + vistaRubricas();
   if (!S.grupos.length || !S.config.periodos.length) return cab + pestanas + '<div class="tarjeta vacio">Configura primero tus grupos y los periodos académicos.</div>';
@@ -269,8 +277,8 @@ function vistaPlanilla(c) {
       const n = nota(a.id, al.id);
       const ci = col++;
       return a.rubricaId
-        ? `<td class="nota num"><button class="btn pequeno ${claseNota(n)}" data-fila="${fila}" data-col="${ci}" oncontextmenu="event.preventDefault();verHistorialNota('${a.id}','${al.id}')" onclick="calificarConRubrica('${a.id}','${al.id}')">${n == null ? 'Calificar' : fmtNota(n)}</button></td>`
-        : `<td class="nota"><input type="number" step="0.1" min="${S.config.escalaMin}" max="${S.config.escalaMax}" class="${claseNota(n)}" value="${n == null ? '' : n}" data-fila="${fila}" data-col="${ci}" title="Clic derecho: historial de esta nota" oncontextmenu="event.preventDefault();verHistorialNota('${a.id}','${al.id}')" onchange="ponerNota('${a.id}','${al.id}',this)" onkeydown="navegarNotas(event,this)"></td>`;
+        ? `<td class="nota num"><button class="btn pequeno ${claseNota(n)}" data-fila="${fila}" data-col="${ci}" title="${esc(resumenEntrega(a.id, al.id))}" oncontextmenu="event.preventDefault();verHistorialNota('${a.id}','${al.id}')" onclick="calificarConRubrica('${a.id}','${al.id}')">${n == null ? 'Calificar' : fmtNota(n)}</button></td>`
+        : `<td class="nota"><input type="number" step="0.1" min="${S.config.escalaMin}" max="${S.config.escalaMax}" class="${claseNota(n)}" value="${n == null ? '' : n}" data-fila="${fila}" data-col="${ci}" title="${esc(resumenEntrega(a.id, al.id))} · Clic derecho: historial de esta nota" oncontextmenu="event.preventDefault();verHistorialNota('${a.id}','${al.id}')" onchange="ponerNota('${a.id}','${al.id}',this)" onkeydown="navegarNotas(event,this)"></td>`;
     }).join('') + (() => { const pr = promedioCriterio(cr, al.id); return `<td class="prom ${claseNota(pr)}" data-prom="${cr.id}">${fmtNota(pr)}</td>`; })()).join('')}
     ${celdaRecuperacion(pl.grupoId, pl.areaId, pl.periodoId, al.id, def)}
     <td class="final ${claseNota(f)}" data-final>${textoFinal(def, f)}</td><td data-des>${chipDesempeno(f)}</td></tr>`;
@@ -285,14 +293,13 @@ function vistaPlanilla(c) {
 function entradaInvalida(input) { return !!input.validity?.badInput; }
 function ponerNota(actId, alumnoId, input) {
   const txt = input.value.replace(',', '.').trim();
-  S.notas[actId] ||= {};
-  const anterior = S.notas[actId][alumnoId];
+  const anterior = nota(actId, alumnoId);
   if (entradaInvalida(input) || (txt !== '' && isNaN(+txt))) {
     aviso('Nota no válida: escribe un número, por ejemplo 3.5. Se conserva la nota anterior.', 'error');
     input.value = anterior ?? '';
     return;
   }
-  if (txt === '') delete S.notas[actId][alumnoId];
+  if (txt === '') registrarNota(actId, alumnoId, null);
   else {
     let v = +txt;
     if (v < +S.config.escalaMin || v > +S.config.escalaMax) {
@@ -300,7 +307,7 @@ function ponerNota(actId, alumnoId, input) {
       v = Math.min(+S.config.escalaMax, Math.max(+S.config.escalaMin, v));
       input.value = v;
     }
-    S.notas[actId][alumnoId] = v;
+    registrarNota(actId, alumnoId, v);
   }
   guardar();
   input.className = claseNota(nota(actId, alumnoId));
@@ -365,7 +372,7 @@ async function eliminarCriterio(plId, crId) {
   const conNotas = cr.actividades.map((a) => [a, calificacionesDe(a.id)]).filter(([, n]) => n);
   if (conNotas.length) return avisoNoEliminar(`No se puede eliminar el componente "${cr.nombre}"`, conNotas);
   if (!(await confirmar(`¿Eliminar el componente "${cr.nombre}" y sus ${cr.actividades.length} actividad(es) (sin notas)?`))) return;
-  cr.actividades.forEach((a) => { delete S.notas[a.id]; delete S.notasRubrica[a.id]; });
+  cr.actividades.forEach((a) => { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; });
   pl.criterios = pl.criterios.filter((x) => x.id !== crId);
   guardar(); render();
 }
@@ -402,7 +409,7 @@ async function eliminarActividad(plId, crId, actId) {
   if (n) return avisoNoEliminar(`No se puede eliminar "${a.nombre}"`, [[a, n]]);
   if (!(await confirmar(`¿Eliminar la actividad "${a.nombre}"? (no tiene notas)`))) return;
   cr.actividades = cr.actividades.filter((a) => a.id !== actId);
-  delete S.notas[actId]; delete S.notasRubrica[actId];
+  borrarEntregasActividad(actId); delete S.notas[actId]; delete S.notasRubrica[actId];
   guardar(); render();
 }
 function copiarEstructura(plId) {
@@ -418,7 +425,7 @@ async function ejecutarCopiaEstructura(plId) {
   const conNotas = pl.criterios.flatMap((c) => c.actividades).map((a) => [a, calificacionesDe(a.id)]).filter(([, n]) => n);
   cerrarModal();
   if (conNotas.length) return avisoNoEliminar('No se puede reemplazar la estructura de esta planilla', conNotas);
-  pl.criterios.forEach((c) => c.actividades.forEach((a) => { delete S.notas[a.id]; delete S.notasRubrica[a.id]; }));
+  pl.criterios.forEach((c) => c.actividades.forEach((a) => { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; }));
   pl.criterios = origen.criterios.map((c) => ({ ...c, id: uid(), actividades: c.actividades.map((a) => ({ ...a, id: uid() })) }));
   guardar(); render();
 }
@@ -445,6 +452,18 @@ function exportarCalificaciones() {
   const c = ui.cal;
   const alumnos = alumnosDe(c.grupoId);
   let filas, nombre;
+  if (c.pestana === 'entregas') {
+    const pl = buscarPlanilla(c.grupoId, c.areaId, c.periodoId);
+    const a = pl?.criterios.flatMap((cr) => cr.actividades).find((act) => act.id === ui.ent?.actId);
+    if (!a) return aviso('Selecciona una actividad para exportar.', 'error');
+    filas = [['Estudiante', 'Actividad', 'Fecha programada', 'Estado de entrega', 'Fecha de entrega', 'Nota']];
+    for (const al of alumnos) {
+      const estado = entrega(a.id, al.id);
+      filas.push([nombreAlumno(al), a.nombre, a.fecha || '', ESTADOS_ENTREGA[estado]?.t || 'Sin marcar',
+        fechaDeEntrega(a.id, al.id), nota(a.id, al.id) ?? '']);
+    }
+    return exportarExcel(`Entregas ${nombreGrupoId(c.grupoId)} ${a.nombre}`, filas);
+  }
   if (c.pestana === 'anual') {
     filas = [['Estudiante', ...S.config.periodos.map((p) => p.nombre), 'Recuperación final', 'Acumulado', 'Desempeño']];
     for (const a of alumnos) {
@@ -455,12 +474,12 @@ function exportarCalificaciones() {
     nombre = `Consolidado ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)}`;
   } else {
     const pl = obtenerPlanilla(c.grupoId, c.areaId, c.periodoId);
-    filas = [['Estudiante', ...pl.criterios.flatMap((cr) => [...cr.actividades.map((a) => `${cr.nombre}: ${a.nombre}`), `PROMEDIO ${cr.nombre} (${cr.peso}%)`]), 'Definitiva', 'Recuperación', 'Nota periodo', 'Desempeño']];
+    filas = [['Estudiante', ...pl.criterios.flatMap((cr) => [...cr.actividades.flatMap((a) => [`${cr.nombre}: ${a.nombre}`, `Fecha de entrega · ${a.nombre}`]), `PROMEDIO ${cr.nombre} (${cr.peso}%)`]), 'Definitiva', 'Recuperación', 'Nota periodo', 'Desempeño']];
     for (const al of alumnos) {
       const f = notaFinal(pl, al.id);
       const def = notaDefinitiva(pl, al.id);
       const rec = recuperacion(pl.grupoId, pl.areaId, pl.periodoId, al.id);
-      filas.push([nombreAlumno(al), ...pl.criterios.flatMap((cr) => [...cr.actividades.map((a) => { const n = nota(a.id, al.id); return n == null ? '' : fmtNota(n); }), (() => { const p = promedioCriterio(cr, al.id); return p == null ? '' : fmtNota(p); })()]), def == null ? '' : fmtNota(def), rec == null ? '' : fmtNota(rec), f == null ? '' : fmtNota(f), desempeno(f) || '']);
+      filas.push([nombreAlumno(al), ...pl.criterios.flatMap((cr) => [...cr.actividades.flatMap((a) => { const n = nota(a.id, al.id); return [n == null ? '' : fmtNota(n), fechaDeEntrega(a.id, al.id)]; }), (() => { const p = promedioCriterio(cr, al.id); return p == null ? '' : fmtNota(p); })()]), def == null ? '' : fmtNota(def), rec == null ? '' : fmtNota(rec), f == null ? '' : fmtNota(f), desempeno(f) || '']);
     }
     nombre = `Planilla ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)} ${nombrePeriodo(c.periodoId)}`;
   }

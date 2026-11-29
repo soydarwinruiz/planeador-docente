@@ -154,7 +154,7 @@ function vistaAlumno(c) {
     ${tarjetaDato(fmtNota(prom), `Promedio – ${esc(per?.nombre || '')}`, chipDesempeno(prom))}
     ${tarjetaDato(asis ? asis.pct + '%' : '—', 'Asistencia del periodo', asis ? `<div class="ayuda">${asis.faltas} falta(s) / ${asis.total} clases</div>` : '')}
     ${tarjetaDato(bajas.length, 'Áreas en desempeño bajo', bajas.length ? `<div class="ayuda">${bajas.map((b) => esc(b.nombre)).join(', ')}</div>` : '')}
-    ${tarjetaDato(pendientes.length, 'Actividades sin nota', '<div class="ayuda">Con fecha ya cumplida</div>')}
+    ${tarjetaDato(pendientes.length, 'Entregas pendientes', '<div class="ayuda">En las áreas consultadas</div>')}
   </div>
   ${tarjetaCalculadora(c.grupoId, al.id, c.periodoId)}
   <div class="rejilla r2" style="align-items:start">
@@ -172,9 +172,9 @@ function vistaAlumno(c) {
       <td class="final ${claseNota(an)}">${fmtNota(an)}</td><td>${chipDesempeno(an)}</td></tr>`; }).join('')}
     </tbody></table></div>
   ${plArea ? `<div class="tarjeta"><h3>Actividades de ${esc(nombreArea(c.areaId))} – ${esc(per?.nombre || '')}</h3>
-    <table class="tabla"><thead><tr><th>Componente</th><th>Actividad</th><th>Fecha</th><th class="num">Nota</th><th>Desempeño</th></tr></thead><tbody>
-    ${plArea.criterios.flatMap((cr) => cr.actividades.map((a) => { const n = nota(a.id, al.id); return `<tr><td>${esc(cr.nombre)}</td><td>${esc(a.nombre)}</td><td>${a.fecha ? esc(fechaCorta(a.fecha)) : '—'}</td>
-      <td class="num ${claseNota(n)}"><b>${n == null ? (a.fecha && a.fecha <= hoy ? '<span class="chip borrador">Pendiente</span>' : '—') : fmtNota(n)}</b></td><td>${chipDesempeno(n)}</td></tr>`; })).join('')}
+    <table class="tabla"><thead><tr><th>Componente</th><th>Actividad</th><th>Fecha programada</th><th>Entrega</th><th class="num">Nota</th><th>Desempeño</th></tr></thead><tbody>
+    ${plArea.criterios.flatMap((cr) => cr.actividades.map((a) => { const n = nota(a.id, al.id); return `<tr><td>${esc(cr.nombre)}</td><td>${esc(a.nombre)}</td><td>${a.fecha ? esc(fechaCorta(a.fecha)) : '—'}</td><td>${esc(resumenEntrega(a.id, al.id))}</td>
+      <td class="num ${claseNota(n)}"><b>${n == null ? (actividadPendiente(a, al.id, hoy) ? '<span class="chip borrador">Pendiente</span>' : 'Sin calificar') : fmtNota(n)}</b></td><td>${chipDesempeno(n)}</td></tr>`; })).join('')}
     </tbody></table></div>` : ''}
   ${(() => { const pa = S.planesApoyo.filter((x) => x.alumnoId === al.id); return pa.length ? `<div class="tarjeta"><h3>Planes de apoyo</h3><table class="tabla"><thead><tr><th>Área</th><th>Periodo</th><th class="num">Nota del periodo</th><th>Entrega</th><th>Estado</th><th class="num">Nota del plan</th></tr></thead><tbody>
     ${pa.map((x) => `<tr><td>${esc(nombreArea(x.areaId))}</td><td>${esc(nombrePeriodo(x.periodoId))}</td><td class="num ${claseNota(x.notaInicial)}">${fmtNota(x.notaInicial)}</td><td>${x.fechaEntrega ? esc(fechaCorta(x.fechaEntrega)) : '—'}</td><td><span class="chip ${x.estado === 'superado' ? 'terminada' : x.estado === 'no_superado' ? 'Bajo' : 'borrador'}">${esc(ESTADOS_APOYO[x.estado])}</span></td><td class="num">${esc(x.notaFinal || '—')}</td></tr>`).join('')}

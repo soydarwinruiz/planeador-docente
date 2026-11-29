@@ -90,7 +90,8 @@ function verHistorialNota(actId, alumnoId) {
   const act = REG.info[actId] || infoActividades(S)[actId] || {};
   abrirModal(`<h2>🕘 Historial de la nota</h2>
     <p><b>${esc(a ? nombreAlumno(a) : 'Estudiante')}</b> · ${esc(act.c ? act.c + ' · ' : '')}${esc(act.n || 'Actividad')}</p>
-    ${h.length ? `<table class="tabla"><thead><tr><th>Fecha</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
+    <p>Entrega: ${esc(resumenEntrega(actId, alumnoId))}</p>
+    ${h.length ? `<table class="tabla"><thead><tr><th>Fecha del cambio</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
       ${h.map((r) => `<tr><td>${esc(fechaHoraReg(r.f))}</td><td class="num">${textoNotaReg(r.antes)}</td><td class="num"><b>${textoNotaReg(r.despues)}</b></td><td>${esc(ORIGENES_REG[r.o] || r.o)}</td>
         <td>${r.antes != null ? `<button class="btn pequeno" onclick="restaurarNotaRegistro('${esc(r.act)}','${esc(r.al)}',${+r.antes})" title="Volver a poner ${textoNotaReg(r.antes)}">↩️ ${textoNotaReg(r.antes)}</button>` : ''}</td></tr>`).join('')}
     </tbody></table>` : '<p class="ayuda">Esta nota no ha cambiado desde que se activó el registro.</p>'}
@@ -102,7 +103,7 @@ function restaurarNotaRegistro(actId, alumnoId, valor) {
     (((S.recuperaciones ||= {})[k] ||= {})[alumnoId] ||= {}).nota = valor;
   } else {
     if (!infoActividades(S)[actId]) return aviso('La actividad ya no existe. Recupérala primero desde la papelera.', 'error');
-    (S.notas[actId] ||= {})[alumnoId] = valor;
+    registrarNota(actId, alumnoId, valor);
   }
   origenNotas('restaurada');
   guardar(); cerrarModal(); render();
@@ -122,9 +123,9 @@ function vistaRegistroNotas(c) {
       <div><label>Origen</label><select onchange="ui.regF.origen=this.value;render()"><option value="">Todos</option>${Object.entries(ORIGENES_REG).map(([k, t]) => `<option value="${k}" ${f.origen === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div style="align-self:end"><button class="btn" onclick="exportarRegistroNotas()">⬇️ Excel</button></div>
     </div>
-    <div class="tarjeta">${visibles.length ? `<table class="tabla"><thead><tr><th>Fecha</th><th>Estudiante</th><th>Actividad</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
+    <div class="tarjeta">${visibles.length ? `<table class="tabla"><thead><tr><th>Fecha del cambio</th><th>Estudiante</th><th>Actividad</th><th>Fecha de entrega</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
       ${visibles.map((r) => { const a = porId(S.alumnos, r.al); return `<tr><td style="white-space:nowrap">${esc(fechaHoraReg(r.f))}</td><td>${esc(a ? nombreAlumno(a) : '(estudiante retirado)')}</td>
-        <td>${esc(r.c ? r.c + ' · ' : '')}${esc(r.n || '')}</td><td class="num">${textoNotaReg(r.antes)}</td><td class="num"><b class="${claseNota(r.despues)}">${textoNotaReg(r.despues)}</b></td><td>${esc(ORIGENES_REG[r.o] || r.o)}</td>
+        <td>${esc(r.c ? r.c + ' · ' : '')}${esc(r.n || '')}</td><td>${esc(fechaDeEntrega(r.act, r.al) || '—')}</td><td class="num">${textoNotaReg(r.antes)}</td><td class="num"><b class="${claseNota(r.despues)}">${textoNotaReg(r.despues)}</b></td><td>${esc(ORIGENES_REG[r.o] || r.o)}</td>
         <td><button class="icono" title="Historial de esta nota" onclick="verHistorialNota('${esc(r.act)}','${esc(r.al)}')">🕘</button></td></tr>`; }).join('')}
     </tbody></table>${lista.length > visibles.length ? `<p class="ayuda">Se muestran los 500 cambios más recientes de ${lista.length}. Usa los filtros o exporta a Excel.</p>` : ''}`
       : '<div class="vacio">No hay cambios de notas con estos filtros.</div>'}
@@ -132,10 +133,10 @@ function vistaRegistroNotas(c) {
 }
 function exportarRegistroNotas() {
   const c = ui.cal;
-  const filas = [['Fecha', 'Hora', 'Estudiante', 'Grupo', 'Área', 'Periodo', 'Componente', 'Actividad', 'Nota anterior', 'Nota nueva', 'Desde']];
+  const filas = [['Fecha del cambio', 'Hora', 'Estudiante', 'Grupo', 'Área', 'Periodo', 'Componente', 'Actividad', 'Nota anterior', 'Nota nueva', 'Desde', 'Fecha de entrega']];
   for (const r of registro().filter((x) => (!c.grupoId || x.g === c.grupoId) && (!c.areaId || x.ar === c.areaId))) {
     const a = porId(S.alumnos, r.al), d = new Date(r.f);
-    filas.push([d.toLocaleDateString('es-CO'), d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), a ? nombreAlumno(a) : '', nombreGrupoId(r.g), nombreArea(r.ar), r.p === 'anual' ? 'Año' : nombrePeriodo(r.p), r.c || '', r.n || '', textoNotaReg(r.antes), textoNotaReg(r.despues), (ORIGENES_REG[r.o] || r.o).replace(/^\S+\s/, '')]);
+    filas.push([d.toLocaleDateString('es-CO'), d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), a ? nombreAlumno(a) : '', nombreGrupoId(r.g), nombreArea(r.ar), r.p === 'anual' ? 'Año' : nombrePeriodo(r.p), r.c || '', r.n || '', textoNotaReg(r.antes), textoNotaReg(r.despues), (ORIGENES_REG[r.o] || r.o).replace(/^\S+\s/, ''), fechaDeEntrega(r.act, r.al)]);
   }
   exportarExcel(`Registro de cambios de notas ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)}`, filas);
 }

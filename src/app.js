@@ -68,7 +68,7 @@ function estadoInicial() {
     pizarras: [],
     papelera: [],
     recuperaciones: {},
-    entregas: {},
+    entregas: {}, fechasEntregas: {},
     anotaciones: [],
     portafolio: { evidencias: [], reflexiones: {} },
   };

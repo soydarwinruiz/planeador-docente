@@ -156,11 +156,10 @@ function ejecutarImportacionNotas() {
       const v = leerPuntaje(f[col.i]);
       if (!v) continue;
       const nn = convertirPuntaje(v.p, v.max || col.max);
-      const notas = (S.notas[col.destino] ||= {});
       const k = col.destino + '|' + a.id;
-      if (!escritas.has(k) && notas[a.id] != null && notas[a.id] !== '' && !imp.sobrescribir) { omitidas++; continue; }
+      if (!escritas.has(k) && nota(col.destino, a.id) != null && !imp.sobrescribir) { omitidas++; continue; }
       if (!escritas.has(k)) n++;
-      notas[a.id] = nn; escritas.add(k); // si un estudiante aparece varias veces (varios envíos del formulario) queda el último
+      registrarNota(col.destino, a.id, nn); escritas.add(k); // si un estudiante aparece varias veces (varios envíos del formulario) queda el último
     }
   });
   guardar(); cerrarModal(); render();

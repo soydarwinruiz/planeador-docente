@@ -105,8 +105,7 @@ function recalcularNotasRubrica(rubId) {
     if (a.rubricaId !== rubId || !S.notasRubrica[a.id]) continue;
     for (const [alId, sel] of Object.entries(S.notasRubrica[a.id])) {
       const n = notaDesdeRubrica(r, sel);
-      S.notas[a.id] ||= {};
-      if (n == null) delete S.notas[a.id][alId]; else S.notas[a.id][alId] = redondear(n);
+      registrarNota(a.id, alId, n == null ? null : redondear(n));
     }
   }
 }
@@ -368,14 +367,13 @@ function calificarConRubrica(actId, alumnoId) {
 function guardarNotaRubrica(actId, alumnoId, borrar = false) {
   const r = porId(S.rubricas, buscarActividad(actId).rubricaId);
   S.notasRubrica[actId] ||= {};
-  S.notas[actId] ||= {};
   origenNotas('rubrica');
-  if (borrar) { delete S.notasRubrica[actId][alumnoId]; delete S.notas[actId][alumnoId]; }
+  if (borrar) { delete S.notasRubrica[actId][alumnoId]; registrarNota(actId, alumnoId, null); }
   else {
     const n = notaDesdeRubrica(r, seleccionRubrica);
     if (n == null) return aviso(tipoInstrumento(r) === 'cotejo' ? 'Marca Sí o No en cada indicador' : 'Selecciona un nivel en cada criterio', 'error');
     S.notasRubrica[actId][alumnoId] = { ...seleccionRubrica };
-    S.notas[actId][alumnoId] = redondear(n);
+    registrarNota(actId, alumnoId, redondear(n));
   }
   guardar(); cerrarModal(); render();
 }

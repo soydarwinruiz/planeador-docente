@@ -104,8 +104,9 @@ async function eliminarGrupo(id) {
   S.alumnos = S.alumnos.filter((a) => a.grupoId !== id);
   for (const k of Object.keys(S.asistencia)) if (k.startsWith(id + '|')) delete S.asistencia[k];
   const planillasBorrar = S.planillas.filter((p) => p.grupoId === id);
-  for (const pl of planillasBorrar) for (const c of pl.criterios) for (const a of c.actividades) { delete S.notas[a.id]; delete S.notasRubrica[a.id]; }
+  for (const pl of planillasBorrar) for (const c of pl.criterios) for (const a of c.actividades) { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; }
   S.planillas = S.planillas.filter((p) => p.grupoId !== id);
+  for (const al of alumnosIds) borrarEntregasAlumno(al);
   for (const k of Object.keys(S.notas)) for (const al of alumnosIds) delete S.notas[k][al];
   guardar(); render();
 }
@@ -168,6 +169,7 @@ async function eliminarAlumno(id) {
   const a = porId(S.alumnos, id);
   if (!(await confirmar(`¿Eliminar definitivamente a ${nombreAlumno(a)} con todas sus notas?`))) return;
   S.alumnos = S.alumnos.filter((x) => x.id !== id);
+  borrarEntregasAlumno(id);
   for (const k of Object.keys(S.notas)) delete S.notas[k][id];
   for (const k of Object.keys(S.notasRubrica)) delete S.notasRubrica[k][id];
   guardar(); render();

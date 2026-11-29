@@ -109,7 +109,7 @@ if (require.main === module) (async () => {
       return { cerradas, n, menu, boton, letra, claro, ignorado, visibles, seguridad: S.config.apariencia.secciones.seguridad, sinColor: !S.config.apariencia.colorMenu };
     });
     await app.close();
-    assert.ok(r.cerradas && r.n === 8, JSON.stringify(r));
+    assert.ok(r.cerradas && r.n === 10, JSON.stringify(r));
     assert.strictEqual(r.menu, 'rgb(46, 125, 50)');
     assert.strictEqual(r.boton, 'rgb(229, 57, 53)');
     assert.match(r.letra, /Verdana/);
@@ -135,6 +135,41 @@ if (require.main === module) (async () => {
     assert.match(datos(dir).diario[0].logrado, /Reconocer fracciones equivalentes y repaso Debe reforzar/);
     await app.close();
     assert.deepStrictEqual(errores, []);
+  });
+
+  await prueba('Una entrega del lunes conserva su fecha al calificar el martes y corregir el viernes', async () => {
+    const dir = nuevaCarpeta();
+    const { app, w } = await abrir(dir);
+    try {
+      await sembrar(w);
+      const per = await sembrarPlanilla(w);
+      await w.clock.setFixedTime(new Date('2026-11-23T12:00:00'));
+      await w.evaluate((per) => {
+        ui.cal = { grupoId: 'g1', areaId: 'a1', periodoId: per, pestana: 'entregas' };
+        ir('calificaciones');
+        marcarEntrega('act1', 'al3', 'E');
+        (S.entregas.act1 ||= {}).al4 = 'E'; // Registro de una versión sin fechas
+      }, per);
+      for (const [dia, valor] of [['24', '3'], ['27', '4']]) {
+        await w.clock.setFixedTime(new Date(`2026-11-${dia}T12:00:00`));
+        await w.evaluate((valor) => ponerNota('act1', 'al3', { value: valor }), valor);
+        await esperarGuardado(w);
+      }
+      assert.strictEqual(datos(dir).fechasEntregas.act1.al3, '2026-11-23');
+      assert.deepStrictEqual(registroDe(dir).filter((r) => r.al === 'al3' && r.act === 'act1')
+        .map((r) => [r.f.slice(0, 10), r.despues]), [['2026-11-24', 3], ['2026-11-27', 4]]);
+      await w.reload();
+      await w.waitForFunction(() => typeof S !== 'undefined' && S?.notas?.act1?.al3 === 4);
+      const r = await w.evaluate((per) => {
+        ui.cal = { grupoId: 'g1', areaId: 'a1', periodoId: per, pestana: 'planilla' };
+        const tablas = [];
+        exportarExcel = (_nombre, filas) => tablas.push(filas);
+        exportarCalificaciones(); exportarRegistroNotas();
+        return { tablas, anterior: fechaDeEntrega('act1', 'al4'), estado: entrega('act1', 'al4') };
+      }, per);
+      for (const filas of r.tablas) assert.ok(filas.some((fila) => fila.includes('2026-11-23')));
+      assert.strictEqual(r.anterior, ''); assert.strictEqual(r.estado, 'E');
+    } finally { await app.close(); }
   });
 
   await prueba('Entregas y nota por lote: alimentan pendientes y comunicados; el lote respeta notas existentes', async () => {
@@ -262,7 +297,10 @@ if (require.main === module) (async () => {
     const dir = nuevaCarpeta();
     const { app, w, errores } = await abrir(dir);
     await sembrar(w);
-    await sembrarPlanilla(w);
+    const per = await sembrarPlanilla(w);
+    await w.evaluate((id) => {
+      Object.assign(porId(S.config.periodos, id), { inicio: hoyISO(), fin: hoyISO() });
+    }, per);
     await w.evaluate(() => { dialogoVincularCelular(); return generarVinculo(); });
     const { puerto, pin } = await w.evaluate(() => ({ puerto: CEL.conexion.puerto, pin: CEL.pin }));
     const post = async (accion, cuerpo) => { const r = await fetch(`http://127.0.0.1:${puerto}/cel/api/${accion}`, { method: 'POST', body: JSON.stringify(cuerpo) }); return { status: r.status, d: await r.json() }; };
@@ -272,6 +310,11 @@ if (require.main === module) (async () => {
     assert.strictEqual((await post('entrega', { token, actividadId: 'act1', alumnoId: 'al5', estado: 'N' })).status, 200);
     const cl = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha: ini.d.fecha });
     assert.strictEqual(cl.d.entregas.act1.al5, 'N');
+    const entregaMovil = { token, actividadId: 'act1', alumnoId: 'al5', estado: 'E', fecha: '2026-11-23' };
+    assert.strictEqual((await post('entrega', entregaMovil)).status, 200);
+    assert.strictEqual((await post('entrega', { ...entregaMovil, estado: 'T', fecha: '2026-11-27' })).status, 200);
+    const actual = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha: ini.d.fecha });
+    assert.strictEqual(actual.d.fechasEntregas.act1.al5, '2026-11-23');
     // foto blanca de 400x300 (sin marcas de hoja de respuestas)
     const foto = await w.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 300); x.fillStyle = '#000'; x.fillText('Mi cuento', 20, 40); return c.toDataURL('image/jpeg', 0.8); });
     await w.evaluate(() => { S.pruebas.push({ id: 'pq', titulo: 'Quiz', tipo: 'prueba', grupoId: 'g1', areaId: 'a1', grado: 7, preguntas: [{ id: 'q1', tipo: 'multiple', enunciado: 'x', opciones: ['a', 'b'], correcta: 'A' }], respuestas: {} }); });
