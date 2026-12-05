@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('api', {
   iaLocalAbrirCarpeta: () => ipcRenderer.invoke('ialocal:abrirCarpeta'),
   alProgresoIALocal: (fn) => ipcRenderer.on('ialocal:progreso', (_e, p) => fn(p)),
   guardarPDF: (datos) => ipcRenderer.invoke('pdf:html', datos),
+  adjuntarRecursoClase: (datos) => ipcRenderer.invoke('recursos:adjuntar', datos),
+  abrirRecursoClase: (r) => ipcRenderer.invoke('recursos:abrir', r),
   qrIniciar: (d) => ipcRenderer.invoke('qr:iniciar', d),
   qrCerrar: () => ipcRenderer.invoke('qr:cerrar'),
   qrReabrir: (min) => ipcRenderer.invoke('qr:reabrir', min),

@@ -131,6 +131,37 @@ if (require.main === module) (async () => {
     } finally { await app.close(); }
   });
 
+  await prueba('Los pendientes con horas aparecen en el calendario y los eventos conservan su lista independiente', async () => {
+    const {app,w} = await abrir(nuevaCarpeta());
+    try {
+      await sembrar(w);
+      const resultado = await w.evaluate(() => {
+        ir('inicio');
+        const fecha = hoyISO();
+        document.getElementById('pend-texto').value = 'Revisar cuadernos';
+        document.getElementById('pend-fecha').value = fecha;
+        document.getElementById('pend-desde').value = '08:00';
+        document.getElementById('pend-hasta').value = '09:00';
+        agregarPendiente();
+        ir('calendario'); dialogoDia(fecha);
+        document.getElementById('m-tit').value = 'Reunión institucional';
+        document.getElementById('evento-desde').value = '15:30';
+        guardarEvento(fecha);
+        ui.calMes.vista = 'pendientes';
+        render();
+        const vista = document.querySelector('.cal').textContent;
+        ui.calMes.vista = 'general';
+        render();
+        return {vista, general:document.querySelector('.cal').textContent, tareas:S.pendientes.map(p => p.texto)};
+      });
+      assert.match(resultado.vista,/08:00–09:00 Revisar cuadernos/);
+      assert.doesNotMatch(resultado.vista,/Reunión institucional/);
+      assert.match(resultado.general,/15:30 Reunión institucional/);
+      assert.doesNotMatch(resultado.general,/Revisar cuadernos/);
+      assert.ok(!resultado.tareas.includes('Reunión institucional'));
+    } finally { await app.close(); }
+  });
+
   await prueba('Los diálogos caben al ampliar la letra y sus acciones siguen accesibles', async () => {
     const { app, w } = await abrir(nuevaCarpeta());
     try {
@@ -284,7 +315,7 @@ if (require.main === module) (async () => {
     await sembrarPlanilla(w);
     const r = await w.evaluate(() => {
       const hoy = hoyISO();
-      S.planeaciones.push({ id: 'p1', titulo: 'Fracciones', grupoId: 'g1', areaId: 'a1', objetivo: 'Comparar fracciones', sesiones: [{ ...nuevaSesion(hoy), id: 's1', titulo: 'Sesión 1', exploracion: 'Pregunta inicial', practica: 'Taller' }] });
+      S.planeaciones.push({ id: 'p1', titulo: 'Fracciones', grupoId: 'g1', areaId: 'a1', objetivo: 'Comparar fracciones', sesiones: [{ ...nuevaSesion(hoy), id: 's1', titulo: 'Sesión 1', exploracion: 'Nota privada del docente', exploracionAlumno: 'Compara estas fracciones', practica: 'Taller' }] });
       S.pendientes.push({ id: 'pe1', texto: 'Llevar regletas', fecha: hoy, hecho: false });
       ir('inicio');
       const semana = document.querySelector('details.semana').textContent;
@@ -300,7 +331,7 @@ if (require.main === module) (async () => {
       if (ultimoRecuento({ grupoId: 'g1', areaId: 'otra', fecha: sumarDias(hoy, 1) })) throw new Error('Se mezclaron áreas');
       mcTodosPresentes(); mcAsistencia('al0'); // P → A
       mcMomento('p1', 's1', 'exploracion', true);
-      proyectarClase(); moverProyeccion(1); const diapo = document.querySelector('#proyeccion h1').textContent; cerrarProyeccion();
+      proyectarClase(); moverProyeccion(1); const diapo = document.querySelector('#proyeccion .proy-texto').textContent; cerrarProyeccion();
       return { semana, asis: S.asistencia['g1|a1'][hoy].al0, presentes: Object.values(S.asistencia['g1|a1'][hoy]).filter((x) => x === 'P').length,
         hecho: S.planeaciones.at(-1).sesiones[0].hechos.exploracion, diapo, titulo: document.querySelector('#contenido h1').textContent };
     });
@@ -311,7 +342,7 @@ if (require.main === module) (async () => {
     assert.strictEqual(r.asis, 'A');
     assert.strictEqual(r.presentes, 24);
     assert.ok(r.hecho);
-    assert.strictEqual(r.diapo, 'Exploración');
+    assert.strictEqual(r.diapo, 'Compara estas fracciones');
     assert.match(r.titulo, /7° – A · Matemáticas/);
     assert.deepStrictEqual(errores, []);
   });

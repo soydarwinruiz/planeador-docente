@@ -187,9 +187,9 @@ function diapositivasProyector() {
   if (!p) return [];
   const d = [{ etiqueta: `${nombreArea(p.areaId)} · ${nombreGrupoId(p.grupoId)}`, titulo: p.titulo || 'Clase', cuerpo: [p.pregunta ? '❓ ' + p.pregunta : '', p.objetivo ? '🎯 ' + p.objetivo : ''].filter(Boolean).join('\n\n') }];
   const hoy = hoyISO();
-  const sesiones = p.sesiones.filter((s) => MOMENTOS.some((m) => (s[m.k] || '').trim()));
+  const sesiones = p.sesiones.filter((s) => MOMENTOS.some((m) => (s[m.k + 'Alumno'] || '').trim()));
   const ses = sesiones.find((s) => s.fecha === hoy) ? [sesiones.find((s) => s.fecha === hoy)] : sesiones;
-  for (const s of ses) for (const m of MOMENTOS) if ((s[m.k] || '').trim()) d.push({ etiqueta: `${s.titulo || 'Sesión'} · ${m.t}`, titulo: m.t, cuerpo: s[m.k] });
+  for (const s of ses) for (const m of MOMENTOS) if ((s[m.k + 'Alumno'] || '').trim()) d.push({ etiqueta: `${s.titulo || 'Sesión'} · ${m.t}`, titulo: m.t, cuerpo: s[m.k + 'Alumno'] });
   return d;
 }
 function aulaProyector() {

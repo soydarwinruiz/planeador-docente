@@ -3,5 +3,11 @@
     "Consulta las horas de clase asignadas y las franjas programadas en Mi horario y en Grupos y alumnos.",
     "Planifica proyectos y centros de interés, vincula estudiantes y exporta un informe de seguimiento a Word.",
     "Crea menús propios con los módulos que usas desde Configuración → Apariencia y menú."
+  ],
+  "2.5.0": [
+    "Consulta eventos, clases y pendientes en el calendario, con filtros por grupo, tipos configurables y horas opcionales.",
+    "Ordena tus menús personalizados en la barra lateral y tus planeaciones por fecha.",
+    "Personaliza campos desde la planeación o la plantilla, adjunta recursos por momento y proyecta consignas para tus estudiantes.",
+    "Regresa desde una ficha a su planeación y selecciona la red del computador al compartir una prueba por QR."
   ]
 }

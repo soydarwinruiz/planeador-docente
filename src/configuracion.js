@@ -50,6 +50,7 @@ RENDERS.configuracion = () => {
   </div>
 
   ${editorJornadas()}
+  ${tarjetaTiposAgenda()}
   ${tarjetaMembrete()}`)}
 
   ${seccionConfig('convivencia', '📖', 'Manual de convivencia', 'Situaciones tipo I, II y III y acciones previstas por la institución', tarjetaManualConvivencia())}

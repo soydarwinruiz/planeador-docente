@@ -64,6 +64,14 @@ function plantillaSugerida(grupoId, areaId) { return plantillasPara(grupoId, are
 
 function aplicarPlantilla(p, t, reemplazar = false) {
   if (!t) return 0;
+  if (t.camposPropios) {
+    p.camposPropios ||= [];
+    for (const campo of t.camposPropios) {
+      const existente = p.camposPropios.find(c => c.nombre === campo.nombre);
+      if (!existente) p.camposPropios.push({...campo}); else if (reemplazar || !existente.valor) existente.valor = campo.valor;
+    }
+  }
+  if (t.ocultosFormato && (reemplazar || !p.ocultosFormato)) p.ocultosFormato = [...t.ocultosFormato];
   let n = 0;
   for (const k of CLAVES_PLANTILLA) {
     if (k === 'minutosSesion' || k === 'numEstudiantes') continue;
@@ -128,6 +136,7 @@ function dibujarEditorPlantilla() {
   const grupos = [...S.grupos].sort(ordenGrupos);
   const nGrupo = t.alcance === 'grupo' && t.grupoId ? alumnosDe(t.grupoId).length : 0;
   const campo = (c) => {
+    if (t.ocultosFormato?.includes(c.k)) return '';
     const val = esc(t[c.k] || '');
     const ph = c.k === 'numEstudiantes' && nGrupo ? `${nGrupo} (según la lista del grupo)` : c.ph || '';
     const lbl = `${esc(c.t)}${c.banco ? botonBanco('pt-' + c.k) : ''}`;
@@ -146,6 +155,7 @@ function dibujarEditorPlantilla() {
       <div class="campo"><label>Área (opcional)</label><select onchange="plantillaEnEdicion.areaId=this.value">${opcionesAreas(t.areaId, 'Todas las áreas')}</select></div>
       <div class="campo"><label>Tipo de planeación por defecto</label><select onchange="plantillaEnEdicion.tipoPlan=this.value">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${t.tipoPlan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     </div>
+    ${editorFormatoClase(t,true)}
     ${CAMPOS_PLANTILLA.map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>`).join('')}
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">Guardar plantilla</button></div>`, { ancho: true });
 }
@@ -208,6 +218,41 @@ function guardarComoPlantilla(planId) {
   });
   CLAVES_PLANTILLA.forEach((k) => { if (k !== 'minutosSesion' && k !== 'numEstudiantes' && p[k]) base[k] = p[k]; });
   if (p.sesiones?.[0]?.duracion) base.minutosSesion = p.sesiones[0].duracion;
+  base.camposPropios = structuredClone(p.camposPropios || []);
+  base.ocultosFormato = [...(p.ocultosFormato || [])];
   editarPlantilla(null, base);
   plantillaEnEdicion.id = base.id;
+}
+
+// Estos campos pueden ocultarse sin perder los valores guardados.
+const CAMPOS_FORMATO = [
+  ['componentes','Componentes'],['competencias','Competencias'],['estandares','Estándares'],['dba','DBA'],
+  ['evidencias','Evidencias'],['unidad','Unidad'],['objetivo','Objetivo'],['pregunta','Pregunta problematizadora'],
+  ['tme','Métodos, técnicas y estrategias'],['evaluacion','Técnicas e instrumentos de evaluación'],
+  ['bibliografia','Bibliografía'],['observaciones','Observaciones'],
+];
+function editorFormatoClase(p, plantilla) {
+  return `<div class="tarjeta"><details><summary>Personalizar campos del formato</summary>
+    <div class="rejilla r3">${CAMPOS_FORMATO.map(([k,t]) => `<label><input type="checkbox" ${p.ocultosFormato?.includes(k) ? '' : 'checked'} onchange="visibilidadCampoClase(${plantilla},'${k}',this.checked)"> ${esc(t)}</label>`).join('')}</div>
+    <div class="fila"><label>Nombre del campo nuevo<input id="nuevo-campo-formato-${plantilla}"></label><button type="button" class="btn" onclick="agregarCampoClase(${plantilla})">Agregar campo</button></div></details>
+    ${(p.camposPropios || []).map((c,i) => `<label>${esc(c.nombre)}<textarea oninput="valorCampoClase(${plantilla},${i},this.value)">${esc(c.valor)}</textarea></label><button class="btn pequeno" onclick="quitarCampoClase(${plantilla},${i})">Quitar campo</button>`).join('')}</div>`;
+}
+function objetoFormatoClase(plantilla) { return plantilla ? plantillaEnEdicion : porId(S.planeaciones,ui.params.id); }
+function refrescarFormatoClase(plantilla) {
+  if (plantilla) dibujarEditorPlantilla(); else { guardar(); render(); }
+}
+function visibilidadCampoClase(plantilla,k,visible) {
+  const p = objetoFormatoClase(plantilla), ocultos = new Set(p.ocultosFormato || []);
+  if (visible) ocultos.delete(k); else ocultos.add(k);
+  p.ocultosFormato = [...ocultos]; refrescarFormatoClase(plantilla);
+}
+function agregarCampoClase(plantilla) {
+  const nombre = document.getElementById('nuevo-campo-formato-' + plantilla).value.trim();
+  if (!nombre) return aviso('Escribe el nombre del campo.','error');
+  const p = objetoFormatoClase(plantilla);
+  (p.camposPropios ||= []).push({nombre,valor:''}); refrescarFormatoClase(plantilla);
+}
+function valorCampoClase(plantilla,i,valor) { objetoFormatoClase(plantilla).camposPropios[i].valor = valor; if (!plantilla) guardar(); }
+function quitarCampoClase(plantilla,i) {
+  objetoFormatoClase(plantilla).camposPropios.splice(i,1); refrescarFormatoClase(plantilla);
 }

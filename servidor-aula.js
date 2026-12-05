@@ -38,7 +38,8 @@ function ipsLocales() {
     }
   }
   // primero las redes privadas típicas de WiFi / punto de acceso
-  return r.sort((a, b) => (b.privada - a.privada) || (/wi-?fi|wlan|inal/i.test(b.nombre) - /wi-?fi|wlan|inal/i.test(a.nombre)));
+  const virtual = (x) => /vethernet|virtual|vmware|docker|wsl|vpn|tun(?:nel)?|tap|tailscale|loopback/i.test(x.nombre);
+  return r.sort((a, b) => virtual(a) - virtual(b) || (b.privada - a.privada) || (/wi-?fi|wlan|inal/i.test(b.nombre) - /wi-?fi|wlan|inal/i.test(a.nombre)));
 }
 function aleatorio(semilla) { let s = semilla >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1e9) / 1e9; }; }
 function mezclar(arr, rnd) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -226,8 +227,8 @@ function iniciarAplicacionMovil(v) {
       if (bloqueo == null) bloqueo = powerSaveBlocker.start('prevent-display-sleep');
       const ips = ipsLocales();
       const urls = ips.map((x) => `http://${x.ip}:${p}/?c=${codigo}`);
-      const qr = urls[0] ? await QRCode.toString(urls[0], { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : '';
-      return { ok: true, codigo, puerto: p, urls, ips, qr, fin: sesion.fin };
+      const codigosQR = await Promise.all(urls.map(url => QRCode.toString(url, { type:'svg', margin:4, errorCorrectionLevel:'M' })));
+      return { ok: true, codigo, puerto: p, urls, ips, qr:codigosQR[0] || '', codigosQR, fin: sesion.fin };
     } catch (e) { return { ok: false, error: e.message }; }
   });
   ipcMain.handle('qr:cerrar', () => { if (sesion) { sesion.abierta = false; avisar('cerrada'); } return true; });

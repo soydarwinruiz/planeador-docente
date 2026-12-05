@@ -281,6 +281,7 @@ function migrar(d) {
   delete r.__recuperado; delete r.__error; delete r.__enBD;
   if (!r.config.ia.claves || typeof r.config.ia.claves !== 'object') r.config.ia.claves = {};
   if (!r.config.componentesPorDefecto) r.config.componentesPorDefecto = structuredClone(COMPONENTES_POR_DEFECTO);
+  for (const m of r.config.menusDocente || []) m.id ||= uid();
   sanearIds(r);
   if (Array.isArray(r.registroNotas)) r.registroNotas = r.registroNotas.filter((x) => x && /^[\w.:|-]{1,200}$/.test(String(x.act)) && ID_SEGURO.test(String(x.al)));
   r.version = VERSION_DATOS;
@@ -395,6 +396,10 @@ const VISTAS = [
 ];
 
 function ir(vista, params = {}) {
+  if (vista.startsWith('personal-')) {
+    params = {indice: (S.config.menusDocente || []).findIndex(m => 'personal-' + m.id === vista)};
+    vista = 'menuDocente';
+  }
   if (vista === 'aula') { abrirAula(); return; } // se abre encima, en pantalla completa
   if (vista !== 'pizarra') ui.enfoque = false;
   ui.vista = vista;
@@ -449,8 +454,9 @@ document.addEventListener('keydown', (e) => {
 const VISTAS_FIJAS = ['inicio', 'configuracion'];
 function vistasMenu(incluirOcultas = false) {
   const m = S.config.menu || {};
-  const orden = (m.orden || []).filter((id) => VISTAS.some((v) => v.id === id));
-  const lista = [...orden.map((id) => VISTAS.find((v) => v.id === id)), ...VISTAS.filter((v) => !orden.includes(v.id))];
+  const catalogo = [...VISTAS, ...(S.config.menusDocente || []).map((m) => ({ id: 'personal-' + m.id, nombre: m.nombre, ico: '📁' }))];
+  const orden = (m.orden || []).map(id => catalogo.find(v => v.id === id)).filter(Boolean);
+  const lista = [...orden, ...catalogo.filter(v => !orden.includes(v))];
   const ocultos = new Set(m.ocultos || []);
   return incluirOcultas ? lista : lista.filter((v) => VISTAS_FIJAS.includes(v.id) || !ocultos.has(v.id));
 }
@@ -458,8 +464,8 @@ function vistaVisible(id) { return !(S.config.menu?.ocultos || []).includes(id);
 function renderNav() {
   const insignia = typeof numeroAlertas === 'function' ? numeroAlertas() : 0;
   document.getElementById('nav').innerHTML = vistasMenu().map((v) =>
-    `<button class="${ui.vista === v.id || (ui.vista === 'editor' && v.id === 'planeaciones') || ((ui.vista === 'alumnos' || ui.vista === 'perfil') && v.id === 'grupos') || (ui.vista === 'piarEditor' && v.id === 'piar') || ((ui.vista === 'pruebaEditor' || ui.vista === 'bancoPreguntas') && v.id === 'pruebas') || (ui.vista === 'pizarra' && v.id === 'pizarras') ? 'activo' : ''}" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}" title="${esc(v.nombre)}"><span class="ico">${v.ico}</span><span class="nom">${v.nombre}</span>${v.id === 'inicio' && insignia ? `<span class="insignia" title="Alertas y pendientes">${insignia}</span>` : ''}</button>`
-  ).join('') + (S.config.menusDocente || []).map((m, i) => `<button title="${esc(m.nombre)}" onclick="ir('menuDocente',{indice:${i}})"><span class="ico">📁</span><span class="nom">${esc(m.nombre)}</span></button>`).join('');
+    `<button class="${ui.vista === v.id || (ui.vista === 'menuDocente' && v.id === 'personal-' + S.config.menusDocente?.[ui.params.indice]?.id) || (ui.vista === 'editor' && v.id === 'planeaciones') || ((ui.vista === 'alumnos' || ui.vista === 'perfil') && v.id === 'grupos') || (ui.vista === 'piarEditor' && v.id === 'piar') || ((ui.vista === 'pruebaEditor' || ui.vista === 'bancoPreguntas') && v.id === 'pruebas') || (ui.vista === 'pizarra' && v.id === 'pizarras') ? 'activo' : ''}" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}" title="${esc(v.nombre)}"><span class="ico">${v.ico}</span><span class="nom">${esc(v.nombre)}</span>${v.id === 'inicio' && insignia ? `<span class="insignia" title="Alertas y pendientes">${insignia}</span>` : ''}</button>`
+  ).join('');
   document.getElementById('marca-sub').textContent = S.config.institucion || 'Planeador docente';
 }
 
@@ -528,7 +534,7 @@ RENDERS.inicio = () => {
         : '<p class="ayuda">No hay clases planeadas para esta semana.</p>'}
     </div>
     <div class="tarjeta"><h2>Próximos eventos (30 días)</h2>
-      ${eventos.length ? `<ul class="lista-simple">${eventos.map((e) => `<li><div><span class="item ${esc(e.tipo)}" style="display:inline-block">${esc(TIPOS_EVENTO[e.tipo] || e.tipo)}</span> <b>${esc(e.titulo)}</b></div><span class="ayuda">${esc(fechaCorta(e.fecha))}${e.fechaFin && e.fechaFin !== e.fecha ? ' – ' + esc(fechaCorta(e.fechaFin)) : ''}</span></li>`).join('')}</ul>`
+      ${eventos.length ? `<ul class="lista-simple">${eventos.map((e) => `<li><div><span class="item ${esc(e.tipo)}" style="display:inline-block">${esc(nombreTipoAgenda(e.tipo))}</span> <b>${esc(e.titulo)}</b></div><span class="ayuda">${esc(fechaCorta(e.fecha))}${e.fechaFin && e.fechaFin !== e.fecha ? ' – ' + esc(fechaCorta(e.fechaFin)) : ''}</span></li>`).join('')}</ul>`
         : '<p class="ayuda">Sin eventos. Agrégalos desde el <a href="#" onclick="ir(\'calendario\')">Calendario</a>.</p>'}
     </div>
   </div>`;

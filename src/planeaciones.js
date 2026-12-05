@@ -77,7 +77,7 @@ RENDERS.planeaciones = () => {
     (!f.grupoId || p.grupoId === f.grupoId) && (!f.areaId || p.areaId === f.areaId) && (!f.periodoId || p.periodoId === f.periodoId) &&
     (!f.tipo || p.tipo === f.tipo) && (!f.estado || (p.estado || 'borrador') === f.estado) &&
     (!q || normalizar([p.titulo, p.competencias, p.dba, ...(p.sesiones || []).map((s) => s.titulo)].join(' ')).includes(q))
-  ).sort((a, b) => (b.fechaInicio || '').localeCompare(a.fechaInicio || ''));
+  ).sort((a, b) => (f.orden === 'asc' ? -1 : 1) * (b.fechaInicio || '').localeCompare(a.fechaInicio || ''));
 
   return `
   <div class="cabecera"><div><h1>Planeaciones</h1><p class="sub">Planeaciones por sesión, semanales o por secuencia didáctica.</p></div>
@@ -88,6 +88,7 @@ RENDERS.planeaciones = () => {
     <div><label>Área</label><select onchange="ui.filtroPlan.areaId=this.value;render()">${opcionesAreas(f.areaId, 'Todas')}</select></div>
     <div><label>Periodo</label><select onchange="ui.filtroPlan.periodoId=this.value;render()">${opcionesPeriodos(f.periodoId, 'Todos')}</select></div>
     <div><label>Tipo</label><select onchange="ui.filtroPlan.tipo=this.value;render()"><option value="">Todos</option>${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div><label>Fecha de inicio</label><select onchange="ui.filtroPlan.orden=this.value;render()"><option>Más recientes primero</option><option value="asc" ${f.orden === 'asc' ? 'selected' : ''}>Más antiguas primero</option></select></div>
     <div><label>Estado</label><select onchange="ui.filtroPlan.estado=this.value;render()"><option value="">Todos</option><option value="borrador" ${f.estado === 'borrador' ? 'selected' : ''}>Borrador</option><option value="terminada" ${f.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
   </div>
   ${lista.length ? `<div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Fecha</th><th>Tema / título</th><th>Tipo</th><th>Grupo</th><th>Área</th><th>Periodo</th><th>Estado</th><th></th></tr></thead><tbody>
@@ -209,10 +210,12 @@ async function eliminarPlaneacion(id) {
 
 // ---------- Editor ----------
 function campoTexto(p, k, t, ph = '', banco = false, momentoBanco = '') {
+  if (p.ocultosFormato?.includes(k)) return '';
   const id = `ta-${p.id}-${k}`;
   return `<div class="campo"><label>${esc(t)}${banco ? botonBanco(id, momentoBanco) : ''}</label><textarea id="${id}" data-campo="${k}" placeholder="${esc(ph)}" oninput="cambiarPlan('${p.id}','${k}',this.value)">${esc(p[k] || '')}</textarea></div>`;
 }
 function campoLinea(p, k, t, ph = '') {
+  if (p.ocultosFormato?.includes(k)) return '';
   return `<div class="campo"><label>${esc(t)}</label><input value="${esc(p[k] || '')}" placeholder="${esc(ph)}" oninput="cambiarPlan('${p.id}','${k}',this.value)"></div>`;
 }
 function rangoDesempeno(nombre) {
@@ -237,13 +240,15 @@ RENDERS.editor = ({ id }) => {
   </div><div class="acciones">
     <button class="btn" onclick="ir('planeaciones')">← Volver</button>
     <button class="btn ia" onclick="dialogoIA('${p.id}')">✨ Sugerir con IA</button>
-    <button class="btn" title="Mostrar los momentos de la clase en el video beam" onclick="aula.proy={tipo:'plan',id:'${p.id}',i:0,mostrar:false};abrirAula('${p.grupoId}','${p.areaId}','proyector')">📽️ Proyectar</button>
+    <button class="btn" title="Proyectar objetivo, pregunta y consignas para estudiantes" onclick="aula.proy={tipo:'plan',id:'${p.id}',i:0,mostrar:false};abrirAula('${p.grupoId}','${p.areaId}','proyector')">📽️ Proyectar</button>
     <button class="btn" title="Guía, sopa de letras, crucigrama… a partir de esta clase" onclick="ui.ficha=nuevaFicha('guia');aplicarPlaneacionFicha('${p.id}');ir('fichas')">🧩 Ficha</button>
     <button class="btn" onclick="dialogoOtrosGrupos('${p.id}')">👥 Otros grupos${p.vinculadas?.length ? ` (${p.vinculadas.length})` : ''}</button>
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
   ${avisoPendienteEnPlan(p)}
+  ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
+  ${editorFormatoClase(p, false)}
   ${S.config.peiOrientaciones?.trim() ? `<details class="tarjeta"><summary>Orientaciones del PEI</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
   <div class="tarjeta"><h2>1. Identificación</h2>
@@ -323,8 +328,8 @@ RENDERS.editor = ({ id }) => {
       </div>
       <table class="tabla" style="background:transparent"><thead><tr><th style="width:130px">Momento</th><th>Acciones</th><th style="width:32%">Mediaciones (recursos o materiales didácticos)</th></tr></thead><tbody>
         ${MOMENTOS.map((m) => `<tr><td><b>${m.t}</b><br>${botonBanco(`ta-${s.id}-${m.k}`, m.k).replace('margin-left:6px', 'margin:4px 0 0 0')}</td>
-          <td><textarea id="ta-${s.id}-${m.k}" placeholder="${esc(m.ph)}" oninput="cambiarSesion('${p.id}',${i},'${m.k}',this.value)">${esc(s[m.k] || '')}</textarea></td>
-          <td><textarea placeholder="Recursos, materiales, herramientas…" oninput="cambiarSesion('${p.id}',${i},'${m.k}Med',this.value)">${esc(s[m.k + 'Med'] || '')}</textarea></td></tr>`).join('')}
+          <td><textarea id="ta-${s.id}-${m.k}" placeholder="${esc(m.ph)}" oninput="cambiarSesion('${p.id}',${i},'${m.k}',this.value)">${esc(s[m.k] || '')}</textarea><label>Consigna para proyectar al estudiante<textarea oninput="cambiarSesion('${p.id}',${i},'${m.k}Alumno',this.value)">${esc(s[m.k + 'Alumno'] || '')}</textarea></label></td>
+          <td><textarea placeholder="Recursos, materiales, herramientas…" oninput="cambiarSesion('${p.id}',${i},'${m.k}Med',this.value)">${esc(s[m.k + 'Med'] || '')}</textarea>${mediacionesClase(p,s,m.k)}</td></tr>`).join('')}
       </tbody></table>
     </div>`).join('')}
   </div>
@@ -390,7 +395,7 @@ async function exportarPlanWord(id) {
   const p = porId(S.planeaciones, id);
   const g = porId(S.grupos, p.grupoId);
   const r = await api.exportarWord({
-    config: S.config, plan: p,
+    config: S.config, plan: { ...p, ...Object.fromEntries((p.ocultosFormato || []).map(k => [k,''])) },
     numEstudiantes: numEstudiantesPlan(p),
     piar: p.grupoId ? alumnosDe(p.grupoId).filter((a) => a.piar).map((a) => nombreAlumno(a) + (a.observaciones ? ` (${a.observaciones})` : '')).join('; ') : '',
     rangos: Object.fromEntries(NIVELES_CRITERIO.map(([k, n]) => [k, `${n} (${rangoDesempeno(n)})`])),
@@ -574,6 +579,7 @@ async function ejecutarIA(id) {
   const g = porId(S.grupos, p.grupoId);
   const contexto = [
     contextoAulaIA(p),
+    ...(p.camposPropios || []).filter(c => c.valor).map(c => c.nombre + ': ' + c.valor),
     contextoBancoIA(p.areaId, g?.grado || p.gradoOrigen, [p.titulo, p.objetivo, ...p.sesiones.map((s) => s.titulo)].join(' ')),
     document.getElementById('m-ia-pei')?.checked ? 'Orientaciones del PEI de la institución: ' + S.config.peiOrientaciones : '',
     `Tipo de planeación: ${TIPOS_PLAN[p.tipo]} con ${p.sesiones.length} sesión(es) de ${p.sesiones[0]?.duracion || 55} minutos`,
@@ -616,3 +622,36 @@ async function ejecutarIA(id) {
   tocarPlan(p); cerrarModal(); render();
   aviso(`La IA completó ${n} campo(s). Revísalos y ajústalos a tu grupo.`, 'ok');
 }
+
+function mediacionesClase(p,s,momento) {
+  const args = `'${p.id}','${s.id}','${momento}'`;
+  return `<div class="fila"><button class="btn pequeno" onclick="adjuntarClase(${args})">Adjuntar archivo</button>
+    <button class="btn pequeno" onclick="vinculoClase(${args})">Añadir vínculo</button></div>
+    ${(s.adjuntos?.[momento] || []).map((r,i) => `<div><button class="btn pequeno" onclick="abrirAdjuntoClase(${args},${i})">${esc(r.nombre)}</button>
+      <button class="icono" title="Desvincular recurso" onclick="quitarAdjuntoClase(${args},${i})">✕</button></div>`).join('')}`;
+}
+function recursosMomento(id,sid,k) {
+  const s = porId(porId(S.planeaciones,id).sesiones,sid);
+  return ((s.adjuntos ||= {})[k] ||= []);
+}
+async function adjuntarClase(id,sid,k) {
+  const p = porId(S.planeaciones,id);
+  try {
+    const r = await api.adjuntarRecursoClase({grado:porId(S.grupos,p.grupoId)?.grado || p.gradoOrigen,periodo:S.config.periodos.findIndex(x => x.id === p.periodoId)+1});
+    if (r) { recursosMomento(id,sid,k).push(r); guardar(); render(); }
+  } catch (e) { aviso('No se pudo copiar el archivo: ' + e.message,'error'); }
+}
+function vinculoClase(id,sid,k) {
+  abrirModal(`<h2>Vínculo para la clase</h2><label>Nombre (opcional)<input id="recurso-nombre"></label><label>Dirección web<input type="url" id="recurso-url" placeholder="https://"></label>
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" id="recurso-agregar">Agregar</button></div>`);
+  document.getElementById('recurso-agregar').onclick = () => {
+    let url; try { url = new URL(document.getElementById('recurso-url').value); } catch {}
+    if (!url || !['http:','https:'].includes(url.protocol)) return aviso('Escribe una dirección http o https válida.','error');
+    recursosMomento(id,sid,k).push({url:url.href,nombre:document.getElementById('recurso-nombre').value.trim() || url.href});
+    guardar(); cerrarModal(); render();
+  };
+}
+async function abrirAdjuntoClase(id,sid,k,i) {
+  try { await api.abrirRecursoClase(recursosMomento(id,sid,k)[i]); } catch { aviso('No se pudo abrir el recurso. Comprueba el vínculo o vuelve a adjuntar el archivo.','error'); }
+}
+function quitarAdjuntoClase(id,sid,k,i) { recursosMomento(id,sid,k).splice(i,1); guardar(); render(); }

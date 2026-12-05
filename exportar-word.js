@@ -132,18 +132,16 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
   // 2. Fundamentación
   contenido.push(titulo('2. Fundamentación'));
   const des = [plan.desempenoSaber && 'Saber: ' + plan.desempenoSaber, plan.desempenoHacer && 'Hacer: ' + plan.desempenoHacer, plan.desempenoSer && 'Ser: ' + plan.desempenoSer].filter(Boolean).join('\n');
-  contenido.push(tabla([
-    filaEtiqueta('Componentes', plan.componentes),
-    filaEtiqueta('Competencias', plan.competencias),
-    ...(plan.estandares ? [filaEtiqueta('Estándares básicos de competencias', plan.estandares)] : []),
-    ...(plan.dba ? [filaEtiqueta('Derechos Básicos de Aprendizaje (DBA)', plan.dba)] : []),
-    filaEtiqueta('Evidencias de aprendizaje', plan.evidencias),
-    ...(des ? [filaEtiqueta('Indicadores de desempeño', des)] : []),
-    filaEtiqueta('Unidad', plan.unidad),
-    filaEtiqueta('Objetivo de aprendizaje', plan.objetivo),
-    filaEtiqueta('Situación / pregunta problematizadora', plan.pregunta),
-    ...(plan.tme ? [filaEtiqueta('Métodos, técnicas y estrategias', plan.tme)] : []),
-  ]));
+  const camposVisibles = (filas) => filas.filter(([k]) => !plan.ocultosFormato?.includes(k)).map(([,nombre,valor]) => filaEtiqueta(nombre,valor));
+  const fundamentos = camposVisibles([
+    ['componentes','Componentes',plan.componentes],['competencias','Competencias',plan.competencias],
+    ...(plan.estandares ? [['estandares','Estándares básicos de competencias',plan.estandares]] : []),
+    ...(plan.dba ? [['dba','Derechos Básicos de Aprendizaje',plan.dba]] : []),
+    ['evidencias','Evidencias de aprendizaje',plan.evidencias],...(des ? [['des','Indicadores de desempeño',des]] : []),
+    ['unidad','Unidad',plan.unidad],['objetivo','Objetivo de aprendizaje',plan.objetivo],['pregunta','Situación / pregunta problematizadora',plan.pregunta],
+    ...(plan.tme ? [['tme','Métodos, técnicas y estrategias',plan.tme]] : []),
+  ]);
+  if (fundamentos.length) contenido.push(tabla(fundamentos));
 
   // 2.1 Evaluación
   contenido.push(titulo('2.1 Evaluación'));
@@ -168,15 +166,14 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
     contenido.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
       new TableRow({ children: [celda(encabezado, { columnas: 3, fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
       new TableRow({ tableHeader: true, children: [celda('Momento', { fondo: GRIS, negrita: true, ancho: 17 }), celda('Acciones', { fondo: GRIS, negrita: true, ancho: 53 }), celda('Mediaciones (recursos o materiales didácticos)', { fondo: GRIS, negrita: true, ancho: 30 })] }),
-      ...ms.map((m) => new TableRow({ children: [celda(m.t, { negrita: true }), celda(s[m.k] || ''), celda(s[m.k + 'Med'] || '')] })),
+      ...ms.map((m) => new TableRow({ children: [celda(m.t, { negrita: true }), celda(s[m.k] || ''), celda([s[m.k + 'Med'], ...(s.adjuntos?.[m.k] || []).map(r => [r.nombre,r.url || r.ruta].filter(Boolean).join(' · '))].filter(Boolean).join('\n'))] })),
     ] }));
     contenido.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
   });
 
-  contenido.push(tabla([
-    filaEtiqueta('Bibliografía y/o cibergrafía', plan.bibliografia),
-    filaEtiqueta('Observaciones y reflexiones', plan.observaciones),
-  ]));
+  const adicionales = camposVisibles([['bibliografia','Bibliografía y/o cibergrafía',plan.bibliografia],['observaciones','Observaciones y reflexiones',plan.observaciones]]);
+  for (const campo of plan.camposPropios || []) adicionales.push(filaEtiqueta(campo.nombre,campo.valor));
+  if (adicionales.length) contenido.push(tabla(adicionales));
 
   // Firmas
   contenido.push(new Paragraph({ spacing: { before: 700 }, children: [] }));

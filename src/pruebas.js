@@ -376,15 +376,16 @@ function vistaCelulares(p) {
     <div class="tarjeta" style="text-align:center">
       <div class="qr-caja" onclick="qrGrande()" title="Clic para ver en grande">${sesionQR.qr}</div>
       <div style="font-size:30px;font-weight:800;letter-spacing:6px;margin:6px 0">${esc(sesionQR.codigo)}</div>
-      <div class="ayuda" style="word-break:break-all">${esc(sesionQR.urls[0] || 'No se encontró una red. Conecta el computador a un WiFi o punto de acceso.')}</div>
-      ${sesionQR.urls.length > 1 ? `<details class="ayuda" style="margin-top:4px"><summary>Otras direcciones</summary>${sesionQR.urls.slice(1).map(esc).join('<br>')}</details>` : ''}
+      <div class="ayuda" style="word-break:break-all">${esc(sesionQR.urls[sesionQR.red || 0] || 'No se encontró una red. Conecta el computador a un WiFi o punto de acceso.')}</div>
+      ${sesionQR.urls.length > 1 ? `<label>Red para el QR<select onchange="sesionQR.red=+this.value;sesionQR.qr=sesionQR.codigosQR[sesionQR.red];render()">${sesionQR.ips.map((x,i) => `<option value="${i}" ${i === sesionQR.red ? 'selected' : ''}>${esc(x.nombre)} · ${esc(x.ip)}</option>`).join('')}</select></label>` : ''}
+
       <p><span class="chip ${sesionQR.abierta ? 'terminada' : 'Bajo'}">${sesionQR.abierta ? '● Abierta' : '■ Cerrada'}</span>${restan != null ? ` <span class="chip">⏱ quedan ${restan} min</span>` : ''}</p>
       <div class="fila" style="justify-content:center">
         <button class="btn" onclick="qrGrande()">📽️ QR en grande</button>
-        <button class="btn" onclick="api.qrAbrirEnEquipo(sesionQR.urls[0])" title="Abre la página del estudiante en este computador para probar">🌐 Probar aquí</button>
+        <button class="btn" onclick="api.qrAbrirEnEquipo(sesionQR.urls[sesionQR.red || 0])" title="Abre la página del estudiante en este computador para probar">🌐 Probar aquí</button>
         ${sesionQR.abierta ? `<button class="btn peligro" onclick="cerrarPruebaQR()">⏹ Cerrar prueba</button>` : `<button class="btn" onclick="reabrirPruebaQR(5)">↺ Reabrir 5 min</button>`}
         <button class="btn" onclick="terminarQR()">🔌 Terminar</button></div>
-      <p class="ayuda">Para probar la red: abre la dirección en tu propio celular conectado al mismo WiFi.</p></div>
+      <p class="ayuda">Abre la dirección indicada en el navegador del celular. Si tarda en responder, comprueba que corresponda al WiFi del PC y que Windows permita Tiza en redes privadas. Una red de invitados puede impedir la comunicación entre equipos.</p></div>
     <div class="tarjeta" style="padding:0">
       <div class="fila" style="padding:12px 16px;justify-content:space-between"><b>${entregaron} entregaron · ${dentro} respondiendo · ${al.length - entregaron - dentro} sin entrar</b>
         <button class="btn pequeno" onclick="ui.pruebaPest='resultados';render()">📈 Ver resultados</button></div>
@@ -417,7 +418,7 @@ async function abrirPruebaQR(id) {
   });
   if (!r.ok) return aviso('No se pudo abrir: ' + r.error, 'error');
   const est = await api.qrEstado();
-  sesionQR = { pruebaId: id, codigo: r.codigo, urls: r.urls, qr: r.qr, fin: r.fin, abierta: true, alumnos: Object.fromEntries((est.alumnos || []).map((x) => [x.alumnoId, x])) };
+  sesionQR = { pruebaId: id, codigo: r.codigo, urls: r.urls, ips:r.ips, red:0, codigosQR:r.codigosQR, qr: r.qr, fin: r.fin, abierta: true, alumnos: Object.fromEntries((est.alumnos || []).map((x) => [x.alumnoId, x])) };
   render();
   if (!r.urls.length) aviso('El computador no está conectado a ninguna red WiFi.', 'error');
 }
@@ -425,7 +426,7 @@ function qrGrande() {
   const d = document.createElement('div');
   d.className = 'qr-pantalla';
   d.innerHTML = `<div class="qr-caja grande">${sesionQR.qr}</div><div><div class="qr-paso">1. Conéctate al WiFi del salón</div><div class="qr-paso">2. Escanea el código con la cámara</div>
-    <div class="qr-paso">o abre <b>${esc((sesionQR.urls[0] || '').replace(/\?c=.*/, ''))}</b> y escribe el código</div><div class="qr-codigo">${esc(sesionQR.codigo)}</div><div class="ayuda">Clic para cerrar</div></div>`;
+    <div class="qr-paso">o abre <b>${esc((sesionQR.urls[sesionQR.red || 0] || '').replace(/\?c=.*/, ''))}</b> y escribe el código</div><div class="qr-codigo">${esc(sesionQR.codigo)}</div><div class="ayuda">Clic para cerrar</div></div>`;
   d.onclick = () => d.remove();
   document.body.appendChild(d);
   d.requestFullscreen?.().catch(() => {});

@@ -99,7 +99,9 @@ function ocultarAlerta(clave) {
 function agregarPendiente() {
   const t = document.getElementById('pend-texto'), f = document.getElementById('pend-fecha');
   if (!t.value.trim()) return t.focus();
-  S.pendientes.push({ id: uid(), texto: t.value.trim(), fecha: f.value || '', hecho: false, creado: hoyISO() });
+  const horas = leerHorasAgenda('pend', f.value, f.value);
+  if (!horas) return;
+  S.pendientes.push({ id: uid(), texto: t.value.trim(), fecha: f.value || '', ...horas, hecho: false, creado: hoyISO() });
   guardar(); render();
   setTimeout(() => document.getElementById('pend-texto')?.focus(), 30);
 }
@@ -109,7 +111,7 @@ function borrarPendiente(id) { iniciarPapelera('Pendiente: ' + (porId(S.pendient
 function tarjetaAlertas() {
   const alertas = calcularAlertas();
   const hoy = hoyISO();
-  const pend = S.pendientes.filter((p) => !p.hecho || p.hechoEl === hoy).sort((a, b) => (a.hecho - b.hecho) || (a.fecha || '9').localeCompare(b.fecha || '9'));
+  const pend = S.pendientes.filter((p) => !p.hecho || p.hechoEl === hoy).sort((a, b) => (a.hecho - b.hecho) || (a.fecha || '9').localeCompare(b.fecha || '9') || (a.horaInicio || '').localeCompare(b.horaInicio || ''));
   const max = ui.alertasTodas ? alertas.length : 6;
   return `<div class="rejilla r2" style="align-items:start">
     <div class="tarjeta"><div class="cabecera" style="margin-bottom:6px"><h2 style="margin:0">🔔 Alertas${alertas.length ? ` <span class="insignia">${alertas.length}</span>` : ''}</h2>
@@ -119,11 +121,11 @@ function tarjetaAlertas() {
         ${alertas.length > max ? `<a href="#" class="ayuda" onclick="ui.alertasTodas=true;render();return false">Ver ${alertas.length - max} más…</a>` : ''}`
         : '<p class="ayuda">✔ Todo al día. Aquí verás notas por registrar, cierres de periodo, faltas, planes de apoyo vencidos y clases sin planear.</p>'}</div>
     <div class="tarjeta"><h2 style="margin-top:0">✔️ Mis pendientes</h2>
-      <div class="fila" style="flex-wrap:nowrap"><input id="pend-texto" style="flex:1;min-width:0;width:auto" placeholder="Ej.: Entregar planeación a coordinación" onkeydown="if(event.key==='Enter')agregarPendiente()">
-        <input type="date" id="pend-fecha" style="width:140px;flex:none" title="Fecha límite (opcional)"><button class="btn primario" onclick="agregarPendiente()">＋</button></div>
+      <div class="fila"><input id="pend-texto" style="flex:1;min-width:0;width:auto" placeholder="Ej.: Entregar planeación a coordinación" onkeydown="if(event.key==='Enter')agregarPendiente()">
+        <input type="date" id="pend-fecha" style="width:140px;flex:none" title="Fecha límite (opcional)">${camposHorasAgenda('pend')}<button class="btn primario" onclick="agregarPendiente()">＋</button></div>
       ${pend.length ? `<ul class="lista-simple" style="margin-top:8px">${pend.map((p) => { const vencido = !p.hecho && p.fecha && p.fecha < hoy; return `<li style="${p.hecho ? 'opacity:.5;text-decoration:line-through' : ''}">
         <label style="font-weight:normal;color:inherit;margin:0;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${p.hecho ? 'checked' : ''} onchange="marcarPendiente('${p.id}',this.checked)"> ${esc(p.texto)}</label>
-        <span class="fila" style="flex-wrap:nowrap">${p.fecha ? `<span class="ayuda" style="${vencido ? 'color:var(--rojo);font-weight:600' : ''}">${p.fecha === hoy ? 'Hoy' : esc(fechaCorta(p.fecha))}</span>` : ''}<button class="icono" title="Borrar" onclick="borrarPendiente('${p.id}')">🗑️</button></span></li>`; }).join('')}</ul>`
+        <span class="fila" style="flex-wrap:nowrap">${p.fecha ? `<span class="ayuda" style="${vencido ? 'color:var(--rojo);font-weight:600' : ''}">${p.fecha === hoy ? 'Hoy' : esc(fechaCorta(p.fecha))} ${esc(horaAgenda(p))}</span>` : ''}<button class="icono" title="Editar pendiente" onclick="editarPendienteAgenda('${p.id}')">✏️</button><button class="icono" title="Borrar" onclick="borrarPendiente('${p.id}')">🗑️</button></span></li>`; }).join('')}</ul>`
         : '<p class="ayuda">Anota aquí lo que tienes que hacer: entregas, reuniones, compras de material…</p>'}</div></div>`;
 }
 // Número de alertas urgentes y pendientes vencidos (para la insignia del menú)
@@ -132,4 +134,17 @@ function numeroAlertas() {
     const hoy = hoyISO();
     return calcularAlertas().filter((a) => a.nivel !== 'info').length + S.pendientes.filter((p) => !p.hecho && p.fecha && p.fecha <= hoy).length;
   } catch (e) { return 0; }
+}
+
+function editarPendienteAgenda(id) {
+  const p = porId(S.pendientes,id);
+  abrirModal(`<h2>Editar pendiente</h2><label>Pendiente<input id="pend-ed-texto" value="${esc(p.texto)}"></label>
+    <label>Fecha<input type="date" id="pend-ed-fecha" value="${esc(p.fecha)}"></label>${camposHorasAgenda('pend-ed',p)}
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" id="pend-ed-guardar">Guardar</button></div>`);
+  document.getElementById('pend-ed-guardar').onclick = () => {
+    const texto = document.getElementById('pend-ed-texto').value.trim(), fecha = document.getElementById('pend-ed-fecha').value;
+    if (!texto) return aviso('Escribe el pendiente.', 'error');
+    const horas = leerHorasAgenda('pend-ed',fecha,fecha);
+    if (horas) { Object.assign(p,{texto,fecha},horas); guardar(); cerrarModal(); render(); }
+  };
 }

@@ -214,6 +214,7 @@ RENDERS.fichas = () => {
   return `
   <div class="cabecera"><div><h1>Fichas imprimibles</h1><p class="sub">Sopas de letras, crucigramas, emparejar, completar y guías de trabajo con el membrete de la institución. Funcionan sin internet; la IA es opcional para sugerir el contenido.</p></div>
     <div class="acciones">${guardadas.length ? `<select style="width:auto" onchange="if(this.value)abrirFicha(this.value)"><option value="">📂 Mis fichas (${guardadas.length})…</option>${guardadas.map((x) => `<option value="${x.id}">${TIPOS_FICHA[x.tipo].ico} ${esc(x.titulo || TIPOS_FICHA[x.tipo].t)}</option>`).join('')}</select>` : ''}
+      ${f.planeacionId && porId(S.planeaciones,f.planeacionId) ? `<button class="btn" onclick="editarPlaneacion(ui.ficha.planeacionId)">← Volver a la planeación</button>` : ''}
       <button class="btn" onclick="ui.ficha=nuevaFicha(ui.ficha.tipo);render()">＋ Nueva</button><button class="btn" onclick="guardarFicha()">💾 Guardar</button>
       <button class="btn primario" onclick="exportarFicha()">🖨️ PDF para imprimir</button></div></div>
   <div class="pestanas">${Object.entries(TIPOS_FICHA).map(([k, x]) => `<button class="${f.tipo === k ? 'activo' : ''}" onclick="cambiarTipoFicha('${k}')">${x.ico} ${x.t}</button>`).join('')}</div>

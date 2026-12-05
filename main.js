@@ -541,3 +541,32 @@ ipcMain.handle('ialocal:cancelar', () => iaLocal.cancelar());
 ipcMain.handle('ialocal:quitar', () => iaLocal.quitar());
 ipcMain.handle('ialocal:abrirCarpeta', () => { const d = iaLocal.estado().carpeta; fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 ipcMain.handle('ia:modelos', async (_e, payload) => (process.env.TIZA_PRUEBAS ? { ok: false, error: 'Sin red en las pruebas.' } : listarModelos(payload)));
+
+// Recursos didácticos elegidos desde la planeación. Se copian fuera de la base de datos.
+const EXT_RECURSO = ['pdf','ppt','pptx','odp','doc','docx','odt','xls','xlsx','ods','png','jpg','jpeg','webp','mp3','mp4','txt','csv'];
+function raizRecursosClase() { return path.join(app.getPath('documents'), 'Tiza', 'Recursos de clase'); }
+ipcMain.handle('recursos:adjuntar', async (_e, {grado, periodo}) => {
+  exigirDesbloqueo();
+  const destino = path.join(raizRecursosClase(), +grado >= 1 && +grado <= 11 && Number.isInteger(+grado) ? 'Grado ' + Number(grado) : 'Sin grado',
+    +periodo >= 1 && Number.isInteger(+periodo) ? 'Periodo ' + Number(periodo) : 'Sin periodo');
+  const {canceled,filePaths} = await dialog.showOpenDialog(ventana,{title:'Copiar recurso de clase',properties:['openFile'],filters:[{name:'Recursos de clase',extensions:EXT_RECURSO}]});
+  if (canceled || !filePaths.length) return null;
+  const origen = filePaths[0], nombre = path.basename(origen);
+  if (!EXT_RECURSO.includes(path.extname(nombre).slice(1).toLowerCase())) throw new Error('Formato de archivo no admitido.');
+  await fs.promises.mkdir(destino,{recursive:true});
+  const archivo = path.join(destino, require('crypto').randomUUID() + '-' + nombre);
+  await fs.promises.copyFile(origen,archivo,fs.constants.COPYFILE_EXCL);
+  return {nombre, ruta:path.relative(raizRecursosClase(),archivo).split(path.sep).join('/')};
+});
+ipcMain.handle('recursos:abrir', async (_e,recurso) => {
+  exigirDesbloqueo();
+  if (recurso.url) {
+    const url = new URL(recurso.url);
+    if (!['https:','http:'].includes(url.protocol)) throw new Error('Usa un vínculo web http o https.');
+    await shell.openExternal(url.href); return;
+  }
+  const raiz = await fs.promises.realpath(raizRecursosClase());
+  const ruta = await fs.promises.realpath(path.resolve(raiz,recurso.ruta));
+  if (!ruta.startsWith(raiz + path.sep) || !EXT_RECURSO.includes(path.extname(ruta).slice(1).toLowerCase())) throw new Error('Recurso fuera del repositorio.');
+  const error = await shell.openPath(ruta); if (error) throw new Error(error);
+});

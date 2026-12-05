@@ -194,7 +194,7 @@ function guardarMenuDocente(i) {
   const modulos = [...document.querySelectorAll('input[name=menu-modulo]:checked')].map((c) => c.value);
   if (!nombre || !modulos.length) return aviso('Escribe un nombre y selecciona al menos un módulo.', 'error');
   const menus = S.config.menusDocente ||= [];
-  if (i < 0) menus.push({nombre, modulos}); else menus[i] = {nombre, modulos};
+  if (i < 0) menus.push({id:uid(), nombre, modulos}); else Object.assign(menus[i], {nombre, modulos});
   guardar(); cerrarModal(); render();
 }
 RENDERS.menuDocente = ({indice}) => {
