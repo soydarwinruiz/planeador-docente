@@ -13,5 +13,12 @@
   "2.5.1": [
     "En Mis pendientes tienes una fila completa para escribir la tarea y debajo puedes elegir la fecha y las horas.",
     "Personaliza los campos dentro de cada sección de tus planeaciones y plantillas, incluida Identificación. Word respeta la sección y los campos que elijas mostrar."
+  ],
+  "2.5.2": [
+    "Inicio muestra primero tu clase actual o siguiente, con acceso al grupo y la sesión. Las actividades por calificar aparecen una sola vez entre Alertas y Tu semana.",
+    "En ventanas estrechas, Grupos aparece encima de Áreas y el botón Alumnos queda a la vista.",
+    "En la planeación puedes saltar directamente a la sesión o a cualquier sección del formato.",
+    "Guardar plantilla y Cancelar permanecen visibles mientras recorres los campos.",
+    "Evaluación y notas abre en Planilla, con Entregas al lado. Encuentra las consultas y los informes en Más vistas."
   ]
 }
