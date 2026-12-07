@@ -361,6 +361,8 @@ if (require.main === module) (async () => {
       S.pendientes.push({ id: 'pe1', texto: 'Llevar regletas', fecha: hoy, hecho: false });
       ir('inicio');
       const semana = document.querySelector('details.semana').textContent;
+      const alertasInicio = document.querySelector('.alertas').textContent;
+      const pendientesInicio = document.querySelector('.pend-lista').textContent;
       S.horario = { sabado: true, bloques: [{ id: 'actual', inicio: '00:00', fin: '24:00' }], celdas: {
         [diaSemana(hoy) + '|actual']: { grupoId: 'g1', areaId: 'a1' }
       } };
@@ -374,13 +376,14 @@ if (require.main === module) (async () => {
       mcTodosPresentes(); mcAsistencia('al0'); // P → A
       mcMomento('p1', 's1', 'exploracion', true);
       proyectarClase(); moverProyeccion(1); const diapo = document.querySelector('#proyeccion .proy-texto').textContent; cerrarProyeccion();
-      return { semana, asis: S.asistencia['g1|a1'][hoy].al0, presentes: Object.values(S.asistencia['g1|a1'][hoy]).filter((x) => x === 'P').length,
+      return { semana, alertasInicio, pendientesInicio, asis: S.asistencia['g1|a1'][hoy].al0, presentes: Object.values(S.asistencia['g1|a1'][hoy]).filter((x) => x === 'P').length,
         hecho: S.planeaciones.at(-1).sesiones[0].hechos.exploracion, diapo, titulo: document.querySelector('#contenido h1').textContent };
     });
     await app.close();
     assert.match(r.semana, /Tu semana/);
-    assert.match(r.semana, /Taller.*sin nota|sin nota/);
-    assert.match(r.semana, /Llevar regletas/);
+    assert.match(r.alertasInicio, /Taller/);
+    assert.match(r.pendientesInicio, /Llevar regletas/);
+    assert.doesNotMatch(r.semana, /Taller|Llevar regletas/);
     assert.strictEqual(r.asis, 'A');
     assert.strictEqual(r.presentes, 24);
     assert.ok(r.hecho);

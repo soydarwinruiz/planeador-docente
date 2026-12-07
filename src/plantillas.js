@@ -161,7 +161,7 @@ function dibujarEditorPlantilla() {
       <div class="campo"><label>Tipo de planeación por defecto</label><select onchange="plantillaEnEdicion.tipoPlan=this.value">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${t.tipoPlan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     </div>
     ${CAMPOS_PLANTILLA.map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>${editorFormatoClase(t,true,s.id)}`).join('')}
-    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">Guardar plantilla</button></div>`, { ancho: true });
+    <div class="botones pie-plantilla"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">Guardar plantilla</button></div>`, { ancho: true });
 }
 function guardarPlantilla() {
   const t = plantillaEnEdicion;

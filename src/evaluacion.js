@@ -233,9 +233,20 @@ function claseNota(n) { return n != null && redondear(n) < +S.config.notaAprobac
 
 // ---------- Calificaciones ----------
 RENDERS.calificaciones = () => {
-  const c = ui.cal || (ui.cal = { grupoId: '', areaId: '', periodoId: '', pestana: 'programacion' });
+  const c = ui.cal || (ui.cal = { grupoId: '', areaId: '', periodoId: '', pestana: 'planilla' });
+  c.pestana ||= 'planilla';
   contextoPorDefecto(c);
-  const pestanas = `<div class="pestanas">${[['programacion', '📅 Programación evaluativa'], ['planilla', '📊 Planilla de notas'], ['entregas', '📥 Entregas y nota por lote'], ['anual', '📈 Consolidado anual'], ['apoyo', '🆘 Planes de apoyo'], ['riesgo', '🚦 Semáforo de riesgo'], ['observaciones', '📝 Observaciones del boletín'], ['rubricas', '📋 Instrumentos de evaluación'], ['registro', '🕘 Registro de cambios']].map(([k, t]) => `<button class="${c.pestana === k ? 'activo' : ''}" onclick="ui.cal.pestana='${k}';render()">${t}</button>`).join('')}</div>`;
+  const principales = [['planilla','📊 Planilla de notas'],['entregas','📥 Entregas y nota por lote']];
+  const otras = {
+    'Planificación y seguimiento': [['programacion','Programación evaluativa'],['rubricas','Instrumentos de evaluación'],['apoyo','Planes de apoyo']],
+    'Consultas e informes': [['anual','Consolidado anual'],['riesgo','Semáforo de riesgo'],['observaciones','Observaciones del boletín'],['registro','Registro de cambios']],
+  };
+  const pestanas = `<nav class="pestanas eval-vistas" aria-label="Vistas de evaluación">
+    ${principales.map(([k,t]) => `<button class="${c.pestana === k ? 'activo' : ''}" onclick="ui.cal.pestana='${k}';render()">${t}</button>`).join('')}
+    <select aria-label="Otras vistas de evaluación" onchange="ui.cal.pestana=this.value;render()">
+      <option value="" disabled ${principales.some(([k]) => k === c.pestana) ? 'selected' : ''}>Más vistas…</option>
+      ${Object.entries(otras).map(([grupo,items]) => `<optgroup label="${grupo}">${items.map(([k,t]) => `<option value="${k}" ${c.pestana === k ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}
+    </select></nav>`;
   const cab = `<div class="cabecera"><div><h1>Evaluación y notas</h1><p class="sub">Escala ${S.config.escalaMin} a ${S.config.escalaMax} · Aprobación desde ${S.config.notaAprobacion} · Decreto 1290 de 2009</p></div>
     <div class="acciones">${['planilla', 'anual', 'entregas'].includes(c.pestana) ? `<button class="btn" onclick="exportarCalificaciones()">⬇️ Exportar a Excel</button>` : ''}
       <button class="btn" onclick="dialogoInformeCierre()" title="Informe del periodo para coordinación">📑 Informe de cierre</button></div></div>`;

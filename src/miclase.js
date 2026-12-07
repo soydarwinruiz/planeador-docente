@@ -8,14 +8,22 @@ function claseActual() {
   return clases.find(({ b }) => ahora >= b.inicio && ahora < b.fin) || clases.find(({ b }) => b.inicio > ahora) || null;
 }
 function resumenClaseAhora() {
-  const cl = claseActual();
-  if (!cl) return '';
+  const hoy = hoyISO();
+  let fecha = hoy, cl = claseActual();
+  if (!cl && Object.keys(horario().celdas).length) {
+    for (let dias = 1; dias <= 30 && !cl; dias++) {
+      fecha = sumarDias(hoy,dias);
+      cl = clasesDelDia(fecha).sort((a,b) => a.b.inicio.localeCompare(b.b.inicio))[0];
+    }
+  }
+  if (!cl) return `<div class="tarjeta"><div class="cabecera"><div><h2>Próxima clase</h2><p class="ayuda">Sin clases programadas para los próximos 30 días.</p></div>
+    <div class="acciones"><button class="btn" onclick="ir('horario')">Ver horario</button><button class="btn" onclick="abrirMiClase()">Elegir clase</button></div></div></div>`;
   const { b, c } = cl;
-  const ahora = new Date().toTimeString().slice(0, 5);
-  const plan = planDeClase(c.grupoId, c.areaId, hoyISO());
-  return `<div class="tarjeta"><div class="cabecera"><div><p class="ayuda">${ahora < b.inicio ? 'Próxima clase' : 'Clase en curso'} · ${esc(b.inicio)}–${esc(b.fin)}</p>
-    <h2>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h2>${plan ? esc(plan.titulo) : 'Sin planeación para hoy'}</div>
-    <button class="btn primario" onclick="abrirMiClase()">Abrir mi clase</button></div></div>`;
+  const enCurso = fecha === hoy && new Date().toTimeString().slice(0,5) >= b.inicio;
+  const plan = planDeClase(c.grupoId,c.areaId,fecha);
+  return `<div class="tarjeta"><div class="cabecera"><div><p class="ayuda">${enCurso ? 'Clase en curso' : 'Próxima clase'} · ${fecha === hoy ? 'Hoy' : esc(fechaLarga(fecha))} · ${esc(b.inicio)}–${esc(b.fin)}</p>
+    <h2>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h2>${esc(plan?.titulo || 'Sin planeación para esta clase')}</div>
+    <button class="btn primario" onclick="abrirBloqueClase('${b.id}','${fecha}')">Abrir mi clase</button></div></div>`;
 }
 function abrirMiClase() { ui.mc = null; ir('miClase'); }
 
@@ -49,7 +57,7 @@ RENDERS.miClase = () => {
   const faltan = b && hoy === hoyISO() && ahora >= b.inicio && ahora < b.fin ? difMinutos(ahora, b.fin) : null;
   const momentos = ses ? MOMENTOS.filter((m) => (ses[m.k] || '').trim()) : [];
   return `<div class="cabecera"><div><h1>🎯 ${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h1>
-      <p class="sub">${b ? (faltan != null ? 'En curso · ' : ahora < b.inicio ? 'Próxima clase · ' : 'Clase finalizada · ') : ''}${esc(fechaLarga(hoy))}${b ? ` · ${esc(b.inicio)}–${esc(b.fin)}` : ''}${faltan != null ? ` · <b>quedan ${faltan} min</b>` : ''}${plan ? ' · 📝 ' + esc(plan.titulo || 'Planeación sin título') : ''}</p></div>
+      <p class="sub">${b ? (faltan != null ? 'En curso · ' : hoy > hoyISO() || ahora < b.inicio ? 'Próxima clase · ' : 'Clase finalizada · ') : ''}${esc(fechaLarga(hoy))}${b ? ` · ${esc(b.inicio)}–${esc(b.fin)}` : ''}${faltan != null ? ` · <b>quedan ${faltan} min</b>` : ''}${plan ? ' · 📝 ' + esc(plan.titulo || 'Planeación sin título') : ''}</p></div>
     <div class="acciones">${selector}${c.automatico ? '' : '<button class="btn" onclick="abrirMiClase()">Volver al horario actual</button>'}</div></div>
   <div class="mc-acciones">
     <button class="btn primario" onclick="proyectarClase()" ${ses ? '' : 'disabled title="No hay sesión planeada para hoy"'}>📽️ Proyectar la clase</button>
@@ -116,10 +124,10 @@ function guardarCierreClase(c) {
   if (plan) d.planeacionId = plan.id;
   guardar(); cerrarModal(); render(); aviso('Cierre guardado en el diario de campo', 'ok');
 }
-function abrirBloqueDeHoy(id) {
-  const clase = clasesDelDia(hoyISO()).find(({ b }) => b.id === id);
+function abrirBloqueClase(id, fecha = hoyISO()) {
+  const clase = clasesDelDia(fecha).find(({ b }) => b.id === id);
   if (!clase) return abrirMiClase();
-  ui.mc = { grupoId: clase.c.grupoId, areaId: clase.c.areaId, fecha: hoyISO(), bloque: clase.b };
+  ui.mc = { grupoId: clase.c.grupoId, areaId: clase.c.areaId, fecha, bloque: clase.b };
   ir('miClase');
 }
 function difMinutos(a, b) { const m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5); return m(b) - m(a); }

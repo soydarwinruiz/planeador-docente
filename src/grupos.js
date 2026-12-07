@@ -11,14 +11,7 @@ RENDERS.grupos = () => {
   return `
   <div class="cabecera"><div><h1>Grupos y alumnos</h1><p class="sub">Registra tus áreas, los grupos donde las dictas y la lista de estudiantes.</p></div></div>
   ${resumenCargaDocente()}
-  <div class="rejilla" style="grid-template-columns: 340px 1fr; align-items:start">
-    <div class="tarjeta">
-      <div class="cabecera"><h2 style="margin:0">Áreas / asignaturas</h2><button class="btn pequeno primario" onclick="editarArea()">＋ Área</button></div>
-      ${S.areas.length ? `<ul class="lista-simple">${S.areas.map((a) => `
-        <li><div><b>${esc(a.nombre)}</b>${a.abreviatura ? ` <span class="ayuda">(${esc(a.abreviatura)})</span>` : ''}</div>
-        <div><button class="icono" title="Editar" onclick="editarArea('${a.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarArea('${a.id}')">🗑️</button></div></li>`).join('')}</ul>`
-        : `<p class="ayuda">Aún no hay áreas.</p><button class="btn pequeno" onclick="agregarAreasSugeridas()">Agregar áreas obligatorias (Ley 115)</button>`}
-    </div>
+  <div class="grupos-paneles">
     <div class="tarjeta">
       <div class="cabecera"><h2 style="margin:0">Grupos</h2><button class="btn pequeno primario" onclick="editarGrupo()">＋ Grupo</button></div>
       ${grupos.length ? `<table class="tabla"><thead><tr><th>Grupo</th><th>Jornada</th><th>Áreas que dictas (horas/semana)</th><th class="num">Estudiantes</th><th></th></tr></thead><tbody>
@@ -27,11 +20,18 @@ RENDERS.grupos = () => {
         <td>${esc(g.jornada || '')}</td>
         <td>${(g.areas || []).map((x) => `${esc(nombreArea(x.areaId))} <span class="ayuda">(${esc(x.horas || '?')} h · ${horasSemanales(g.id, x.areaId)} franjas)</span>`).join('<br>') || '<span class="ayuda">Sin áreas asignadas</span>'}</td>
         <td class="num">${alumnosDe(g.id).length}</td>
-        <td style="white-space:nowrap"><button class="btn pequeno" onclick="ir('alumnos',{grupoId:'${g.id}'})">👥 Alumnos</button>
+        <td class="grupo-acciones"><button class="btn pequeno" onclick="ir('alumnos',{grupoId:'${g.id}'})">👥 Alumnos</button>
           <button class="btn pequeno" title="Datos que se copian en cada planeación de este grupo" onclick="plantillaDeGrupo('${g.id}')">📋 Plantilla</button>
           <button class="icono" title="Editar" onclick="editarGrupo('${g.id}')">✏️</button>
           <button class="icono" title="Eliminar" onclick="eliminarGrupo('${g.id}')">🗑️</button></td></tr>`).join('')}
       </tbody></table>` : `<div class="vacio"><div class="grande">👥</div>Crea tu primer grupo (por ejemplo 6° – 601).</div>`}
+    </div>
+    <div class="tarjeta">
+      <div class="cabecera"><h2 style="margin:0">Áreas / asignaturas</h2><button class="btn pequeno primario" onclick="editarArea()">＋ Área</button></div>
+      ${S.areas.length ? `<ul class="lista-simple">${S.areas.map((a) => `
+        <li><div><b>${esc(a.nombre)}</b>${a.abreviatura ? ` <span class="ayuda">(${esc(a.abreviatura)})</span>` : ''}</div>
+        <div><button class="icono" title="Editar" onclick="editarArea('${a.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarArea('${a.id}')">🗑️</button></div></li>`).join('')}</ul>`
+        : `<p class="ayuda">Aún no hay áreas.</p><button class="btn pequeno" onclick="agregarAreasSugeridas()">Agregar áreas obligatorias (Ley 115)</button>`}
     </div>
   </div>`;
 };

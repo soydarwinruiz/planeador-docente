@@ -502,3 +502,11 @@ details.semana[open] > summary::after { content: ' ⌄'; }
 .formato-alta label { flex: 1 1 14em; }
 .formato-propios:not(:empty) { display: grid; gap: .65em; margin: .8em 0; }
 .campo[hidden] { display: none; }
+
+.grupos-paneles { display:grid; grid-template-columns:minmax(0,2fr) minmax(15rem,1fr); align-items:start; gap:1rem; }
+.grupos-paneles > .tarjeta { min-width:0; overflow-wrap:anywhere; }
+.grupo-acciones button { margin:.1em; }
+@media (max-width:1200px) { .grupos-paneles { grid-template-columns:minmax(0,1fr); } }
+.plan-atajos { margin-bottom:1rem; flex-wrap:wrap; }
+.plan-atajos select, .eval-vistas select { width:auto; max-width:100%; }
+#modal .pie-plantilla { position:sticky; bottom:0; z-index:2; background:var(--superficie); border-top:1px solid var(--borde); padding:.7em 0; }

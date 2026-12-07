@@ -494,13 +494,13 @@ RENDERS.inicio = () => {
   const periodo = periodoDeFecha(hoy);
   const borradores = S.planeaciones.filter((p) => p.estado !== 'terminada').length;
   const configurado = c.institucion && c.docente;
+  const alertas = calcularAlertas();
 
   return `
   <div class="cabecera"><div>
     <h1>${c.docente ? '¡Hola, ' + esc(c.docente.split(' ')[0]) + '!' : 'Bienvenido(a) a Tiza'}</h1>
     <p class="sub">${esc(fechaLarga(hoy))}${periodo ? ' · ' + esc(periodo.nombre) : ''}${c.institucion ? ' · ' + esc(c.institucion) : ''}</p>
   </div><div class="acciones">
-    <button class="btn primario" onclick="abrirMiClase()" title="La clase que toca según tu horario, con todo lo necesario">🎯 Mi clase ahora</button>
     <button class="btn" onclick="nuevaPlaneacion()">＋ Nueva planeación</button>
     <button class="btn" onclick="ir('asistencia')">✅ Tomar asistencia</button>
     <button class="btn" onclick="abrirAula()">🎲 Herramientas de aula</button>
@@ -511,6 +511,12 @@ RENDERS.inicio = () => {
     2) Crea tus <a href="#" onclick="ir('grupos')">áreas, grupos y alumnos</a>. 3) Arma tu <a href="#" onclick="ir('curricular')">planeación curricular</a> (plan de área y malla). 4) ¡Planea tus clases!</div>` : ''}
 
   <div id="clase-en-inicio">${resumenClaseAhora()}</div>
+  <div class="rejilla r2" style="align-items:start">
+    ${tarjetaMisPendientes()}
+    ${tarjetaAlertas(alertas)}
+  </div>
+  ${tarjetaSemana(alertas)}
+  ${tarjetaClasesHoy()}
   <div class="estadisticas">
     <div class="estadistica"><div class="num">${S.grupos.length}</div><div class="eti">Grupos</div></div>
     <div class="estadistica"><div class="num">${S.alumnos.filter((a) => a.activo !== false).length}</div><div class="eti">Estudiantes</div></div>
@@ -518,12 +524,6 @@ RENDERS.inicio = () => {
     <div class="estadistica"><div class="num">${borradores}</div><div class="eti">En borrador</div></div>
     <div class="estadistica"><div class="num">${S.planeaciones.filter((p) => p.enBanco).length}</div><div class="eti">En el banco</div></div>
   </div>
-
-  ${tarjetaSemana()}
-
-  ${tarjetaAlertas()}
-
-  ${tarjetaClasesHoy()}
 
   <div class="rejilla r2">
     <div class="tarjeta"><h2>Clases de los próximos 7 días</h2>

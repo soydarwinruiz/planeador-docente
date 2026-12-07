@@ -224,6 +224,11 @@ function rangoDesempeno(nombre) {
 }
 const NIVELES_CRITERIO = [['superior', 'Superior'], ['alto', 'Alto'], ['basico', 'Básico'], ['bajo', 'Bajo']];
 
+function irASeccionPlan(id) {
+  const destino = document.getElementById(id);
+  destino.focus({preventScroll:true});
+  destino.scrollIntoView({block:'start'});
+}
 RENDERS.editor = ({ id }) => {
   const p = porId(S.planeaciones, id);
   if (!p) return '<p>Planeación no encontrada.</p>';
@@ -246,11 +251,25 @@ RENDERS.editor = ({ id }) => {
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
+  <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
+    ${p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
+    <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
+      <option value="">Ir a una sección…</option>
+      <option value="plan-identificacion">Identificación</option>
+      <option value="plan-diversidad">Diversidad del aula</option>
+      <option value="plan-malla">Malla curricular</option>
+      <option value="plan-fundamentacion">Fundamentación</option>
+      <option value="plan-evaluacion">Evaluación</option>
+      <option value="plan-metodos">Acciones metodológicas</option>
+      <option value="plan-bibliografia">Bibliografía y observaciones</option>
+      ${(p.sesiones || []).map((s,i) => `<option value="plan-sesion-${i}">${etiquetaSesion} ${i+1}${s.fecha ? ' · '+esc(fechaCorta(s.fecha)) : ''}</option>`).join('')}
+    </select>
+  </nav>
   ${avisoPendienteEnPlan(p)}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
   ${S.config.peiOrientaciones?.trim() ? `<details class="tarjeta"><summary>Orientaciones del PEI</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
-  <div class="tarjeta"><h2>1. Identificación</h2>
+  <div class="tarjeta" tabindex="-1" id="plan-identificacion"><h2>1. Identificación</h2>
     <div class="rejilla r4">
       <div ${p.ocultosFormato?.includes('titulo') ? 'hidden' : ''} class="campo" style="grid-column: span 2"><label>Tema / título</label><input value="${esc(p.titulo)}" oninput="cambiarPlan('${p.id}','titulo',this.value);document.querySelector('main h1').textContent=this.value||'Planeación sin título'"></div>
       <div ${p.ocultosFormato?.includes('tipo') ? 'hidden' : ''} class="campo"><label>Tipo</label><select onchange="cambiarPlan('${p.id}','tipo',this.value);render()">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -269,7 +288,7 @@ RENDERS.editor = ({ id }) => {
     ${editorFormatoClase(p,false,'identificacion')}
   </div>
 
-  <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">Diversidad del aula</h2>
+  <div class="tarjeta" tabindex="-1" id="plan-diversidad"><div class="cabecera"><h2 style="margin:0">Diversidad del aula</h2>
     <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
       <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div></div>
     <div class="rejilla r2">
@@ -281,7 +300,7 @@ RENDERS.editor = ({ id }) => {
 
   ${tarjetaMallaEnEditor(p)}
 
-  <div class="tarjeta"><h2>2. Fundamentación</h2>
+  <div class="tarjeta" tabindex="-1" id="plan-fundamentacion"><h2>2. Fundamentación</h2>
     <div class="rejilla r2">
       ${campoTexto(p, 'componentes', 'Componentes', 'Ej.: Naturaleza y evolución de la tecnología; Uso y apropiación…')}
       ${campoTexto(p, 'competencias', 'Competencias', 'Competencias a desarrollar…').replace('</label>', botonReferentes(`ta-${p.id}-competencias`, p.areaId, g?.grado || p.gradoOrigen, 'orientacion') + '</label>')}
@@ -302,7 +321,7 @@ RENDERS.editor = ({ id }) => {
     ${editorFormatoClase(p,false,'fundamentacion')}
   </div>
 
-  <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">2.1 Evaluación</h2>
+  <div class="tarjeta" tabindex="-1" id="plan-evaluacion"><div class="cabecera"><h2 style="margin:0">2.1 Evaluación</h2>
     <button class="btn pequeno primario" onclick="agregarCriterioPlan('${p.id}')">＋ Criterio de evaluación</button></div>
     ${p.criterios.length ? `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:180px">Criterio de evaluación</th>
       ${NIVELES_CRITERIO.map(([, n]) => `<th style="min-width:150px">${n} (${rangoDesempeno(n)})</th>`).join('')}<th></th></tr></thead><tbody>
@@ -314,10 +333,10 @@ RENDERS.editor = ({ id }) => {
     ${editorFormatoClase(p,false,'evaluacion')}
   </div>
 
-  <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}</h2>
+  <div class="tarjeta" tabindex="-1" id="plan-metodos"><div class="cabecera"><h2 style="margin:0">3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}</h2>
     <button class="btn pequeno primario" onclick="agregarSesion('${p.id}')">＋ ${etiquetaSesion}</button></div>
     ${(p.sesiones || []).map((s, i) => `
-    <div class="sesion-caja">
+    <div class="sesion-caja" tabindex="-1" id="plan-sesion-${i}">
       <div class="cab"><b>${etiquetaSesion} ${i + 1}${s.fecha ? ' · ' + esc(fechaLarga(s.fecha)) : ''}</b>
         <div>${i > 0 ? `<button class="icono" title="Subir" onclick="moverSesion('${p.id}',${i},-1)">⬆️</button>` : ''}${i < p.sesiones.length - 1 ? `<button class="icono" title="Bajar" onclick="moverSesion('${p.id}',${i},1)">⬇️</button>` : ''}
         ${pzBotonSesion(p.id, s.id)}
@@ -338,7 +357,7 @@ RENDERS.editor = ({ id }) => {
     ${editorFormatoClase(p,false,'metodologia')}
   </div>
 
-  <div class="tarjeta"><h2>Bibliografía y observaciones</h2><div class="rejilla r2">
+  <div class="tarjeta" tabindex="-1" id="plan-bibliografia"><h2>Bibliografía y observaciones</h2><div class="rejilla r2">
     ${campoTexto(p, 'bibliografia', 'Bibliografía y/o cibergrafía', 'Textos, sitios web, videos…')}
     ${campoTexto(p, 'observaciones', 'Observaciones y reflexiones', '¿Qué funcionó? ¿Qué ajustar la próxima vez?')}
   </div>${editorFormatoClase(p,false,'adicionales')}</div>
