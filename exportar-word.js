@@ -97,36 +97,44 @@ function fechaLarga(iso) {
 async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, periodoNombre, tipoLabel, numEstudiantes, piar, rangos, momentos }) {
   const c = config || {};
   const contenido = [];
-  const fila4 = (e1, v1, e2, v2) => new TableRow({ children: [
-    celda(e1, { ancho: 17, fondo: GRIS, negrita: true }), celda(v1 || '', { ancho: 33 }),
-    celda(e2, { ancho: 17, fondo: GRIS, negrita: true }), celda(v2 || '', { ancho: 33 }),
-  ] });
+  const visible = k => !plan.ocultosFormato?.includes(k);
+  const propios = seccion => (plan.camposPropios || []).filter(campo => (campo.seccion || 'adicionales') === seccion);
   const bloque = (etiqueta, texto) => new TableRow({ children: [celda([
     new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: etiqueta, bold: true, font: FUENTE, size: 20 })] }),
     ...parrafos(texto || ''),
   ])] });
 
   contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 40 }, children: [new TextRun({ text: 'ORIENTACIONES DIDÁCTICAS', bold: true, font: FUENTE, size: 24 })] }));
-  contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: `Planeación ${tipoLabel.toLowerCase()}${plan.titulo ? ' – ' + plan.titulo : ''}`, font: FUENTE, size: 20 })] }));
+  contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: `Planeación ${(visible('tipo') ? tipoLabel.toLowerCase() : '')}${plan.titulo ? ' – ' + plan.titulo : ''}`, font: FUENTE, size: 20 })] }));
 
   // 1. Identificación
-  const rango = plan.fechaInicio && plan.fechaFin && plan.fechaFin !== plan.fechaInicio
-    ? `${fechaLarga(plan.fechaInicio)} al ${fechaLarga(plan.fechaFin)}` : fechaLarga(plan.fechaInicio);
-  contenido.push(titulo('1. Identificación'));
-  contenido.push(tabla([
-    fila4('Área/Asignatura', areaNombre, 'Docente', c.docente),
-    fila4('Duración', plan.duracion, 'Período', periodoNombre),
-    fila4('Grado/Grupos', grupoNombre, 'Número de estudiantes', String(numEstudiantes ?? '')),
-    fila4('Locativos', plan.locativos, 'Recursos', plan.recursos),
-    fila4('Fecha(s)', rango, 'Año lectivo', String(c.anio || '')),
-  ]));
+  const fechas = [...new Set([visible('fechaInicio') && plan.fechaInicio, visible('fechaFin') && plan.fechaFin].filter(Boolean))];
+  const datos = [
+    ['areaId', 'Área/Asignatura', areaNombre], ['docente', 'Docente', c.docente],
+    ['duracion', 'Duración', plan.duracion], ['periodoId', 'Período', periodoNombre],
+    ['grupoId', 'Grado/Grupos', grupoNombre], ['numEstudiantes', 'Número de estudiantes', String(numEstudiantes ?? '')],
+    ['locativos', 'Locativos', plan.locativos], ['recursos', 'Recursos', plan.recursos],
+    ...(visible('fechaInicio') || visible('fechaFin') ? [['fechas', 'Fecha(s)', fechas.map(fechaLarga).join(' al ')]] : []),
+    ['anio', 'Año lectivo', String(c.anio || '')],
+  ];
+  const pares = datos.filter(([k]) => visible(k)).map(([,nombre,valor]) => [nombre,valor]);
+  for (const campo of propios('identificacion')) pares.push([campo.nombre,campo.valor]);
+  const filas = [];
+  for (let i = 0; i < pares.length; i += 2) {
+    const par = pares.slice(i,i+2);
+    filas.push(new TableRow({children: par.flatMap(([nombre,valor]) => [
+      celda(nombre, {ancho:17, fondo:GRIS, negrita:true}), celda(valor || '', {columnas: par.length === 1 ? 3 : 1}),
+    ])}));
+  }
+  contenido.push(titulo('1. Identificación'), tabla(filas));
   contenido.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
   contenido.push(tabla([
     new TableRow({ children: [celda('Diversidad del aula', { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
-    bloque('Estilos de aprendizaje:', plan.estilos),
-    bloque('Los gustos:', plan.gustos),
-    bloque('Características del grupo, dificultades y barreras para el aprendizaje y la participación:', plan.caracteristicas),
-    bloque('Ajustes y apoyos:', [plan.ajustes, piar ? 'Estudiantes con PIAR: ' + piar : ''].filter(Boolean).join('\n')),
+    ...(visible('estilos') ? [bloque('Estilos de aprendizaje:', plan.estilos)] : []),
+    ...(visible('gustos') ? [bloque('Los gustos:', plan.gustos)] : []),
+    ...(visible('caracteristicas') ? [bloque('Características del grupo, dificultades y barreras para el aprendizaje y la participación:', plan.caracteristicas)] : []),
+    ...(visible('ajustes') ? [bloque('Ajustes y apoyos:', [plan.ajustes, piar ? 'Estudiantes con PIAR: ' + piar : ''].filter(Boolean).join('\n'))] : []),
+    ...propios('diversidad').map(campo => bloque(campo.nombre, campo.valor)),
   ]));
 
   // 2. Fundamentación
@@ -141,6 +149,7 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
     ['unidad','Unidad',plan.unidad],['objetivo','Objetivo de aprendizaje',plan.objetivo],['pregunta','Situación / pregunta problematizadora',plan.pregunta],
     ...(plan.tme ? [['tme','Métodos, técnicas y estrategias',plan.tme]] : []),
   ]);
+  fundamentos.push(...propios('fundamentacion').map(campo => filaEtiqueta(campo.nombre,campo.valor)));
   if (fundamentos.length) contenido.push(tabla(fundamentos));
 
   // 2.1 Evaluación
@@ -157,6 +166,9 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
     contenido.push(tabla([filaEtiqueta('Técnicas e instrumentos de evaluación', plan.evaluacion)]));
   }
 
+  const otrosEvaluacion = propios('evaluacion');
+  if (otrosEvaluacion.length) contenido.push(tabla(otrosEvaluacion.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+
   // 3. Acciones metodológicas
   contenido.push(titulo('3. Acciones metodológicas'));
   const sesiones = plan.sesiones || [];
@@ -171,8 +183,11 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
     contenido.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
   });
 
+  const otrosMetodos = propios('metodologia');
+  if (otrosMetodos.length) contenido.push(tabla(otrosMetodos.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+
   const adicionales = camposVisibles([['bibliografia','Bibliografía y/o cibergrafía',plan.bibliografia],['observaciones','Observaciones y reflexiones',plan.observaciones]]);
-  for (const campo of plan.camposPropios || []) adicionales.push(filaEtiqueta(campo.nombre,campo.valor));
+  for (const campo of propios('adicionales')) adicionales.push(filaEtiqueta(campo.nombre,campo.valor));
   if (adicionales.length) contenido.push(tabla(adicionales));
 
   // Firmas

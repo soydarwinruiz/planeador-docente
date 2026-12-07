@@ -121,11 +121,14 @@ function tarjetaAlertas() {
         ${alertas.length > max ? `<a href="#" class="ayuda" onclick="ui.alertasTodas=true;render();return false">Ver ${alertas.length - max} más…</a>` : ''}`
         : '<p class="ayuda">✔ Todo al día. Aquí verás notas por registrar, cierres de periodo, faltas, planes de apoyo vencidos y clases sin planear.</p>'}</div>
     <div class="tarjeta"><h2 style="margin-top:0">✔️ Mis pendientes</h2>
-      <div class="fila"><input id="pend-texto" style="flex:1;min-width:0;width:auto" placeholder="Ej.: Entregar planeación a coordinación" onkeydown="if(event.key==='Enter')agregarPendiente()">
-        <input type="date" id="pend-fecha" style="width:140px;flex:none" title="Fecha límite (opcional)">${camposHorasAgenda('pend')}<button class="btn primario" onclick="agregarPendiente()">＋</button></div>
-      ${pend.length ? `<ul class="lista-simple" style="margin-top:8px">${pend.map((p) => { const vencido = !p.hecho && p.fecha && p.fecha < hoy; return `<li style="${p.hecho ? 'opacity:.5;text-decoration:line-through' : ''}">
+      <form class="pend-form" onsubmit="event.preventDefault();agregarPendiente()">
+        <label>Pendiente<input required id="pend-texto" placeholder="Ej.: Entregar planeación a coordinación"></label>
+        <div class="pend-horario"><label>Fecha (opcional)<input type="date" id="pend-fecha"></label>
+          ${camposHorasAgenda('pend')}<button class="btn primario">Agregar pendiente</button></div>
+      </form>
+      ${pend.length ? `<ul class="lista-simple pend-lista">${pend.map((p) => { const vencido = !p.hecho && p.fecha && p.fecha < hoy; return `<li style="${p.hecho ? 'opacity:.5;text-decoration:line-through' : ''}">
         <label style="font-weight:normal;color:inherit;margin:0;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${p.hecho ? 'checked' : ''} onchange="marcarPendiente('${p.id}',this.checked)"> ${esc(p.texto)}</label>
-        <span class="fila" style="flex-wrap:nowrap">${p.fecha ? `<span class="ayuda" style="${vencido ? 'color:var(--rojo);font-weight:600' : ''}">${p.fecha === hoy ? 'Hoy' : esc(fechaCorta(p.fecha))} ${esc(horaAgenda(p))}</span>` : ''}<button class="icono" title="Editar pendiente" onclick="editarPendienteAgenda('${p.id}')">✏️</button><button class="icono" title="Borrar" onclick="borrarPendiente('${p.id}')">🗑️</button></span></li>`; }).join('')}</ul>`
+        <span class="fila" style="flex-wrap:nowrap">${p.fecha ? `<span class="ayuda" style="${vencido ? 'color:var(--rojo);font-weight:600' : ''}">${vencido ? 'Vencido · ' : ''}${p.fecha === hoy ? 'Hoy' : esc(fechaCorta(p.fecha))} ${esc(horaAgenda(p))}</span>` : ''}<button class="icono" title="Editar pendiente" onclick="editarPendienteAgenda('${p.id}')">✏️</button><button class="icono" title="Borrar" onclick="borrarPendiente('${p.id}')">🗑️</button></span></li>`; }).join('')}</ul>`
         : '<p class="ayuda">Anota aquí lo que tienes que hacer: entregas, reuniones, compras de material…</p>'}</div></div>`;
 }
 // Número de alertas urgentes y pendientes vencidos (para la insignia del menú)

@@ -248,25 +248,25 @@ RENDERS.editor = ({ id }) => {
   </div></div>
   ${avisoPendienteEnPlan(p)}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
-  ${editorFormatoClase(p, false)}
   ${S.config.peiOrientaciones?.trim() ? `<details class="tarjeta"><summary>Orientaciones del PEI</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
   <div class="tarjeta"><h2>1. Identificación</h2>
     <div class="rejilla r4">
-      <div class="campo" style="grid-column: span 2"><label>Tema / título</label><input value="${esc(p.titulo)}" oninput="cambiarPlan('${p.id}','titulo',this.value);document.querySelector('main h1').textContent=this.value||'Planeación sin título'"></div>
-      <div class="campo"><label>Tipo</label><select onchange="cambiarPlan('${p.id}','tipo',this.value);render()">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-      <div class="campo"><label>Estado</label><select onchange="cambiarPlan('${p.id}','estado',this.value)"><option value="borrador">Borrador</option><option value="terminada" ${p.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
-      <div class="campo"><label>Grado / grupo</label><select onchange="cambiarPlan('${p.id}','grupoId',this.value);aplicarDiversidadGrupo(porId(S.planeaciones,'${p.id}'));render()">${opcionesGrupos(p.grupoId, '(sin grupo)')}</select>
-        <div class="ayuda">${numEstudiantesPlan(p) ? `${numEstudiantesPlan(p)} estudiante(s)` : ''}${p.plantillaId && porId(S.plantillas, p.plantillaId) ? ` · plantilla: ${esc(nombrePlantilla(porId(S.plantillas, p.plantillaId)))}` : ''}</div></div>
-      <div class="campo"><label>Área / asignatura</label><select onchange="cambiarPlan('${p.id}','areaId',this.value);render()">${opcionesAreas(p.areaId, '(sin área)', areas)}</select></div>
-      <div class="campo"><label>Período</label><select onchange="cambiarPlan('${p.id}','periodoId',this.value)">${opcionesPeriodos(p.periodoId, '(sin periodo)')}</select></div>
+      <div ${p.ocultosFormato?.includes('titulo') ? 'hidden' : ''} class="campo" style="grid-column: span 2"><label>Tema / título</label><input value="${esc(p.titulo)}" oninput="cambiarPlan('${p.id}','titulo',this.value);document.querySelector('main h1').textContent=this.value||'Planeación sin título'"></div>
+      <div ${p.ocultosFormato?.includes('tipo') ? 'hidden' : ''} class="campo"><label>Tipo</label><select onchange="cambiarPlan('${p.id}','tipo',this.value);render()">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div ${p.ocultosFormato?.includes('estado') ? 'hidden' : ''} class="campo"><label>Estado</label><select onchange="cambiarPlan('${p.id}','estado',this.value)"><option value="borrador">Borrador</option><option value="terminada" ${p.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
+      <div ${p.ocultosFormato?.includes('grupoId') ? 'hidden' : ''} class="campo"><label>Grado / grupo</label><select onchange="cambiarPlan('${p.id}','grupoId',this.value);aplicarDiversidadGrupo(porId(S.planeaciones,'${p.id}'));render()">${opcionesGrupos(p.grupoId, '(sin grupo)')}</select>
+        <div class="ayuda">${!p.ocultosFormato?.includes('numEstudiantes') && numEstudiantesPlan(p) ? `${numEstudiantesPlan(p)} estudiante(s)` : ''}${p.plantillaId && porId(S.plantillas, p.plantillaId) ? ` · plantilla: ${esc(nombrePlantilla(porId(S.plantillas, p.plantillaId)))}` : ''}</div></div>
+      <div ${p.ocultosFormato?.includes('areaId') ? 'hidden' : ''} class="campo"><label>Área / asignatura</label><select onchange="cambiarPlan('${p.id}','areaId',this.value);render()">${opcionesAreas(p.areaId, '(sin área)', areas)}</select></div>
+      <div ${p.ocultosFormato?.includes('periodoId') ? 'hidden' : ''} class="campo"><label>Período</label><select onchange="cambiarPlan('${p.id}','periodoId',this.value)">${opcionesPeriodos(p.periodoId, '(sin periodo)')}</select></div>
       ${campoLinea(p, 'duracion', 'Duración', 'Ej.: 2 horas académicas')}
-      <div class="campo"><label>Fecha de inicio</label><input type="date" value="${esc(p.fechaInicio)}" onchange="cambiarPlan('${p.id}','fechaInicio',this.value);if(!porId(S.planeaciones,'${p.id}').periodoId){cambiarPlan('${p.id}','periodoId',periodoDeFecha(this.value)?.id||'');render()}"></div>
-      <div class="campo"><label>Fecha de finalización</label><input type="date" value="${esc(p.fechaFin)}" onchange="cambiarPlan('${p.id}','fechaFin',this.value)"></div>
-      <div class="campo" style="grid-column: span 2">${campoLinea(p, 'locativos', 'Locativos', 'Ej.: Aula de clase y/o sala de cómputo').replace('<div class="campo">', '<div>')}</div>
-      <div class="campo" style="grid-column: span 3">${campoLinea(p, 'recursos', 'Recursos', 'Ej.: PC (docente), proyector, tablero, marcadores').replace('<div class="campo">', '<div>')}</div>
+      <div ${p.ocultosFormato?.includes('fechaInicio') ? 'hidden' : ''} class="campo"><label>Fecha de inicio</label><input type="date" value="${esc(p.fechaInicio)}" onchange="cambiarPlan('${p.id}','fechaInicio',this.value);if(!porId(S.planeaciones,'${p.id}').periodoId){cambiarPlan('${p.id}','periodoId',periodoDeFecha(this.value)?.id||'');render()}"></div>
+      <div ${p.ocultosFormato?.includes('fechaFin') ? 'hidden' : ''} class="campo"><label>Fecha de finalización</label><input type="date" value="${esc(p.fechaFin)}" onchange="cambiarPlan('${p.id}','fechaFin',this.value)"></div>
+      ${campoLinea(p, 'locativos', 'Locativos', 'Ej.: Aula de clase y/o sala de cómputo')}
+      ${campoLinea(p, 'recursos', 'Recursos', 'Ej.: PC (docente), proyector, tablero, marcadores')}
       <div class="campo"><label><input type="checkbox" ${p.enBanco ? 'checked' : ''} onchange="cambiarPlan('${p.id}','enBanco',this.checked)"> Guardar en el banco</label><div class="ayuda">Para reutilizarla en otros grupos o años.</div></div>
     </div>
+    ${editorFormatoClase(p,false,'identificacion')}
   </div>
 
   <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">Diversidad del aula</h2>
@@ -276,6 +276,7 @@ RENDERS.editor = ({ id }) => {
       ${CAMPOS_DIVERSIDAD.map((c) => campoTexto(p, c.k, c.t, c.ph, c.k === 'ajustes')).join('')}
     </div>
     ${piar.length ? `<div class="alerta info">Estudiantes con PIAR en este grupo: ${piar.map((a) => esc(nombreAlumno(a)) + (a.observaciones ? ` <span class="ayuda">(${esc(a.observaciones)})</span>` : '')).join(', ')}</div>` : ''}
+    ${editorFormatoClase(p,false,'diversidad')}
   </div>
 
   ${tarjetaMallaEnEditor(p)}
@@ -298,6 +299,7 @@ RENDERS.editor = ({ id }) => {
       ${campoTexto(p, 'desempenoHacer', 'Hacer (procedimental)', 'Resuelve, construye, aplica…')}
       ${campoTexto(p, 'desempenoSer', 'Ser (actitudinal)', 'Participa, respeta, colabora…')}
     </div>
+    ${editorFormatoClase(p,false,'fundamentacion')}
   </div>
 
   <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">2.1 Evaluación</h2>
@@ -309,6 +311,7 @@ RENDERS.editor = ({ id }) => {
         <td><button class="icono" title="Eliminar" onclick="eliminarCriterioPlan('${p.id}',${i})">🗑️</button></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="ayuda">Agrega los criterios con su descriptor para cada nivel de desempeño (o usa la IA para un borrador).</p>'}
     ${campoTexto(p, 'evaluacion', 'Técnicas e instrumentos de evaluación', 'Rúbrica, lista de cotejo, escala de valoración, autoevaluación, coevaluación…', true, 'valoracion')}
+    ${editorFormatoClase(p,false,'evaluacion')}
   </div>
 
   <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}</h2>
@@ -332,12 +335,13 @@ RENDERS.editor = ({ id }) => {
           <td><textarea placeholder="Recursos, materiales, herramientas…" oninput="cambiarSesion('${p.id}',${i},'${m.k}Med',this.value)">${esc(s[m.k + 'Med'] || '')}</textarea>${mediacionesClase(p,s,m.k)}</td></tr>`).join('')}
       </tbody></table>
     </div>`).join('')}
+    ${editorFormatoClase(p,false,'metodologia')}
   </div>
 
-  <div class="tarjeta"><div class="rejilla r2">
+  <div class="tarjeta"><h2>Bibliografía y observaciones</h2><div class="rejilla r2">
     ${campoTexto(p, 'bibliografia', 'Bibliografía y/o cibergrafía', 'Textos, sitios web, videos…')}
     ${campoTexto(p, 'observaciones', 'Observaciones y reflexiones', '¿Qué funcionó? ¿Qué ajustar la próxima vez?')}
-  </div></div>
+  </div>${editorFormatoClase(p,false,'adicionales')}</div>
   <div class="fila" style="justify-content:flex-end"><button class="btn peligro" onclick="eliminarPlaneacion('${p.id}')">🗑️ Eliminar planeación</button></div>`;
 };
 

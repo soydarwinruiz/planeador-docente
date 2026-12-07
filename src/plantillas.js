@@ -4,24 +4,29 @@
 // se aplica automáticamente la plantilla más específica: grupo + área > grupo > grado + área > grado.
 
 const CAMPOS_PLANTILLA = [
-  { sec: 'Identificación', campos: [
+  { id: 'identificacion', sec: 'Identificación', campos: [
     { k: 'duracion', t: 'Duración', ph: 'Ej.: 2 horas académicas', linea: true },
     { k: 'minutosSesion', t: 'Minutos por sesión', ph: '55', linea: true, num: true },
     { k: 'numEstudiantes', t: 'Número de estudiantes', ph: 'Se calcula del grupo si lo dejas vacío', linea: true, num: true },
     { k: 'locativos', t: 'Locativos', ph: 'Ej.: Aula de clase y/o sala de cómputo', linea: true },
     { k: 'recursos', t: 'Recursos', ph: 'Ej.: PC (docente), proyector, tablero, marcadores', linea: true },
   ] },
-  { sec: 'Diversidad del aula', campos: [
+  { id: 'diversidad', sec: 'Diversidad del aula', campos: [
     { k: 'estilos', t: 'Estilos de aprendizaje', ph: 'Cómo aprende mejor el grupo…' },
     { k: 'gustos', t: 'Los gustos', ph: 'Intereses y actividades que motivan al grupo…' },
     { k: 'caracteristicas', t: 'Características del grupo, dificultades y barreras para el aprendizaje y la participación', ph: 'Atención, convivencia, lectura, ritmos, barreras…' },
     { k: 'ajustes', t: 'Ajustes y apoyos', ph: '• Rutinas claras\n• Instrucciones de una en una…', banco: true },
   ] },
-  { sec: 'Fundamentación y evaluación (opcional)', campos: [
+  { id: 'fundamentacion', sec: 'Fundamentación', campos: [
     { k: 'componentes', t: 'Componentes del área' },
     { k: 'competencias', t: 'Competencias' },
     { k: 'tme', t: 'Métodos, técnicas y estrategias', banco: true },
+  ] },
+  { id: 'evaluacion', sec: 'Evaluación', campos: [
     { k: 'evaluacion', t: 'Técnicas e instrumentos de evaluación', banco: true },
+  ] },
+  { id: 'metodologia', sec: 'Acciones metodológicas', campos: [] },
+  { id: 'adicionales', sec: 'Bibliografía y observaciones', campos: [
     { k: 'bibliografia', t: 'Bibliografía y/o cibergrafía' },
   ] },
 ];
@@ -67,7 +72,7 @@ function aplicarPlantilla(p, t, reemplazar = false) {
   if (t.camposPropios) {
     p.camposPropios ||= [];
     for (const campo of t.camposPropios) {
-      const existente = p.camposPropios.find(c => c.nombre === campo.nombre);
+      const existente = p.camposPropios.find(c => c.nombre === campo.nombre && (c.seccion || 'adicionales') === (campo.seccion || 'adicionales'));
       if (!existente) p.camposPropios.push({...campo}); else if (reemplazar || !existente.valor) existente.valor = campo.valor;
     }
   }
@@ -155,8 +160,7 @@ function dibujarEditorPlantilla() {
       <div class="campo"><label>Área (opcional)</label><select onchange="plantillaEnEdicion.areaId=this.value">${opcionesAreas(t.areaId, 'Todas las áreas')}</select></div>
       <div class="campo"><label>Tipo de planeación por defecto</label><select onchange="plantillaEnEdicion.tipoPlan=this.value">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${t.tipoPlan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     </div>
-    ${editorFormatoClase(t,true)}
-    ${CAMPOS_PLANTILLA.map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>`).join('')}
+    ${CAMPOS_PLANTILLA.map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>${editorFormatoClase(t,true,s.id)}`).join('')}
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">Guardar plantilla</button></div>`, { ancho: true });
 }
 function guardarPlantilla() {
@@ -225,34 +229,59 @@ function guardarComoPlantilla(planId) {
 }
 
 // Estos campos pueden ocultarse sin perder los valores guardados.
-const CAMPOS_FORMATO = [
-  ['componentes','Componentes'],['competencias','Competencias'],['estandares','Estándares'],['dba','DBA'],
-  ['evidencias','Evidencias'],['unidad','Unidad'],['objetivo','Objetivo'],['pregunta','Pregunta problematizadora'],
-  ['tme','Métodos, técnicas y estrategias'],['evaluacion','Técnicas e instrumentos de evaluación'],
-  ['bibliografia','Bibliografía'],['observaciones','Observaciones'],
-];
-function editorFormatoClase(p, plantilla) {
-  return `<div class="tarjeta"><details><summary>Personalizar campos del formato</summary>
-    <div class="rejilla r3">${CAMPOS_FORMATO.map(([k,t]) => `<label><input type="checkbox" ${p.ocultosFormato?.includes(k) ? '' : 'checked'} onchange="visibilidadCampoClase(${plantilla},'${k}',this.checked)"> ${esc(t)}</label>`).join('')}</div>
-    <div class="fila"><label>Nombre del campo nuevo<input id="nuevo-campo-formato-${plantilla}"></label><button type="button" class="btn" onclick="agregarCampoClase(${plantilla})">Agregar campo</button></div></details>
-    ${(p.camposPropios || []).map((c,i) => `<label>${esc(c.nombre)}<textarea oninput="valorCampoClase(${plantilla},${i},this.value)">${esc(c.valor)}</textarea></label><button class="btn pequeno" onclick="quitarCampoClase(${plantilla},${i})">Quitar campo</button>`).join('')}</div>`;
+const CAMPOS_PLAN_POR_SECCION = {
+  identificacion: [['titulo','Tema / título'], ['tipo','Tipo'], ['estado','Estado'], ['grupoId','Grado / grupo'], ['areaId','Área / asignatura'], ['periodoId','Período'], ['fechaInicio','Fecha de inicio'], ['fechaFin','Fecha de finalización']],
+  fundamentacion: [['estandares','Estándares'], ['dba','DBA'], ['evidencias','Evidencias'], ['unidad','Unidad'], ['objetivo','Objetivo'], ['pregunta','Pregunta problematizadora'], ['desempenoSaber','Saber'], ['desempenoHacer','Hacer'], ['desempenoSer','Ser']],
+  adicionales: [['observaciones','Observaciones']],
+};
+function editorFormatoClase(p, plantilla, seccion) {
+  const grupo = CAMPOS_PLANTILLA.find(s => s.id === seccion);
+  const campos = grupo.campos.filter(c => plantilla || c.k !== 'minutosSesion').map(c => [c.k,c.t]).concat(CAMPOS_PLAN_POR_SECCION[seccion] || []);
+  const id = `formato-${plantilla}-${seccion}`;
+  const propios = (p.camposPropios || []).map((campo,i) => ({campo,i})).filter(({campo}) => (campo.seccion || 'adicionales') === seccion);
+  return `<div class="formato-propios">${propios.map(({campo,i}) => `<div class="campo"><label for="${id}-valor-${i}">${esc(campo.nombre)}</label><textarea id="${id}-valor-${i}" oninput="valorCampoClase(${plantilla},${i},this.value)">${esc(campo.valor)}</textarea></div>`).join('')}</div>
+    <details class="formato-ajustes" id="${id}"><summary>Personalizar campos de ${esc(grupo.sec)}</summary>
+    <div class="formato-opciones">${campos.map(([k,t]) => `<label><input type="checkbox" ${p.ocultosFormato?.includes(k) ? '' : 'checked'} onchange="visibilidadCampoClase(${plantilla},'${k}',this.checked)"> ${esc(t)}</label>`).join('')}</div>
+    <form class="formato-alta" onsubmit="event.preventDefault();agregarCampoClase(${plantilla},'${seccion}')"><label>Nombre del campo nuevo<input required name="nombreCampo" id="${id}-nombre"></label><button class="btn" type="submit">Agregar campo</button></form>
+    ${propios.map(({campo,i}) => `<button class="btn pequeno" onclick="quitarCampoClase(${plantilla},${i})">Quitar «${esc(campo.nombre)}»</button>`).join(' ')}
+    </details>`;
 }
 function objetoFormatoClase(plantilla) { return plantilla ? plantillaEnEdicion : porId(S.planeaciones,ui.params.id); }
 function refrescarFormatoClase(plantilla) {
-  if (plantilla) dibujarEditorPlantilla(); else { guardar(); render(); }
+  const modal = document.getElementById('modal');
+  const contenedor = plantilla ? modal : document.getElementById('contenido');
+  const activos = [...contenedor.querySelectorAll('.formato-ajustes[open]')].map(el => ({id:el.id, nombre:el.querySelector('input[name=nombreCampo]').value}));
+  const scroll = modal.scrollTop;
+  const foco = document.activeElement;
+  const panel = foco.closest('.formato-ajustes');
+  const indice = panel ? [...panel.querySelectorAll('input,button')].indexOf(foco) : -1;
+  if (plantilla) dibujarEditorPlantilla(); else { tocarPlan(objetoFormatoClase(false)); render(); }
+  for (const {id,nombre} of activos) {
+    document.getElementById(id).open = true;
+    document.getElementById(id + '-nombre').value = nombre;
+  }
+  if (plantilla) modal.scrollTop = scroll;
+  document.getElementById(panel?.id)?.querySelectorAll('input,button')[indice]?.focus({preventScroll:true});
 }
 function visibilidadCampoClase(plantilla,k,visible) {
   const p = objetoFormatoClase(plantilla), ocultos = new Set(p.ocultosFormato || []);
   if (visible) ocultos.delete(k); else ocultos.add(k);
   p.ocultosFormato = [...ocultos]; refrescarFormatoClase(plantilla);
 }
-function agregarCampoClase(plantilla) {
-  const nombre = document.getElementById('nuevo-campo-formato-' + plantilla).value.trim();
+function agregarCampoClase(plantilla,seccion) {
+  const nombre = document.getElementById(`formato-${plantilla}-${seccion}-nombre`).value.trim();
   if (!nombre) return aviso('Escribe el nombre del campo.','error');
   const p = objetoFormatoClase(plantilla);
-  (p.camposPropios ||= []).push({nombre,valor:''}); refrescarFormatoClase(plantilla);
+  const repetido = p.camposPropios?.some(c => (c.seccion || 'adicionales') === seccion && c.nombre.localeCompare(nombre, 'es', {sensitivity:'accent'}) === 0);
+  if (repetido) return aviso('Ese campo ya existe en esta sección.', 'error');
+  document.getElementById(`formato-${plantilla}-${seccion}-nombre`).value = '';
+  (p.camposPropios ||= []).push({nombre,valor:'',seccion}); refrescarFormatoClase(plantilla);
 }
-function valorCampoClase(plantilla,i,valor) { objetoFormatoClase(plantilla).camposPropios[i].valor = valor; if (!plantilla) guardar(); }
+function valorCampoClase(plantilla,i,valor) {
+  const p = objetoFormatoClase(plantilla);
+  p.camposPropios[i].valor = valor;
+  if (!plantilla) tocarPlan(p);
+}
 function quitarCampoClase(plantilla,i) {
   objetoFormatoClase(plantilla).camposPropios.splice(i,1); refrescarFormatoClase(plantilla);
 }

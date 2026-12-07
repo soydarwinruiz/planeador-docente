@@ -142,7 +142,7 @@ if (require.main === module) (async () => {
         document.getElementById('pend-fecha').value = fecha;
         document.getElementById('pend-desde').value = '08:00';
         document.getElementById('pend-hasta').value = '09:00';
-        agregarPendiente();
+        document.querySelector('.pend-form').requestSubmit();
         ir('calendario'); dialogoDia(fecha);
         document.getElementById('m-tit').value = 'Reunión institucional';
         document.getElementById('evento-desde').value = '15:30';
@@ -159,6 +159,48 @@ if (require.main === module) (async () => {
       assert.match(resultado.general,/15:30 Reunión institucional/);
       assert.doesNotMatch(resultado.general,/Revisar cuadernos/);
       assert.ok(!resultado.tareas.includes('Reunión institucional'));
+    } finally { await app.close(); }
+  });
+
+  await prueba('El pendiente conserva espacio al escribir y la plantilla personaliza Identificación', async () => {
+    const {app,w} = await abrir(nuevaCarpeta());
+    try {
+      await w.setViewportSize({width:1280,height:800});
+      await sembrar(w);
+      await w.evaluate(() => { cerrarModal(); ir('inicio'); });
+      const form = w.locator('.pend-form');
+      for (const ancho of [320, 600]) {
+        const medidas = await form.evaluate((el, ancho) => {
+          el.style.width = ancho + 'px';
+          return [el.scrollWidth, el.querySelector('#pend-texto').getBoundingClientRect().width];
+        }, ancho);
+        assert.ok(medidas[0] <= ancho + 1 && medidas[1] >= ancho * .9);
+      }
+      await w.evaluate(() => {
+        nuevaPlaneacion(); crearPlaneacion(); cerrarModal();
+        editarPlantilla(null,{grado:7,nombre:'Prueba de campos'});
+      });
+      const panel = w.locator('#formato-true-identificacion');
+      await panel.locator('summary').click();
+      await panel.getByLabel('Locativos', {exact:true}).uncheck();
+      await panel.getByLabel('Nombre del campo nuevo').fill('Sede');
+      await panel.getByRole('button',{name:'Agregar campo'}).click();
+      await w.locator('#modal').getByLabel('Sede',{exact:true}).fill('La Esperanza');
+      await w.getByRole('button',{name:'Guardar plantilla',exact:true}).click();
+      await w.evaluate(() => {
+        const p = S.planeaciones.at(-1);
+        p.locativos = 'Laboratorio';
+        aplicarPlantilla(p,S.plantillas.at(-1),true);
+        editarPlaneacion(p.id);
+      });
+      const identificacion = w.locator('.tarjeta').filter({has:w.getByRole('heading',{name:'1. Identificación',exact:true})});
+      assert.strictEqual(await identificacion.getByLabel('Sede',{exact:true}).inputValue(),'La Esperanza');
+      assert.strictEqual(await identificacion.getByPlaceholder('Ej.: Aula de clase y/o sala de cómputo').count(),0);
+      await identificacion.locator('summary').click();
+      await identificacion.getByLabel('Locativos',{exact:true}).check();
+      assert.strictEqual(await identificacion.getByPlaceholder('Ej.: Aula de clase y/o sala de cómputo').inputValue(),'Laboratorio');
+      await identificacion.getByRole('button',{name:'Quitar «Sede»'}).click();
+      assert.strictEqual(await identificacion.getByLabel('Sede',{exact:true}).count(),0);
     } finally { await app.close(); }
   });
 
