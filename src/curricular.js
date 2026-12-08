@@ -514,10 +514,10 @@ function copiarDeMalla(p, itemIds, reemplazar) {
 }
 function tarjetaMallaEnEditor(p) {
   const items = (p.mallaItems || []).map((id) => buscarItemMalla(id)?.item).filter(Boolean);
-  return `<div class="tarjeta" tabindex="-1" id="plan-malla"><div class="cabecera"><h2 style="margin:0">🧩 Contenidos de la malla curricular</h2>
+  return `${encabezadoSeccionPlan(p,'malla','🧩 Contenidos de la malla curricular')}<div class="cabecera">
     <button class="btn pequeno primario" onclick="dialogoElegirMalla('${p.id}')">${items.length ? 'Cambiar' : 'Elegir de la malla'}</button></div>
     ${items.length ? items.map((it) => `<span class="chip terminada" style="margin:2px">${esc(it.eje || 'sin nombre')}</span>`).join('') : '<p class="ayuda" style="margin:0">Vincula esta clase a uno o varios ejes de la malla: se copian sus estándares, DBA, competencias y desempeños, y el plan de aula registra el avance.</p>'}
-  </div>`;
+  </details>`;
 }
 function dialogoElegirMalla(planId) {
   const p = porId(S.planeaciones, planId);

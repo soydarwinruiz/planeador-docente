@@ -224,9 +224,27 @@ function rangoDesempeno(nombre) {
 }
 const NIVELES_CRITERIO = [['superior', 'Superior'], ['alto', 'Alto'], ['basico', 'Básico'], ['bajo', 'Bajo']];
 
+// Estado de lectura por planeación durante esta sesión de Tiza.
+const aperturaSeccionesPlan = new Map();
+function encabezadoSeccionPlan(p, clave, titulo, sesion = null) {
+  const esSesion = sesion !== null;
+  const id = 'plan-' + clave;
+  const memoria = p.id + '/' + (esSesion ? 'sesion-' + sesion.id : clave);
+  const abierto = aperturaSeccionesPlan.get(memoria) ?? (clave === 'identificacion');
+  const etiqueta = esSesion ? 'b' : 'h2';
+  return `<details id="${id}" class="${esSesion ? 'sesion-caja' : 'tarjeta'} seccion-plan"
+    data-memoria="${esc(memoria)}" ${abierto ? 'open' : ''}
+    ontoggle="if(this.isConnected) aperturaSeccionesPlan.set(this.dataset.memoria,this.open)">
+    <summary><${etiqueta}>${esc(titulo)}</${etiqueta}></summary>`;
+}
 function irASeccionPlan(id) {
   const destino = document.getElementById(id);
-  destino.focus({preventScroll:true});
+  if (!destino) return;
+  for (let panel = destino; panel; panel = panel.parentElement.closest('details.seccion-plan')) {
+    panel.open = true;
+    aperturaSeccionesPlan.set(panel.dataset.memoria,true);
+  }
+  destino.querySelector('summary').focus({preventScroll:true});
   destino.scrollIntoView({block:'start'});
 }
 RENDERS.editor = ({ id }) => {
@@ -255,6 +273,7 @@ RENDERS.editor = ({ id }) => {
     ${p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
     <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
       <option value="">Ir a una sección…</option>
+      ${S.config.peiOrientaciones?.trim() ? '<option value="plan-pei">Orientaciones del PEI</option>' : ''}
       <option value="plan-identificacion">Identificación</option>
       <option value="plan-diversidad">Diversidad del aula</option>
       <option value="plan-malla">Malla curricular</option>
@@ -267,9 +286,9 @@ RENDERS.editor = ({ id }) => {
   </nav>
   ${avisoPendienteEnPlan(p)}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
-  ${S.config.peiOrientaciones?.trim() ? `<details class="tarjeta"><summary>Orientaciones del PEI</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
+  ${S.config.peiOrientaciones?.trim() ? `${encabezadoSeccionPlan(p,'pei','Orientaciones del PEI')}<p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
-  <div class="tarjeta" tabindex="-1" id="plan-identificacion"><h2>1. Identificación</h2>
+  ${encabezadoSeccionPlan(p,'identificacion','1. Identificación')}
     <div class="rejilla r4">
       <div ${p.ocultosFormato?.includes('titulo') ? 'hidden' : ''} class="campo" style="grid-column: span 2"><label>Tema / título</label><input value="${esc(p.titulo)}" oninput="cambiarPlan('${p.id}','titulo',this.value);document.querySelector('main h1').textContent=this.value||'Planeación sin título'"></div>
       <div ${p.ocultosFormato?.includes('tipo') ? 'hidden' : ''} class="campo"><label>Tipo</label><select onchange="cambiarPlan('${p.id}','tipo',this.value);render()">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -286,9 +305,9 @@ RENDERS.editor = ({ id }) => {
       <div class="campo"><label><input type="checkbox" ${p.enBanco ? 'checked' : ''} onchange="cambiarPlan('${p.id}','enBanco',this.checked)"> Guardar en el banco</label><div class="ayuda">Para reutilizarla en otros grupos o años.</div></div>
     </div>
     ${editorFormatoClase(p,false,'identificacion')}
-  </div>
+  </details>
 
-  <div class="tarjeta" tabindex="-1" id="plan-diversidad"><div class="cabecera"><h2 style="margin:0">Diversidad del aula</h2>
+  ${encabezadoSeccionPlan(p,'diversidad','Diversidad del aula')}<div class="cabecera">
     <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
       <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div></div>
     <div class="rejilla r2">
@@ -296,11 +315,11 @@ RENDERS.editor = ({ id }) => {
     </div>
     ${piar.length ? `<div class="alerta info">Estudiantes con PIAR en este grupo: ${piar.map((a) => esc(nombreAlumno(a)) + (a.observaciones ? ` <span class="ayuda">(${esc(a.observaciones)})</span>` : '')).join(', ')}</div>` : ''}
     ${editorFormatoClase(p,false,'diversidad')}
-  </div>
+  </details>
 
   ${tarjetaMallaEnEditor(p)}
 
-  <div class="tarjeta" tabindex="-1" id="plan-fundamentacion"><h2>2. Fundamentación</h2>
+  ${encabezadoSeccionPlan(p,'fundamentacion','2. Fundamentación')}
     <div class="rejilla r2">
       ${campoTexto(p, 'componentes', 'Componentes', 'Ej.: Naturaleza y evolución de la tecnología; Uso y apropiación…')}
       ${campoTexto(p, 'competencias', 'Competencias', 'Competencias a desarrollar…').replace('</label>', botonReferentes(`ta-${p.id}-competencias`, p.areaId, g?.grado || p.gradoOrigen, 'orientacion') + '</label>')}
@@ -319,9 +338,9 @@ RENDERS.editor = ({ id }) => {
       ${campoTexto(p, 'desempenoSer', 'Ser (actitudinal)', 'Participa, respeta, colabora…')}
     </div>
     ${editorFormatoClase(p,false,'fundamentacion')}
-  </div>
+  </details>
 
-  <div class="tarjeta" tabindex="-1" id="plan-evaluacion"><div class="cabecera"><h2 style="margin:0">2.1 Evaluación</h2>
+  ${encabezadoSeccionPlan(p,'evaluacion','2.1 Evaluación')}<div class="cabecera">
     <button class="btn pequeno primario" onclick="agregarCriterioPlan('${p.id}')">＋ Criterio de evaluación</button></div>
     ${p.criterios.length ? `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:180px">Criterio de evaluación</th>
       ${NIVELES_CRITERIO.map(([, n]) => `<th style="min-width:150px">${n} (${rangoDesempeno(n)})</th>`).join('')}<th></th></tr></thead><tbody>
@@ -331,13 +350,13 @@ RENDERS.editor = ({ id }) => {
     </tbody></table></div>` : '<p class="ayuda">Agrega los criterios con su descriptor para cada nivel de desempeño (o usa la IA para un borrador).</p>'}
     ${campoTexto(p, 'evaluacion', 'Técnicas e instrumentos de evaluación', 'Rúbrica, lista de cotejo, escala de valoración, autoevaluación, coevaluación…', true, 'valoracion')}
     ${editorFormatoClase(p,false,'evaluacion')}
-  </div>
+  </details>
 
-  <div class="tarjeta" tabindex="-1" id="plan-metodos"><div class="cabecera"><h2 style="margin:0">3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}</h2>
+  ${encabezadoSeccionPlan(p,'metodos',`3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}`)}<div class="cabecera">
     <button class="btn pequeno primario" onclick="agregarSesion('${p.id}')">＋ ${etiquetaSesion}</button></div>
     ${(p.sesiones || []).map((s, i) => `
-    <div class="sesion-caja" tabindex="-1" id="plan-sesion-${i}">
-      <div class="cab"><b>${etiquetaSesion} ${i + 1}${s.fecha ? ' · ' + esc(fechaLarga(s.fecha)) : ''}</b>
+    ${encabezadoSeccionPlan(p,'sesion-'+i,`${etiquetaSesion} ${i + 1}${s.fecha ? ' · ' + fechaLarga(s.fecha) : ''}`,s)}
+      <div class="cab">
         <div>${i > 0 ? `<button class="icono" title="Subir" onclick="moverSesion('${p.id}',${i},-1)">⬆️</button>` : ''}${i < p.sesiones.length - 1 ? `<button class="icono" title="Bajar" onclick="moverSesion('${p.id}',${i},1)">⬇️</button>` : ''}
         ${pzBotonSesion(p.id, s.id)}
         <button class="btn pequeno" title="Guía, quiz de salida o rúbrica para esta sesión, con IA" onclick="dialogoMaterialSesion('${p.id}','${s.id}')">✨ Material</button>
@@ -353,14 +372,14 @@ RENDERS.editor = ({ id }) => {
           <td><textarea id="ta-${s.id}-${m.k}" placeholder="${esc(m.ph)}" oninput="cambiarSesion('${p.id}',${i},'${m.k}',this.value)">${esc(s[m.k] || '')}</textarea><label>Consigna para proyectar al estudiante<textarea oninput="cambiarSesion('${p.id}',${i},'${m.k}Alumno',this.value)">${esc(s[m.k + 'Alumno'] || '')}</textarea></label></td>
           <td><textarea placeholder="Recursos, materiales, herramientas…" oninput="cambiarSesion('${p.id}',${i},'${m.k}Med',this.value)">${esc(s[m.k + 'Med'] || '')}</textarea>${mediacionesClase(p,s,m.k)}</td></tr>`).join('')}
       </tbody></table>
-    </div>`).join('')}
+    </details>`).join('')}
     ${editorFormatoClase(p,false,'metodologia')}
-  </div>
+  </details>
 
-  <div class="tarjeta" tabindex="-1" id="plan-bibliografia"><h2>Bibliografía y observaciones</h2><div class="rejilla r2">
+  ${encabezadoSeccionPlan(p,'bibliografia','Bibliografía y observaciones')}<div class="rejilla r2">
     ${campoTexto(p, 'bibliografia', 'Bibliografía y/o cibergrafía', 'Textos, sitios web, videos…')}
     ${campoTexto(p, 'observaciones', 'Observaciones y reflexiones', '¿Qué funcionó? ¿Qué ajustar la próxima vez?')}
-  </div>${editorFormatoClase(p,false,'adicionales')}</div>
+  </div>${editorFormatoClase(p,false,'adicionales')}</details>
   <div class="fila" style="justify-content:flex-end"><button class="btn peligro" onclick="eliminarPlaneacion('${p.id}')">🗑️ Eliminar planeación</button></div>`;
 };
 
@@ -394,11 +413,13 @@ function agregarSesion(id) {
   s.duracion = p.sesiones[0]?.duracion || 55;
   p.sesiones.push(s);
   tocarPlan(p); render();
+  irASeccionPlan('plan-sesion-' + (p.sesiones.length - 1));
 }
 function duplicarSesion(id, i) {
   const p = porId(S.planeaciones, id);
   p.sesiones.splice(i + 1, 0, { ...structuredClone(p.sesiones[i]), id: uid(), fecha: '' });
   tocarPlan(p); render();
+  irASeccionPlan('plan-sesion-' + (i + 1));
 }
 async function eliminarSesion(id, i) {
   if (!(await confirmar(`¿Eliminar la sesión ${i + 1}?`))) return;

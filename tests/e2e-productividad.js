@@ -196,11 +196,36 @@ if (require.main === module) (async () => {
       const identificacion = w.locator('.tarjeta').filter({has:w.getByRole('heading',{name:'1. Identificación',exact:true})});
       assert.strictEqual(await identificacion.getByLabel('Sede',{exact:true}).inputValue(),'La Esperanza');
       assert.strictEqual(await identificacion.getByPlaceholder('Ej.: Aula de clase y/o sala de cómputo').count(),0);
-      await identificacion.locator('summary').click();
+      await identificacion.locator('.formato-ajustes > summary').click();
       await identificacion.getByLabel('Locativos',{exact:true}).check();
       assert.strictEqual(await identificacion.getByPlaceholder('Ej.: Aula de clase y/o sala de cómputo').inputValue(),'Laboratorio');
       await identificacion.getByRole('button',{name:'Quitar «Sede»'}).click();
       assert.strictEqual(await identificacion.getByLabel('Sede',{exact:true}).count(),0);
+    } finally { await app.close(); }
+  });
+
+  await prueba('La planeación abre la sesión elegida y conserva el texto al plegarla', async () => {
+    const {app,w} = await abrir(nuevaCarpeta());
+    try {
+      await sembrar(w);
+      const resultado = await w.evaluate(() => {
+        nuevaPlaneacion(); crearPlaneacion();
+        const p = S.planeaciones.at(-1);
+        const inicial = [...document.querySelectorAll('.seccion-plan[open]')].map(el => el.id);
+        agregarSesion(p.id);
+        const nuevaAbierta = document.querySelector('#plan-sesion-1').open;
+        const campo = document.querySelector('#plan-sesion-1 textarea');
+        campo.value = 'Comparar dos estrategias';
+        campo.dispatchEvent(new Event('input'));
+        document.querySelector('#plan-metodos > summary').click();
+        const selector = document.querySelector('.plan-atajos select');
+        selector.value = 'plan-sesion-1';
+        selector.dispatchEvent(new Event('change'));
+        render();
+        return {inicial,nuevaAbierta, metodos:document.querySelector('#plan-metodos').open,
+          sesion:document.querySelector('#plan-sesion-1').open, texto:document.querySelector('#plan-sesion-1 textarea').value};
+      });
+      assert.deepStrictEqual(resultado,{inicial:['plan-identificacion'],nuevaAbierta:true,metodos:true,sesion:true,texto:'Comparar dos estrategias'});
     } finally { await app.close(); }
   });
 

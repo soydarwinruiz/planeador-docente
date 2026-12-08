@@ -510,3 +510,7 @@ details.semana[open] > summary::after { content: ' ⌄'; }
 .plan-atajos { margin-bottom:1rem; flex-wrap:wrap; }
 .plan-atajos select, .eval-vistas select { width:auto; max-width:100%; }
 #modal .pie-plantilla { position:sticky; bottom:0; z-index:2; background:var(--superficie); border-top:1px solid var(--borde); padding:.7em 0; }
+.seccion-plan > summary { cursor:pointer; color:var(--azul); }
+.seccion-plan > summary > h2 { display:inline; margin:0; font-size:inherit; }
+.tarjeta.seccion-plan > summary { font-size:1.15em; font-weight:700; }
+.seccion-plan[open] > summary { margin-bottom:.8em; }
