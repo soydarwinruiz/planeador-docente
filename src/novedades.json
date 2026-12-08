@@ -20,5 +20,9 @@
     "En la planeación puedes saltar directamente a la sesión o a cualquier sección del formato.",
     "Guardar plantilla y Cancelar permanecen visibles mientras recorres los campos.",
     "Evaluación y notas abre en Planilla, con Entregas al lado. Encuentra las consultas y los informes en Más vistas."
+  ],
+  "2.5.3": [
+    "En el editor de planeación, pulsa el título de una sección o sesión para desplegarla o plegarla. Al abrir una planeación por primera vez, solo aparece desplegada Identificación.",
+    "«Ir a la sesión» e «Ir a una sección» despliegan automáticamente el destino. Mientras Tiza sigue abierta, cada planeación recuerda qué secciones dejaste abiertas."
   ]
 }
