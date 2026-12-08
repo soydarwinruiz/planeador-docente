@@ -24,5 +24,8 @@
   "2.5.3": [
     "En el editor de planeación, pulsa el título de una sección o sesión para desplegarla o plegarla. Al abrir una planeación por primera vez, solo aparece desplegada Identificación.",
     "«Ir a la sesión» e «Ir a una sección» despliegan automáticamente el destino. Mientras Tiza sigue abierta, cada planeación recuerda qué secciones dejaste abiertas."
+  ],
+  "2.5.4": [
+    "En Mis pendientes, escribe la tarea y pulsa Enter para guardarla. Abre «Añadir fecha y hora» cuando quieras programarla. Las horas de inicio y fin quedan juntas debajo de la fecha."
   ]
 }

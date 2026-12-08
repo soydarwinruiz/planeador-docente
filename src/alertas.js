@@ -100,7 +100,10 @@ function agregarPendiente() {
   const t = document.getElementById('pend-texto'), f = document.getElementById('pend-fecha');
   if (!t.value.trim()) return t.focus();
   const horas = leerHorasAgenda('pend', f.value, f.value);
-  if (!horas) return;
+  if (!horas) {
+    f.closest('details').open = true;
+    return;
+  }
   S.pendientes.push({ id: uid(), texto: t.value.trim(), fecha: f.value || '', ...horas, hecho: false, creado: hoyISO() });
   guardar(); render();
   setTimeout(() => document.getElementById('pend-texto')?.focus(), 30);
@@ -123,13 +126,16 @@ function tarjetaMisPendientes() {
   return `<div class="tarjeta"><h2 style="margin-top:0">✔️ Mis pendientes</h2>
       <form class="pend-form" onsubmit="event.preventDefault();agregarPendiente()">
         <label>Pendiente<input required id="pend-texto" placeholder="Ej.: Entregar planeación a coordinación"></label>
-        <div class="pend-horario"><label>Fecha (opcional)<input type="date" id="pend-fecha"></label>
-          ${camposHorasAgenda('pend')}<button class="btn primario">Agregar pendiente</button></div>
+        <details class="pend-programar"><summary>Añadir fecha y hora</summary>
+          <label>Fecha (opcional)<input type="date" id="pend-fecha"></label>
+          <div class="pend-horario">${camposHorasAgenda('pend')}</div>
+        </details>
+        <button class="btn primario" type="submit">Agregar pendiente</button>
       </form>
       ${pend.length ? `<ul class="lista-simple pend-lista">${pend.map((p) => { const vencido = !p.hecho && p.fecha && p.fecha < hoy; return `<li style="${p.hecho ? 'opacity:.5;text-decoration:line-through' : ''}">
         <label style="font-weight:normal;color:inherit;margin:0;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${p.hecho ? 'checked' : ''} onchange="marcarPendiente('${p.id}',this.checked)"> ${esc(p.texto)}</label>
         <span class="fila" style="flex-wrap:nowrap">${p.fecha ? `<span class="ayuda" style="${vencido ? 'color:var(--rojo);font-weight:600' : ''}">${vencido ? 'Vencido · ' : ''}${p.fecha === hoy ? 'Hoy' : esc(fechaCorta(p.fecha))} ${esc(horaAgenda(p))}</span>` : ''}<button class="icono" title="Editar pendiente" onclick="editarPendienteAgenda('${p.id}')">✏️</button><button class="icono" title="Borrar" onclick="borrarPendiente('${p.id}')">🗑️</button></span></li>`; }).join('')}</ul>`
-        : '<p class="ayuda">Anota aquí lo que tienes que hacer: entregas, reuniones, compras de material…</p>'}</div>`;
+        : ''}</div>`;
 }
 // Número de alertas urgentes y pendientes vencidos (para la insignia del menú)
 function numeroAlertas() {

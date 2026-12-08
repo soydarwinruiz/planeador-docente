@@ -487,9 +487,14 @@ details.semana[open] > summary::after { content: ' ⌄'; }
 #estado-solicitud-local { position: fixed; z-index: 9500; bottom: 12px; right: 12px; width: min(330px, 88vw); margin: 0; overflow-wrap: anywhere; }
 #estado-solicitud-local[hidden] { display: none; }
 
-.pend-form { display: grid; gap: .65rem; }
+.pend-form { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.pend-form > label, .pend-programar[open] { flex: 0 0 100%; }
+.pend-form > button { margin-left: auto; }
+.pend-programar { min-width: 0; }
+.pend-programar summary { cursor: pointer; color: var(--azul); }
+.pend-programar[open] summary { margin-bottom: .65rem; }
 .pend-form label, .formato-alta label { display: grid; gap: .25rem; margin: 0; min-width: 0; }
-.pend-horario { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5em, 100%), 1fr)); align-items: end; gap: .65rem; }
+.pend-horario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .65rem; }
 .pend-lista { margin-top: 1rem; }
 .pend-lista li { flex-wrap: wrap; }
 .pend-lista li > label { flex: 1 1 10em; overflow-wrap: anywhere; }
