@@ -67,7 +67,13 @@ function nuevaSesion(fecha = '') {
   return s;
 }
 // Compatibilidad: ahora el "perfil del grupo" es la plantilla sugerida para el grupo y el área
-function aplicarDiversidadGrupo(p, reemplazar = false) { aplicarPlantilla(p, plantillaSugerida(p.grupoId, p.areaId), reemplazar); }
+function aplicarDiversidadGrupo(p) {
+  const t = plantillaSugerida(p.grupoId,p.areaId);
+  if (!t) return;
+  for (const {k} of CAMPOS_DIVERSIDAD) {
+    if (!p[k] && t[k]) p[k] = t[k];
+  }
+}
 
 // ---------- Listado ----------
 RENDERS.planeaciones = () => {
@@ -147,7 +153,7 @@ function actualizarPlantillaModal() {
   const g = document.getElementById('m-grupo').value, a = document.getElementById('m-area').value;
   const sug = plantillasPara(g, a);
   const otras = S.plantillas.filter((t) => !sug.includes(t));
-  document.getElementById('m-plantilla').innerHTML = `<option value="">Sin plantilla</option>`
+  document.getElementById('m-plantilla').innerHTML = `<option value="">Plantilla base de Tiza</option>`
     + (sug.length ? `<optgroup label="Para este grupo">${sug.map((t, i) => `<option value="${t.id}" ${i === 0 ? 'selected' : ''}>${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : '')
     + (otras.length ? `<optgroup label="Otras">${otras.map((t) => `<option value="${t.id}">${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : '');
   document.getElementById('m-plantilla-ayuda').innerHTML = S.plantillas.length ? (sug.length ? 'La planeación usará los campos de la plantilla seleccionada.' : 'No hay plantilla para este grupo o grado.')
@@ -156,7 +162,7 @@ function actualizarPlantillaModal() {
   pintarOtrosGruposModal();
 }
 function tipoDesdePlantillaModal() {
-  const t = porId(S.plantillas, document.getElementById('m-plantilla').value);
+  const t = porId(S.plantillas, document.getElementById('m-plantilla').value) || S.config.plantillaBase;
   if (t?.tipoPlan) { const r = document.querySelector(`input[name=m-tipo][value=${t.tipoPlan}]`); if (r) r.checked = true; }
 }
 function crearPlaneacion() {
@@ -188,7 +194,7 @@ function crearPlaneacion() {
   };
   CAMPOS_TEXTO.forEach((c) => { p[c.k] = ''; });
   p.criterios = [];
-  aplicarPlantilla(p, porId(S.plantillas, document.getElementById('m-plantilla').value));
+  aplicarPlantilla(p, porId(S.plantillas, document.getElementById('m-plantilla').value) || S.config.plantillaBase);
   S.planeaciones.push(p);
   const otros = [...document.querySelectorAll('.m-otro:checked')].map((x) => x.value);
   p.vinculadas = otros.length ? [] : undefined;
@@ -255,6 +261,7 @@ RENDERS.editor = ({ id }) => {
   const piar = p.grupoId ? alumnosDe(p.grupoId).filter((a) => a.piar) : [];
   const nEst = p.grupoId ? alumnosDe(p.grupoId).length : 0;
   const g = porId(S.grupos, p.grupoId);
+  const mostrarConsigna = consignaVisible(p);
   const etiquetaSesion = p.tipo === 'semanal' ? 'Clase' : 'Sesión';
   return `
   <div class="cabecera"><div>
@@ -269,36 +276,25 @@ RENDERS.editor = ({ id }) => {
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
+  <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
+    ${incluyeSeccionBase(p,'metodologia') && p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
+    <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
+      <option value="">Ir a una sección…</option>
+      ${(p.seccionesLibres || []).map(s => `<option value="plan-libre-${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}
+      ${seccionesBaseDisponibles.filter(s => incluyeSeccionBase(p,s.id) && (s.id !== 'pei' || S.config.peiOrientaciones?.trim())).map(s => `<option value="plan-${({metodologia:'metodos',adicionales:'bibliografia'})[s.id] || s.id}">${esc(s.sec)}</option>`).join('')}
+      ${incluyeSeccionBase(p,'metodologia') ? (p.sesiones || []).map((s,i) => `<option value="plan-sesion-${i}">${etiquetaSesion} ${i+1}${s.fecha ? ' · '+esc(fechaCorta(s.fecha)) : ''}</option>`).join('') : ''}
+    </select>
+  </nav>
   ${p.seccionesLibres ? `
-    ${p.seccionesLibres.length ? `<nav class="fila plan-atajos" aria-label="Secciones de la plantilla">
-      <select aria-label="Ir a una sección de la plantilla" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
-        <option value="">Ir a una sección…</option>
-        ${p.seccionesLibres.map(s => `<option value="plan-libre-${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}
-      </select></nav>` : ''}
     ${p.seccionesLibres.map((s,i) => `${encabezadoSeccionPlan(p,'libre-'+s.id,s.nombre)}
       ${s.campos.map((c,j) => `<div class="campo"><label for="valor-libre-${i}-${j}">${esc(c.nombre)}</label><textarea id="valor-libre-${i}-${j}" oninput="cambiarValorLibre('${p.id}',${i},${j},this.value)">${esc(c.valor)}</textarea></div>`).join('')}
     </details>`).join('')}
-    ${encabezadoSeccionPlan(p,'herramientas','Datos y herramientas de Tiza')}` : ''}
-  <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
-    ${p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
-    <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
-      <option value="">Ir a una sección…</option>
-      ${S.config.peiOrientaciones?.trim() ? '<option value="plan-pei">Orientaciones del PEI</option>' : ''}
-      <option value="plan-identificacion">Identificación</option>
-      <option value="plan-diversidad">Diversidad del aula</option>
-      <option value="plan-malla">Malla curricular</option>
-      <option value="plan-fundamentacion">Fundamentación</option>
-      <option value="plan-evaluacion">Evaluación</option>
-      <option value="plan-metodos">Acciones metodológicas</option>
-      <option value="plan-bibliografia">Bibliografía y observaciones</option>
-      ${(p.sesiones || []).map((s,i) => `<option value="plan-sesion-${i}">${etiquetaSesion} ${i+1}${s.fecha ? ' · '+esc(fechaCorta(s.fecha)) : ''}</option>`).join('')}
-    </select>
-  </nav>
+    ${permiteEditarFormato(p) ? `<button class="btn" onclick="editarEstructuraLibrePlan('${p.id}')">Personalizar formato</button>` : ''}` : ''}
   ${avisoPendienteEnPlan(p)}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
-  ${S.config.peiOrientaciones?.trim() ? `${encabezadoSeccionPlan(p,'pei','Orientaciones del PEI')}<p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
+  ${incluyeSeccionBase(p,'pei') && S.config.peiOrientaciones?.trim() ? `${encabezadoSeccionPlan(p,'pei','Orientaciones del PEI')}<p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
-  ${encabezadoSeccionPlan(p,'identificacion','1. Identificación')}
+  ${incluyeSeccionBase(p,'identificacion') ? `${encabezadoSeccionPlan(p,'identificacion','Identificación')}
     <div class="rejilla r4">
       <div ${p.ocultosFormato?.includes('titulo') ? 'hidden' : ''} class="campo" style="grid-column: span 2"><label>Tema / título</label><input value="${esc(p.titulo)}" oninput="cambiarPlan('${p.id}','titulo',this.value);document.querySelector('main h1').textContent=this.value||'Planeación sin título'"></div>
       <div ${p.ocultosFormato?.includes('tipo') ? 'hidden' : ''} class="campo"><label>Tipo</label><select onchange="cambiarPlan('${p.id}','tipo',this.value);render()">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -315,9 +311,9 @@ RENDERS.editor = ({ id }) => {
       <div class="campo"><label><input type="checkbox" ${p.enBanco ? 'checked' : ''} onchange="cambiarPlan('${p.id}','enBanco',this.checked)"> Guardar en el banco</label><div class="ayuda">Para reutilizarla en otros grupos o años.</div></div>
     </div>
     ${editorFormatoClase(p,false,'identificacion')}
-  </details>
+  </details>` : ''}
 
-  ${encabezadoSeccionPlan(p,'diversidad','Diversidad del aula')}<div class="cabecera">
+  ${incluyeSeccionBase(p,'diversidad') ? `${encabezadoSeccionPlan(p,'diversidad','Diversidad del aula')}<div class="cabecera">
     <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
       <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div></div>
     <div class="rejilla r2">
@@ -325,11 +321,11 @@ RENDERS.editor = ({ id }) => {
     </div>
     ${piar.length ? `<div class="alerta info">Estudiantes con PIAR en este grupo: ${piar.map((a) => esc(nombreAlumno(a)) + (a.observaciones ? ` <span class="ayuda">(${esc(a.observaciones)})</span>` : '')).join(', ')}</div>` : ''}
     ${editorFormatoClase(p,false,'diversidad')}
-  </details>
+  </details>` : ''}
 
-  ${tarjetaMallaEnEditor(p)}
+  ${incluyeSeccionBase(p,'malla') ? tarjetaMallaEnEditor(p) : ''}
 
-  ${encabezadoSeccionPlan(p,'fundamentacion','2. Fundamentación')}
+  ${incluyeSeccionBase(p,'fundamentacion') ? `${encabezadoSeccionPlan(p,'fundamentacion','Fundamentación')}
     <div class="rejilla r2">
       ${campoTexto(p, 'componentes', 'Componentes', 'Ej.: Naturaleza y evolución de la tecnología; Uso y apropiación…')}
       ${campoTexto(p, 'competencias', 'Competencias', 'Competencias a desarrollar…').replace('</label>', botonReferentes(`ta-${p.id}-competencias`, p.areaId, g?.grado || p.gradoOrigen, 'orientacion') + '</label>')}
@@ -348,9 +344,9 @@ RENDERS.editor = ({ id }) => {
       ${campoTexto(p, 'desempenoSer', 'Ser (actitudinal)', 'Participa, respeta, colabora…')}
     </div>
     ${editorFormatoClase(p,false,'fundamentacion')}
-  </details>
+  </details>` : ''}
 
-  ${encabezadoSeccionPlan(p,'evaluacion','2.1 Evaluación')}<div class="cabecera">
+  ${incluyeSeccionBase(p,'evaluacion') ? `${encabezadoSeccionPlan(p,'evaluacion','Evaluación')}<div class="cabecera">
     <button class="btn pequeno primario" onclick="agregarCriterioPlan('${p.id}')">＋ Criterio de evaluación</button></div>
     ${p.criterios.length ? `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:180px">Criterio de evaluación</th>
       ${NIVELES_CRITERIO.map(([, n]) => `<th style="min-width:150px">${n} (${rangoDesempeno(n)})</th>`).join('')}<th></th></tr></thead><tbody>
@@ -358,11 +354,12 @@ RENDERS.editor = ({ id }) => {
         ${NIVELES_CRITERIO.map(([k]) => `<td><textarea oninput="cambiarCriterioPlan('${p.id}',${i},'${k}',this.value)">${esc(c[k])}</textarea></td>`).join('')}
         <td><button class="icono" title="Eliminar" onclick="eliminarCriterioPlan('${p.id}',${i})">🗑️</button></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="ayuda">Agrega los criterios con su descriptor para cada nivel de desempeño (o usa la IA para un borrador).</p>'}
-    ${campoTexto(p, 'evaluacion', 'Técnicas e instrumentos de evaluación', 'Rúbrica, lista de cotejo, escala de valoración, autoevaluación, coevaluación…', true, 'valoracion')}
+    ${panelRubricasPlan(p)}
+    ${campoTexto(p, 'evaluacion', 'Técnicas e instrumentos de evaluación', 'Ej.: Observar la práctica y registrar en una lista de cotejo si cada equipo justificó su resultado.', true, 'valoracion')}
     ${editorFormatoClase(p,false,'evaluacion')}
-  </details>
+  </details>` : ''}
 
-  ${encabezadoSeccionPlan(p,'metodos',`3. Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}`)}<div class="cabecera">
+  ${incluyeSeccionBase(p,'metodologia') ? `${encabezadoSeccionPlan(p,'metodos',`Acciones metodológicas${p.tipo === 'sesion' ? '' : (p.tipo === 'semanal' ? ' – clases de la semana' : ' – sesiones de la secuencia')}`)}<div class="cabecera">
     <button class="btn pequeno primario" onclick="agregarSesion('${p.id}')">＋ ${etiquetaSesion}</button></div>
     ${(p.sesiones || []).map((s, i) => `
     ${encabezadoSeccionPlan(p,'sesion-'+i,`${etiquetaSesion} ${i + 1}${s.fecha ? ' · ' + fechaLarga(s.fecha) : ''}`,s)}
@@ -379,18 +376,17 @@ RENDERS.editor = ({ id }) => {
       </div>
       <table class="tabla" style="background:transparent"><thead><tr><th style="width:130px">Momento</th><th>Acciones</th><th style="width:32%">Mediaciones (recursos o materiales didácticos)</th></tr></thead><tbody>
         ${MOMENTOS.map((m) => `<tr><td><b>${m.t}</b><br>${botonBanco(`ta-${s.id}-${m.k}`, m.k).replace('margin-left:6px', 'margin:4px 0 0 0')}</td>
-          <td><textarea id="ta-${s.id}-${m.k}" placeholder="${esc(m.ph)}" oninput="cambiarSesion('${p.id}',${i},'${m.k}',this.value)">${esc(s[m.k] || '')}</textarea><label>Consigna para proyectar al estudiante<textarea oninput="cambiarSesion('${p.id}',${i},'${m.k}Alumno',this.value)">${esc(s[m.k + 'Alumno'] || '')}</textarea></label></td>
+          <td><textarea id="ta-${s.id}-${m.k}" placeholder="${esc(m.ph)}" oninput="cambiarSesion('${p.id}',${i},'${m.k}',this.value)">${esc(s[m.k] || '')}</textarea>${mostrarConsigna ? `<label>Consigna para proyectar al estudiante<textarea oninput="cambiarSesion('${p.id}',${i},'${m.k}Alumno',this.value)">${esc(s[m.k + 'Alumno'] || '')}</textarea></label>` : ''}</td>
           <td><textarea placeholder="Recursos, materiales, herramientas…" oninput="cambiarSesion('${p.id}',${i},'${m.k}Med',this.value)">${esc(s[m.k + 'Med'] || '')}</textarea>${mediacionesClase(p,s,m.k)}</td></tr>`).join('')}
       </tbody></table>
     </details>`).join('')}
     ${editorFormatoClase(p,false,'metodologia')}
-  </details>
+  </details>` : ''}
 
-  ${encabezadoSeccionPlan(p,'bibliografia','Bibliografía y observaciones')}<div class="rejilla r2">
+  ${incluyeSeccionBase(p,'adicionales') ? `${encabezadoSeccionPlan(p,'bibliografia','Bibliografía y observaciones')}<div class="rejilla r2">
     ${campoTexto(p, 'bibliografia', 'Bibliografía y/o cibergrafía', 'Textos, sitios web, videos…')}
     ${campoTexto(p, 'observaciones', 'Observaciones y reflexiones', '¿Qué funcionó? ¿Qué ajustar la próxima vez?')}
-  </div>${editorFormatoClase(p,false,'adicionales')}</details>
-  ${p.seccionesLibres ? '</details>' : ''}
+  </div>${editorFormatoClase(p,false,'adicionales')}</details>` : ''}
   <div class="fila" style="justify-content:flex-end"><button class="btn peligro" onclick="eliminarPlaneacion('${p.id}')">🗑️ Eliminar planeación</button></div>`;
 };
 
@@ -407,6 +403,39 @@ function eliminarCriterioPlan(id, i) { const p = porId(S.planeaciones, id); p.cr
 
 function tocarPlan(p) { p.modificada = new Date().toISOString(); guardar(); }
 function cambiarPlan(id, campo, valor) { const p = porId(S.planeaciones, id); p[campo] = valor; tocarPlan(p); }
+function rubricasDelPlan(p) {
+  return (p.rubricaIds || []).map(id => porId(S.rubricas,id)).filter(Boolean);
+}
+function panelRubricasPlan(p) {
+  const vinculadas = rubricasDelPlan(p);
+  const disponibles = S.rubricas.filter(r => tipoInstrumento(r) === 'rubrica' && !vinculadas.includes(r));
+  return `<h3>Rúbricas de las actividades</h3>
+    <p class="ayuda">Para calificar, elige la misma rúbrica al editar la actividad en la planilla de notas.</p>
+    <div class="fila"><select aria-label="Vincular rúbrica" onchange="if(this.value) vincularRubricaPlan('${p.id}',this.value)">
+      ${opciones(disponibles,'',{vacio:'Elegir una rúbrica del banco…'})}</select>
+      <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}')">Crear rúbrica</button></div>
+    ${vinculadas.map(r => `<details><summary>${esc(r.nombre)}</summary>
+      <ul>${r.criterios.map(c => `<li>${esc(c.nombre)}</li>`).join('')}</ul>
+      <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}','${r.id}')">Adaptar una copia</button>
+      <button class="btn pequeno" onclick="desvincularRubricaPlan('${p.id}','${r.id}')">Desvincular</button></details>`).join('')}`;
+}
+function vincularRubricaPlan(planId,rubricaId) {
+  const p = porId(S.planeaciones,planId);
+  if (!(p.rubricaIds ||= []).includes(rubricaId)) p.rubricaIds.push(rubricaId);
+  tocarPlan(p); render();
+}
+function desvincularRubricaPlan(planId,rubricaId) {
+  const p = porId(S.planeaciones,planId);
+  p.rubricaIds = p.rubricaIds.filter(id => id !== rubricaId);
+  tocarPlan(p); render();
+}
+function prepararRubricaPlan(planId, originalId) {
+  const p = porId(S.planeaciones,planId);
+  editarRubrica(originalId, r => {
+    p.rubricaIds = (p.rubricaIds || []).filter(id => id !== originalId).concat(r.id);
+    tocarPlan(p);
+  }, !!originalId);
+}
 function cambiarValorLibre(id,i,j,valor) {
   const p = porId(S.planeaciones,id);
   p.seccionesLibres[i].campos[j].valor = valor;
@@ -456,6 +485,7 @@ async function exportarPlanWord(id) {
   const g = porId(S.grupos, p.grupoId);
   const r = await api.exportarWord({
     config: S.config, plan: { ...p, ...Object.fromEntries((p.ocultosFormato || []).map(k => [k,''])) },
+    rubricas: rubricasDelPlan(p),
     numEstudiantes: numEstudiantesPlan(p),
     piar: p.grupoId ? alumnosDe(p.grupoId).filter((a) => a.piar).map((a) => nombreAlumno(a) + (a.observaciones ? ` (${a.observaciones})` : '')).join('; ') : '',
     rangos: Object.fromEntries(NIVELES_CRITERIO.map(([k, n]) => [k, `${n} (${rangoDesempeno(n)})`])),
@@ -623,7 +653,7 @@ function dialogoIA(id) {
       <label style="font-weight:normal;color:inherit;font-size:14px"><input type="checkbox" id="m-ia-crit" ${!(p.criterios || []).length ? 'checked' : ''}> Criterios de evaluación por niveles (Superior, Alto, Básico, Bajo)</label>
       <label style="font-weight:normal;color:inherit;font-size:14px"><input type="checkbox" id="m-ia-ses" ${sesionesVacias ? 'checked' : ''}> Momentos de las ${p.sesiones.length} sesión(es)</label>
     </div>
-    ${S.config.peiOrientaciones?.trim() ? `<div class="campo"><label><input type="checkbox" id="m-ia-pei"> Incluir las orientaciones del PEI en esta solicitud a ${esc(nombreIA())}</label><details><summary>Ver texto que se incluirá</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details></div>` : ''}
+    ${incluyeSeccionBase(p,'pei') && S.config.peiOrientaciones?.trim() ? `<div class="campo"><label><input type="checkbox" id="m-ia-pei"> Incluir las orientaciones del PEI en esta solicitud a ${esc(nombreIA())}</label><details><summary>Ver texto que se incluirá</summary><p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details></div>` : ''}
     <div class="campo"><label>Indicaciones adicionales (opcional)</label><textarea id="m-ia-extra" placeholder="Ej.: grupo numeroso, sin sala de sistemas, enfocar en trabajo cooperativo, contexto rural…"></textarea></div>
     <div class="campo"><label><input type="checkbox" id="m-ia-reemplazar"> Reemplazar el contenido existente (si no, solo se llenan campos vacíos)</label></div>
     <div id="m-ia-error"></div>

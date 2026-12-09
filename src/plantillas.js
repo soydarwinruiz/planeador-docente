@@ -35,7 +35,7 @@ const CLAVES_PLANTILLA = CAMPOS_PLANTILLA.flatMap((s) => s.campos.map((c) => c.k
 function nuevaPlantilla(datos = {}) {
   const p = { id: uid(), nombre: '', alcance: 'grado', grado: 6, grupoId: '', areaId: '', tipoPlan: 'sesion' };
   CLAVES_PLANTILLA.forEach((k) => { p[k] = ''; });
-  return Object.assign(p, datos);
+  return Object.assign(p, structuredClone(datos.id ? {} : S.config.plantillaBase || {}), datos);
 }
 function descripcionAlcance(t) {
   const quien = t.alcance === 'grupo' ? `Grupo ${nombreGrupoId(t.grupoId)}` : `Grado ${t.grado}°`;
@@ -69,6 +69,9 @@ function plantillaSugerida(grupoId, areaId) { return plantillasPara(grupoId, are
 
 function aplicarPlantilla(p, t, reemplazar = false) {
   if (!t) return 0;
+  p.editarFormato = !!t.editarFormato;
+  p.mostrarConsigna = !!t.mostrarConsigna;
+  p.seccionesBase = t.seccionesBase ? [...t.seccionesBase] : (t.seccionesLibres ? [] : undefined);
   if (t.seccionesLibres) {
     const previas = p.seccionesLibres || [];
     const nuevas = structuredClone(t.seccionesLibres);
@@ -91,7 +94,7 @@ function aplicarPlantilla(p, t, reemplazar = false) {
       if (!existente) p.camposPropios.push({...campo}); else if (reemplazar || !existente.valor) existente.valor = campo.valor;
     }
   }
-  if (t.ocultosFormato && (reemplazar || !p.ocultosFormato)) p.ocultosFormato = [...t.ocultosFormato];
+  if (reemplazar || !p.ocultosFormato) p.ocultosFormato = [...(t.ocultosFormato || [])];
   let n = (t.seccionesLibres || []).reduce((total,s) => total + s.campos.length,0);
   for (const k of CLAVES_PLANTILLA) {
     if (k === 'minutosSesion' || k === 'numEstudiantes') continue;
@@ -148,8 +151,46 @@ function crearPlantillasPorGrado() {
 }
 
 let plantillaEnEdicion = null;
+let destinoEditorFormato = '';
+const seccionesBaseDisponibles = [
+  ...CAMPOS_PLANTILLA, {id:'malla', sec:'Malla curricular'}, {id:'pei', sec:'Orientaciones del PEI'}
+];
+function incluyeSeccionBase(formato, id) {
+  return formato.seccionesBase?.includes(id) ?? !formato.seccionesLibres;
+}
+function permiteEditarFormato(p) {
+  const origen = porId(S.plantillas,p.plantillaId);
+  return origen ? !!origen.editarFormato : !!p.editarFormato;
+}
+function consignaVisible(p) {
+  return p.mostrarConsigna ?? p.sesiones?.some(s => MOMENTOS.some(m => s[m.k + 'Alumno']?.trim())) ?? false;
+}
+function elegirSeccionBase(id, visible) {
+  const t = plantillaEnEdicion;
+  const seleccion = seccionesBaseDisponibles.filter(s => s.id === id ? visible : incluyeSeccionBase(t,s.id));
+  t.seccionesBase = seleccion.map(s => s.id);
+  const modal = document.getElementById('modal');
+  const scroll = modal.scrollTop;
+  dibujarEditorPlantilla();
+  document.getElementById('selector-secciones-base').open = true;
+  modal.scrollTop = scroll;
+}
+function editarBaseConfigurada() {
+  destinoEditorFormato = 'base';
+  plantillaEnEdicion = nuevaPlantilla();
+  dibujarEditorPlantilla();
+}
+function editarEstructuraLibrePlan(id) {
+  const p = porId(S.planeaciones,id);
+  if (!p || !permiteEditarFormato(p)) return;
+  destinoEditorFormato = 'plan';
+  plantillaEnEdicion = structuredClone(p);
+  dibujarEditorPlantilla();
+}
 function editarPlantilla(id, datos) {
+  destinoEditorFormato = '';
   plantillaEnEdicion = id ? structuredClone(porId(S.plantillas, id)) : nuevaPlantilla(datos || {});
+  if (datos?.seccionesLibres && !datos.id) plantillaEnEdicion.seccionesBase = [];
   dibujarEditorPlantilla();
 }
 function dibujarEditorPlantilla() {
@@ -160,12 +201,13 @@ function dibujarEditorPlantilla() {
     if (t.ocultosFormato?.includes(c.k)) return '';
     const val = esc(t[c.k] || '');
     const ph = c.k === 'numEstudiantes' && nGrupo ? `${nGrupo} (según la lista del grupo)` : c.ph || '';
-    const lbl = `${esc(c.t)}${c.banco ? botonBanco('pt-' + c.k) : ''}`;
+    const lbl = `${esc(c.t)}${c.banco ? botonBanco('pt-' + c.k, c.k === 'evaluacion' ? 'valoracion' : '') : ''}`;
     return c.linea
       ? `<div class="campo"><label>${lbl}</label><input id="pt-${c.k}" ${c.num ? 'type="number" min="0"' : ''} value="${val}" placeholder="${esc(ph)}" oninput="plantillaEnEdicion['${c.k}']=this.value"></div>`
       : `<div class="campo"><label>${lbl}</label><textarea id="pt-${c.k}" placeholder="${esc(ph)}" oninput="plantillaEnEdicion['${c.k}']=this.value">${val}</textarea></div>`;
   };
-  abrirModal(`<h2>${porId(S.plantillas, t.id) ? 'Editar' : 'Nueva'} plantilla de planeación</h2>
+  abrirModal(`<h2>${destinoEditorFormato === 'base' ? 'Plantilla base de Tiza' : destinoEditorFormato === 'plan' ? 'Formato de esta planeación' : (porId(S.plantillas, t.id) ? 'Editar' : 'Nueva') + ' plantilla de planeación'}</h2>
+    ${!destinoEditorFormato ? `
     <div class="rejilla r4">
       <div class="campo" style="grid-column: span 2"><label>Nombre</label><input value="${esc(t.nombre)}" placeholder="Ej.: Plantilla Sexto" oninput="plantillaEnEdicion.nombre=this.value"></div>
       <div class="campo"><label>Se aplica a</label><select onchange="plantillaEnEdicion.alcance=this.value;dibujarEditorPlantilla()">
@@ -174,10 +216,14 @@ function dibujarEditorPlantilla() {
         ? `<div class="campo"><label>Grado</label><select onchange="plantillaEnEdicion.grado=+this.value">${GRADOS.map((g) => `<option value="${g}" ${+t.grado === g ? 'selected' : ''}>${g}°</option>`).join('')}</select></div>`
         : `<div class="campo"><label>Grupo</label><select onchange="plantillaEnEdicion.grupoId=this.value;plantillaEnEdicion.grado=(porId(S.grupos,this.value)||{}).grado||plantillaEnEdicion.grado;dibujarEditorPlantilla()">${opciones(grupos, t.grupoId, { vacio: 'Selecciona…', texto: nombreGrupo })}</select></div>`}
       <div class="campo"><label>Área (opcional)</label><select onchange="plantillaEnEdicion.areaId=this.value">${opcionesAreas(t.areaId, 'Todas las áreas')}</select></div>
-      <div class="campo"><label>Tipo de planeación por defecto</label><select onchange="plantillaEnEdicion.tipoPlan=this.value">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${t.tipoPlan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    </div>
-    ${t.seccionesLibres ? constructorPlantillaLibre(t) : CAMPOS_PLANTILLA.map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>${editorFormatoClase(t,true,s.id)}`).join('')}
-    <div class="botones pie-plantilla"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">Guardar plantilla</button></div>`, { ancho: true });
+    </div>` : ''}
+    ${destinoEditorFormato !== 'plan' ? `<div class="campo"><label>Tipo de planeación por defecto</label><select onchange="plantillaEnEdicion.tipoPlan=this.value">${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${t.tipoPlan === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <label><input type="checkbox" ${t.editarFormato ? 'checked' : ''} onchange="plantillaEnEdicion.editarFormato=this.checked"> Permitir personalizar campos en las planeaciones creadas con esta plantilla</label>` : ''}
+    <details class="tarjeta" id="selector-secciones-base" ${t.seccionesLibres && !t.seccionesLibres.length ? 'open' : ''}><summary>Elegir secciones del formato de Tiza</summary>
+      <div class="formato-opciones">${seccionesBaseDisponibles.map(s => `<label><input type="checkbox" ${incluyeSeccionBase(t,s.id) ? 'checked' : ''} onchange="elegirSeccionBase('${s.id}',this.checked)"> ${esc(s.sec)}</label>`).join('')}</div></details>
+    ${t.seccionesLibres ? constructorPlantillaLibre(t) : ''}
+    ${CAMPOS_PLANTILLA.filter(s => destinoEditorFormato !== 'plan' && incluyeSeccionBase(t,s.id)).map((s) => `<h3>${s.sec}</h3><div class="rejilla ${s.campos.some((c) => c.linea) ? 'r3' : 'r2'}">${s.campos.map(campo).join('')}</div>${editorFormatoClase(t,true,s.id)}`).join('')}
+    <div class="botones pie-plantilla"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarPlantilla()">${destinoEditorFormato ? 'Guardar cambios' : 'Guardar plantilla'}</button></div>`, { ancho: true });
 }
 function constructorPlantillaLibre(t) {
   const acciones = (i,j,pos,total) => {
@@ -223,9 +269,22 @@ function modificarFormatoLibre(i,j,accion) {
 }
 function guardarPlantilla() {
   const t = plantillaEnEdicion;
+  if (t.seccionesLibres?.some(s => !s.nombre.trim() || s.campos.some(c => !c.nombre.trim()))) return aviso('Escribe el nombre de cada sección y campo.', 'error');
+  if (destinoEditorFormato) {
+    if (destinoEditorFormato === 'base') {
+      const { id, nombre, alcance, grado, grupoId, areaId, ...formato } = t;
+      S.config.plantillaBase = formato;
+    } else {
+      const p = porId(S.planeaciones,t.id);
+      if (!p || !permiteEditarFormato(p)) return;
+      p.seccionesLibres = t.seccionesLibres;
+      p.seccionesBase = t.seccionesBase;
+      tocarPlan(p);
+    }
+    guardar(); cerrarModal(); render(); return;
+  }
   if (t.alcance === 'grupo' && !t.grupoId) return aviso('Selecciona el grupo', 'error');
   if (t.alcance === 'grupo') t.grado = (porId(S.grupos, t.grupoId) || {}).grado || t.grado;
-  if (t.seccionesLibres?.some(s => !s.nombre.trim() || s.campos.some(c => !c.nombre.trim()))) return aviso('Escribe el nombre de cada sección y campo.', 'error');
   const choca = !t.seccionesLibres && S.plantillas.find((x) => !x.seccionesLibres && x.id !== t.id && x.alcance === t.alcance && (x.areaId || '') === (t.areaId || '') && (t.alcance === 'grupo' ? x.grupoId === t.grupoId : +x.grado === +t.grado));
   if (choca) return aviso(`Ya existe una plantilla para ${descripcionAlcance(t)}: "${nombrePlantilla(choca)}". Edítala en lugar de crear otra.`, 'error');
   if (!t.nombre.trim()) t.nombre = 'Plantilla ' + descripcionAlcance(t);
@@ -283,6 +342,9 @@ function guardarComoPlantilla(planId) {
   if (p.sesiones?.[0]?.duracion) base.minutosSesion = p.sesiones[0].duracion;
   if (p.seccionesLibres) base.seccionesLibres = structuredClone(p.seccionesLibres);
   else delete base.seccionesLibres;
+  base.seccionesBase = p.seccionesBase?.slice();
+  base.editarFormato = !!p.editarFormato;
+  base.mostrarConsigna = consignaVisible(p);
   base.camposPropios = structuredClone(p.camposPropios || []);
   base.ocultosFormato = [...(p.ocultosFormato || [])];
   editarPlantilla(null, base);
@@ -300,8 +362,11 @@ function editorFormatoClase(p, plantilla, seccion) {
   const campos = grupo.campos.filter(c => plantilla || c.k !== 'minutosSesion').map(c => [c.k,c.t]).concat(CAMPOS_PLAN_POR_SECCION[seccion] || []);
   const id = `formato-${plantilla}-${seccion}`;
   const propios = (p.camposPropios || []).map((campo,i) => ({campo,i})).filter(({campo}) => (campo.seccion || 'adicionales') === seccion);
-  return `<div class="formato-propios">${propios.map(({campo,i}) => `<div class="campo"><label for="${id}-valor-${i}">${esc(campo.nombre)}</label><textarea id="${id}-valor-${i}" oninput="valorCampoClase(${plantilla},${i},this.value)">${esc(campo.valor)}</textarea></div>`).join('')}</div>
-    <details class="formato-ajustes" id="${id}"><summary>Personalizar campos de ${esc(grupo.sec)}</summary>
+  const valores = `<div class="formato-propios">${propios.map(({campo,i}) => `<div class="campo"><label for="${id}-valor-${i}">${esc(campo.nombre)}</label><textarea id="${id}-valor-${i}" oninput="valorCampoClase(${plantilla},${i},this.value)">${esc(campo.valor)}</textarea></div>`).join('')}</div>
+  `;
+  if (!plantilla && !permiteEditarFormato(p)) return valores;
+  return valores + `<details class="formato-ajustes" id="${id}"><summary>Personalizar campos de ${esc(grupo.sec)}</summary>
+    ${seccion === 'metodologia' ? `<label><input type="checkbox" ${consignaVisible(p) ? 'checked' : ''} onchange="objetoFormatoClase(${plantilla}).mostrarConsigna=this.checked;refrescarFormatoClase(${plantilla})"> Consigna para proyectar al estudiante</label>` : ''}
     <div class="formato-opciones">${campos.map(([k,t]) => `<label><input type="checkbox" ${p.ocultosFormato?.includes(k) ? '' : 'checked'} onchange="visibilidadCampoClase(${plantilla},'${k}',this.checked)"> ${esc(t)}</label>`).join('')}</div>
     <form class="formato-alta" onsubmit="event.preventDefault();agregarCampoClase(${plantilla},'${seccion}')"><label>Nombre del campo nuevo<input required name="nombreCampo" id="${id}-nombre"></label><button class="btn" type="submit">Agregar campo</button></form>
     ${propios.map(({campo,i}) => `<button class="btn pequeno" onclick="quitarCampoClase(${plantilla},${i})">Quitar «${esc(campo.nombre)}»</button>`).join(' ')}

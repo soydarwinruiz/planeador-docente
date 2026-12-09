@@ -297,7 +297,9 @@ function aviso(texto, tipo = '') {
   setTimeout(() => el.remove(), tipo === 'error' ? 6000 : 3200);
 }
 
-function abrirModal(html, { ancho = false } = {}) {
+let alCerrarModal = null;
+function abrirModal(html, { ancho = false, alCerrar = null } = {}) {
+  alCerrarModal = alCerrar;
   const m = document.getElementById('modal');
   m.className = ancho ? 'ancho' : '';
   m.innerHTML = html;
@@ -307,7 +309,13 @@ function abrirModal(html, { ancho = false } = {}) {
   const primero = m.querySelector('input, select, textarea');
   if (primero) setTimeout(() => { if (m.contains(primero) && !m.contains(document.activeElement)) primero.focus({ preventScroll: true }); }, 30);
 }
-function cerrarModal() { document.getElementById('modal-fondo').classList.add('oculto'); document.getElementById('modal').innerHTML = ''; }
+function cerrarModal() {
+  document.getElementById('modal-fondo').classList.add('oculto');
+  document.getElementById('modal').innerHTML = '';
+  const volver = alCerrarModal;
+  alCerrarModal = null;
+  if (volver) volver();
+}
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
 
 let resolverConfirmacion = null;

@@ -473,7 +473,7 @@ function planearDesdeMalla(itemId, grupoId, areaId, periodoId) {
   p.criterios = [];
   p.unidad = ruta?.u?.nombre || '';
   p.pregunta = obtenerMalla(areaId, porId(S.grupos, grupoId).grado, false)?.periodos[periodoId]?.pregunta || '';
-  aplicarDiversidadGrupo(p);
+  aplicarPlantilla(p, plantillaSugerida(grupoId,areaId) || S.config.plantillaBase);
   copiarDeMalla(p, [itemId], false);
   S.planeaciones.push(p);
   guardar();

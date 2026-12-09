@@ -37,6 +37,9 @@ RENDERS.configuracion = () => {
       <button class="btn primario" onclick="abrirAsistente()">🧭 Asistente de configuración inicial</button></div></div>
   <div class="tarjeta" style="padding:10px 14px"><input id="buscar-config" placeholder="🔎 Buscar en la configuración (membrete, clave, recuperación, color, celular…)" oninput="filtrarConfig(this.value)"></div>
 
+  ${seccionConfig('plantilla-base','📋','Plantilla base de planeación','Formato inicial para nuevas planeaciones y plantillas', `
+    <p>Los cambios se aplican al crear una planeación o plantilla nueva.</p>
+    <button class="btn" onclick="editarBaseConfigurada()">Editar plantilla base</button>`)}
   ${seccionConfig('institucion', '🏫', 'Institución y docente', 'Datos institucionales y hoja membrete de los documentos', `
   <div class="tarjeta"><h2>Datos institucionales</h2>
     <div class="rejilla r3">

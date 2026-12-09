@@ -27,7 +27,7 @@ function nivelesFrecuencia() {
   return ['Siempre', 'Casi siempre', 'A veces', 'Nunca'].map((t, i) => ({ nombre: t, valor: n[Math.min(i, n.length - 1)].valor }));
 }
 const INSTRUMENTOS_INICIALES = {
-  version: 1,
+  version: 2,
   items: [
     { id: 'ins-exposicion', tipo: 'rubrica', nombre: 'Rúbrica – Exposición oral', tecnicas: 'Exposición, panel, foro, conversatorio, sustentación',
       criterios: [
@@ -36,6 +36,12 @@ const INSTRUMENTOS_INICIALES = {
         ['Expresión oral', 'Voz clara, vocabulario técnico y buen contacto visual.', 'Voz clara y vocabulario adecuado.', 'A veces no se escucha o usa muletillas frecuentes.', 'Difícil de escuchar o comprender.'],
         ['Apoyos visuales', 'Material creativo, legible y que enriquece la explicación.', 'Material legible y pertinente.', 'Material con exceso de texto o poco legible.', 'Sin material o no corresponde al tema.'],
         ['Manejo del tiempo', 'Se ajusta exactamente al tiempo asignado.', 'Se desvía poco del tiempo.', 'Se queda corto o se excede notablemente.', 'No logra completar la presentación.'],
+      ] },
+    { id: 'ins-debate', tipo: 'rubrica', nombre: 'Rúbrica – Debate', tecnicas: 'Debate, mesa redonda, discusión argumentada',
+      criterios: [
+        ['Sustentación de la postura', 'Contrasta evidencias y explica por qué respaldan su tesis.', 'Sostiene su tesis con evidencia pertinente.', 'Expone una postura con un ejemplo parcialmente relacionado.', 'Expresa una opinión sin justificarla.'],
+        ['Respuesta a los argumentos', 'Reconoce un punto válido y responde a la objeción con evidencia.', 'Retoma el argumento anterior y formula una respuesta pertinente.', 'Menciona el argumento anterior sin responder a la objeción.', 'Interviene sin retomar el argumento planteado.'],
+        ['Escucha y participación', 'Respeta los turnos, sintetiza aportes ajenos y facilita la participación.', 'Respeta los turnos y escucha a sus interlocutores.', 'Necesita recordatorios para respetar turnos o escuchar.', 'Interrumpe repetidamente y omite los acuerdos de participación.'],
       ] },
     { id: 'ins-escrito', tipo: 'rubrica', nombre: 'Rúbrica – Producción escrita (ensayo / informe)', tecnicas: 'Ensayo argumentativo, informe, reseña, artículo',
       criterios: [
@@ -264,12 +270,19 @@ function vistaRubricas() {
 }
 
 let rubricaEnEdicion = null;
-function editarRubrica(id) {
+let alGuardarInstrumento = null;
+function editarRubrica(id, alGuardar = null, comoCopia = false) {
+  alGuardarInstrumento = alGuardar;
   rubricaEnEdicion = id ? structuredClone(porId(S.rubricas, id)) : {
     id: null, tipo: 'rubrica', nombre: '', tecnicas: '', descripcion: '',
     criterios: [{ id: uid(), nombre: '' }, { id: uid(), nombre: '' }, { id: uid(), nombre: '' }],
     niveles: nivelesDesempeno(), descriptores: {},
   };
+  if (comoCopia) {
+    rubricaEnEdicion.id = null;
+    rubricaEnEdicion.predeterminado = false;
+    rubricaEnEdicion.nombre += ' (adaptación)';
+  }
   rubricaEnEdicion.tipo ||= 'rubrica';
   dibujarEditorRubrica();
 }
@@ -286,7 +299,7 @@ function dibujarEditorRubrica() {
   const etiqueta = t === 'rubrica' ? 'Criterio' : 'Indicador';
   abrirModal(`<h2>${r.id ? 'Editar' : 'Nuevo'} instrumento de evaluación</h2>
     <div class="rejilla" style="grid-template-columns: 1fr 2fr">
-      <div class="campo"><label>Tipo</label><select onchange="cambiarTipoInstrumento(this.value)">${Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${v.nombre}</option>`).join('')}</select></div>
+      <div class="campo"><label>Tipo</label><select ${alGuardarInstrumento ? 'disabled' : ''} onchange="cambiarTipoInstrumento(this.value)">${Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${v.nombre}</option>`).join('')}</select></div>
       <div class="campo"><label>Nombre</label><input value="${esc(r.nombre)}" oninput="rubricaEnEdicion.nombre=this.value" placeholder="Ej.: Rúbrica de exposición oral"></div>
     </div>
     <p class="ayuda" style="margin-top:-6px">${TIPOS_INSTRUMENTO[t].ayuda}</p>
@@ -319,6 +332,8 @@ function guardarRubrica() {
     S.rubricas[i] = r;
     recalcularNotasRubrica(r.id);
   } else { r.id = uid(); S.rubricas.push(r); }
+  if (alGuardarInstrumento) alGuardarInstrumento(r);
+  alGuardarInstrumento = null;
   guardar(); cerrarModal(); render();
 }
 function duplicarRubrica(id) {
@@ -332,6 +347,9 @@ async function eliminarRubrica(id) {
   usos.forEach((a) => { a.rubricaId = ''; });
   const r = porId(S.rubricas, id);
   if (r.predeterminado) (S.instrumentosEliminados ||= []).push(id);
+  for (const p of S.planeaciones) {
+    if (p.rubricaIds?.includes(id)) p.rubricaIds = p.rubricaIds.filter(rid => rid !== id);
+  }
   S.rubricas = S.rubricas.filter((x) => x.id !== id);
   guardar(); render();
 }

@@ -180,6 +180,7 @@ if (require.main === module) (async () => {
         nuevaPlaneacion(); crearPlaneacion(); cerrarModal();
         editarPlantilla(null,{grado:7,nombre:'Prueba de campos'});
       });
+      await w.getByLabel('Permitir personalizar campos').check();
       const panel = w.locator('#formato-true-identificacion');
       await panel.locator('summary').click();
       await panel.getByLabel('Locativos', {exact:true}).uncheck();
@@ -193,7 +194,7 @@ if (require.main === module) (async () => {
         aplicarPlantilla(p,S.plantillas.at(-1),true);
         editarPlaneacion(p.id);
       });
-      const identificacion = w.locator('.tarjeta').filter({has:w.getByRole('heading',{name:'1. Identificación',exact:true})});
+      const identificacion = w.locator('.tarjeta').filter({has:w.getByRole('heading',{name:'Identificación',exact:true})});
       assert.strictEqual(await identificacion.getByLabel('Sede',{exact:true}).inputValue(),'La Esperanza');
       assert.strictEqual(await identificacion.getByPlaceholder('Ej.: Aula de clase y/o sala de cómputo').count(),0);
       await identificacion.locator('.formato-ajustes > summary').click();
@@ -236,6 +237,7 @@ if (require.main === module) (async () => {
         await exportarPlanWord(p.id);
       });
       await esperarGuardado(w);
+      assert.strictEqual(await w.locator('#plan-identificacion,#plan-metodos,#plan-herramientas,.formato-ajustes').count(),0);
       const guardado = datos(dir);
       const plan = guardado.planeaciones.at(-1), plantilla = guardado.plantillas.at(-1);
       assert.deepStrictEqual(plan.seccionesLibres.map(s => s.nombre),['Cierre','Exploración']);
@@ -246,6 +248,44 @@ if (require.main === module) (async () => {
       assert.match(xml,/CIERRE.*Reflexión.*Conectamos las ideas.*EXPLORACIÓN.*Ideas previas/s);
       assert.doesNotMatch(xml,/Acciones metodológicas|Identificación/i);
       assert.deepStrictEqual(errores,[]);
+    } finally { await app.close(); }
+  });
+
+  await prueba('La base se guarda en Configuración y un formato mixto conserva únicamente las secciones elegidas', async () => {
+    const dir = nuevaCarpeta();
+    const {app,w} = await abrir(dir);
+    try {
+      await sembrar(w);
+      const archivo = path.join(dir,'mixto.docx');
+      await app.evaluate(({dialog},ruta) => { dialog.showSaveDialog = async () => ({filePath:ruta}); },archivo);
+      const resultado = await w.evaluate(async () => {
+        ir('configuracion');
+        document.querySelector('[onclick="editarBaseConfigurada()"]').click();
+        elegirSeccionBase('diversidad',false);
+        guardarPlantilla();
+        nuevaPlaneacion(); crearPlaneacion();
+        const base = !document.getElementById('plan-diversidad') && !!document.getElementById('plan-identificacion');
+        const consignaInicial = !!document.querySelector('[oninput*="exploracionAlumno"]');
+        editarPlantilla(null,{seccionesLibres:[]});
+        elegirSeccionBase('metodologia',true);
+        plantillaEnEdicion.mostrarConsigna = true;
+        plantillaEnEdicion.seccionesLibres.push({id:'taller',nombre:'Mi taller',campos:[]});
+        guardarPlantilla();
+        nuevaPlaneacion(); document.getElementById('m-plantilla').value = S.plantillas.at(-1).id; crearPlaneacion();
+        const mixto = !!document.getElementById('plan-metodos') && !!document.getElementById('plan-libre-taller');
+        const consigna = !!document.querySelector('[oninput*="exploracionAlumno"]');
+        const ajustes = document.querySelectorAll('.formato-ajustes').length;
+        const p = S.planeaciones.at(-1);
+        await exportarPlanWord(p.id);
+        editarPlantilla(p.plantillaId); plantillaEnEdicion.editarFormato = true; guardarPlantilla();
+        const permiso = !!document.querySelector('#formato-false-metodologia');
+        return {base,consignaInicial,mixto,consigna,ajustes,permiso};
+      });
+      assert.deepStrictEqual(resultado,{base:true,consignaInicial:false,mixto:true,consigna:true,ajustes:0,permiso:true});
+      const zip = await require('jszip').loadAsync(fs.readFileSync(archivo));
+      const xml = await zip.file('word/document.xml').async('string');
+      assert.match(xml,/MI TALLER.*ACCIONES METODOLÓGICAS/s);
+      assert.doesNotMatch(xml,/Identificación|Fundamentación/i);
     } finally { await app.close(); }
   });
 
@@ -330,7 +370,7 @@ if (require.main === module) (async () => {
       return { cerradas, n, menu, boton, letra, claro, ignorado, visibles, seguridad: S.config.apariencia.secciones.seguridad, sinColor: !S.config.apariencia.colorMenu };
     });
     await app.close();
-    assert.ok(r.cerradas && r.n === 10, JSON.stringify(r));
+    assert.ok(r.cerradas && r.n === 11, JSON.stringify(r));
     assert.strictEqual(r.menu, 'rgb(46, 125, 50)');
     assert.strictEqual(r.boton, 'rgb(229, 57, 53)');
     assert.match(r.letra, /Verdana/);

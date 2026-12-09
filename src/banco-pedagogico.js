@@ -16,6 +16,7 @@ const CAMPOS_BANCO = [
   { k: 'recursos', t: 'Recursos necesarios', ph: '' },
   { k: 'areas', t: 'Áreas o grados recomendados', ph: 'Ej.: todas, Ciencias Naturales, 1° a 5°' },
   { k: 'ejemplo', t: 'Ejemplo de aplicación', ph: 'Una actividad que puedas adaptar a tu grupo' },
+  { k: 'actividadesUnadm', t: 'Actividades complementarias · UnADM', ph: '' },
   { k: 'fuente', t: 'Fuente / referencia', ph: '' },
 ];
 
@@ -28,6 +29,7 @@ function sembrarBanco() {
   for (const it of BANCO_INICIAL.items) {
     if (eliminados.has(it.id)) continue;
     const actual = existentes.get(it.id);
+    if (actual && it.actividadesUnadm && !actual.actividadesUnadm) actual.actividadesUnadm = it.actividadesUnadm;
     if (actual && it.ejemplo) {
       for (const clave of ['areas', 'recursos', 'ejemplo']) {
         if (!actual[clave]?.trim()) actual[clave] = it[clave];
@@ -45,7 +47,7 @@ function filtrarBanco({ tipo, texto, clasificacion, momento, favoritos }) {
   const q = normalizar(texto);
   return S.bancoPedagogico.filter((x) => (!tipo || x.tipo === tipo) && (!clasificacion || x.clasificacion === clasificacion) &&
     (!momento || (x.momentos || []).includes(momento)) && (!favoritos || x.favorito) &&
-    (!q || normalizar([x.codigo, x.nombre, x.clasificacion, x.descripcion, x.pasos, x.areas, x.recursos, x.ejemplo].join(' ')).includes(q)))
+    (!q || normalizar([x.codigo, x.nombre, x.clasificacion, x.descripcion, x.pasos, x.areas, x.recursos, x.ejemplo, x.actividadesUnadm, x.fuente].join(' ')).includes(q)))
     .sort((a, b) => (b.favorito ? 1 : 0) - (a.favorito ? 1 : 0) || String(a.codigo || '~').localeCompare(String(b.codigo || '~'), 'es', { numeric: true }) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
@@ -68,7 +70,7 @@ function contextoBancoIA(areaId, grados, tema = '') {
     const afin = areaId && (alcance.includes(area) || familia?.test(alcance));
     const etiquetaArea = alcance.replace(/\b(grados?|al?|de|primaria|secundaria|media)\b/g, '');
     if (!transversal && !afin && /[a-z]{2,}/.test(etiquetaArea)) continue;
-    const contenido = normalizar([ficha.nombre, ficha.descripcion, ficha.ejemplo, ficha.clasificacion].join(' '));
+    const contenido = normalizar([ficha.nombre, ficha.descripcion, ficha.ejemplo, ficha.actividadesUnadm, ficha.clasificacion].join(' '));
     const coincidencias = palabras.filter((p) => contenido.includes(p)).length;
     opciones.push({ ficha, puntos: (afin ? 5 : 0) + Math.min(coincidencias, 6) * 2 + (ficha.favorito ? 2 : 0) + (ficha.ejemplo ? 1 : 0) });
   }
@@ -84,6 +86,7 @@ function contextoBancoIA(areaId, grados, tema = '') {
   if (!elegidas.length) return '';
   return ['Banco pedagógico del docente. Adapta las propuestas pertinentes al objetivo, al grado y a los recursos disponibles.',
     ...elegidas.map((x) => [String(x.nombre).slice(0, 90), (x.ejemplo || x.pasos || x.descripcion || '').slice(0, 780),
+      x.actividadesUnadm?.slice(0, 500),
       x.recursos ? 'Recursos sugeridos: ' + x.recursos.slice(0, 140) : ''].filter(Boolean).join(' — '))].join('\n');
 }
 
@@ -177,7 +180,7 @@ function alternarFavorito(id) { const x = porId(S.bancoPedagogico, id); x.favori
 const COLUMNAS_BANCO = [
   ['tipo', ['tipo']], ['codigo', ['codigo', 'cod', 'n.°', 'no']], ['nombre', ['nombre', 'estrategia', 'metodologia', 'tecnica', 'titulo']], ['clasificacion', ['clasificacion', 'categoria', 'clase', 'grupo']],
   ['descripcion', ['descripcion', 'definicion', 'en que consiste']], ['pasos', ['pasos', 'como aplicarla', 'aplicacion', 'procedimiento', 'desarrollo']],
-  ['momentos', ['momentos', 'momento']], ['recursos', ['recursos', 'materiales']], ['areas', ['areas', 'area', 'grados']], ['ejemplo', ['ejemplo', 'ejemplo de aplicacion']], ['fuente', ['fuente', 'referencia', 'autor']],
+  ['momentos', ['momentos', 'momento']], ['recursos', ['recursos', 'materiales']], ['areas', ['areas', 'area', 'grados']], ['ejemplo', ['ejemplo', 'ejemplo de aplicacion']], ['actividadesUnadm', ['actividades unadm']], ['fuente', ['fuente', 'referencia', 'autor']],
 ];
 function tipoDesdeTexto(t, porDefecto) {
   const n = normalizar(t);
@@ -234,7 +237,7 @@ function importarBanco() {
     if (!v('nombre')) continue;
     S.bancoPedagogico.push({
       id: uid(), tipo: tipoDesdeTexto(v('tipo'), porDefecto), codigo: v('codigo'), nombre: v('nombre'), clasificacion: v('clasificacion'),
-      momentos: momentosDesdeTexto(v('momentos')), descripcion: v('descripcion'), pasos: v('pasos'), recursos: v('recursos'), areas: v('areas'), ejemplo: v('ejemplo'), fuente: v('fuente'),
+      momentos: momentosDesdeTexto(v('momentos')), descripcion: v('descripcion'), pasos: v('pasos'), recursos: v('recursos'), areas: v('areas'), ejemplo: v('ejemplo'), actividadesUnadm: v('actividadesUnadm'), fuente: v('fuente'),
     });
     n++;
   }
@@ -242,10 +245,10 @@ function importarBanco() {
   aviso(`Se importaron ${n} entrada(s)`, 'ok');
 }
 function exportarBanco() {
-  const filas = [['Tipo', 'Código', 'Nombre', 'Clasificación', 'Momentos', 'Descripción', 'Pasos', 'Recursos', 'Áreas', 'Fuente', 'Ejemplo']];
+  const filas = [['Tipo', 'Código', 'Nombre', 'Clasificación', 'Momentos', 'Descripción', 'Pasos', 'Recursos', 'Áreas', 'Fuente', 'Ejemplo', 'Actividades UnADM']];
   for (const x of [...S.bancoPedagogico].sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre, 'es'))) {
     filas.push([TIPOS_BANCO[x.tipo].uno, x.codigo || '', x.nombre, x.clasificacion, (x.momentos || []).map((m) => (MOMENTOS_BANCO.find((z) => z[0] === m) || [m, m])[1]).join(', '),
-      x.descripcion, x.pasos, x.recursos, x.areas, x.fuente, x.ejemplo || '']);
+      x.descripcion, x.pasos, x.recursos, x.areas, x.fuente, x.ejemplo || '', x.actividadesUnadm || '']);
   }
   exportarExcel('Banco pedagógico', filas);
 }
@@ -259,13 +262,21 @@ function abrirSelectorBanco(textareaId, momento) {
   // Los campos de ajustes, apoyos e inclusión abren directamente las pautas DUA
   const esAjuste = /ajuste|apoyo|inclusion|barrera/i.test(textareaId);
   selectorBanco = { textareaId, tipo: esAjuste ? 'dua' : '', texto: '', momento: esAjuste ? '' : (momento || ''), conPasos: false };
+  if (textareaId.startsWith('pt-')) {
+    const scroll = document.getElementById('modal').scrollTop;
+    selectorBanco.volver = () => {
+      dibujarEditorPlantilla();
+      document.getElementById('modal').scrollTop = scroll;
+      document.getElementById(textareaId)?.focus({preventScroll:true});
+    };
+  }
   dibujarSelectorBanco();
 }
 function dibujarSelectorBanco() {
   const s = selectorBanco;
   if (!S.bancoPedagogico.length) {
     abrirModal(`<h2>📚 Banco pedagógico</h2><p>El banco está vacío. Agrega estrategias, metodologías y técnicas desde <b>Banco pedagógico</b> en el menú.</p>
-      <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn primario" onclick="cerrarModal();ir('bancoPedagogico')">Ir al banco</button></div>`);
+      <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn primario" onclick="alCerrarModal=null;cerrarModal();ir('bancoPedagogico')">Ir al banco</button></div>`, {alCerrar:s.volver});
     return;
   }
   const lista = filtrarBanco(s);
@@ -282,17 +293,17 @@ function dibujarSelectorBanco() {
       <button class="btn pequeno primario" onclick="insertarDelBanco('${x.id}')">Insertar</button></li>`).join('')}</ul>`
       : '<p class="ayuda">Nada coincide con la búsqueda.' + (s.momento ? ' Prueba con "Momento: Cualquiera".' : '') + '</p>'}
     </div>
-    <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, { ancho: true });
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, { ancho: true, alCerrar:s.volver });
 }
 function insertarDelBanco(id) {
   const x = porId(S.bancoPedagogico, id);
+  cerrarModal();
   const ta = document.getElementById(selectorBanco.textareaId);
-  if (!ta) return cerrarModal();
+  if (!ta) return;
   let texto = `• ${TIPOS_BANCO[x.tipo].uno}${x.codigo ? ' ' + x.codigo : ''} – ${x.nombre}${x.descripcion ? ': ' + x.descripcion.split('\n')[0] : ''}`;
   if (selectorBanco.conPasos && x.pasos) texto += '\n' + x.pasos;
   ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' + texto : texto;
   ta.dispatchEvent(new Event('input', { bubbles: true }));
-  cerrarModal();
   ta.focus();
   aviso(`"${x.nombre}" insertada`, 'ok');
 }

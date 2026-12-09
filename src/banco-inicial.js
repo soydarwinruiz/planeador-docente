@@ -3,7 +3,7 @@
 // Los ejemplos y recursos de aplicación son adaptaciones para Tiza a partir de la guía de selección didáctica por área.
 // Al agregar entradas nuevas, súbele el número a "version" para que se carguen en los equipos que ya tienen la app.
 const BANCO_INICIAL = {
-  version: 3,
+  version: 4,
   items: [
  {
   "id": "bi-EG-P01",
@@ -820,7 +820,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Observar un fenómeno, texto o imagen\n2. Identificar lo desconocido\n3. Redactar preguntas literales (qué, quién, cuándo), inferenciales (por qué, cómo se relaciona) y críticas (qué ocurriría si)\n4. Jerarquizar de la pregunta central a las subpreguntas.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Preguntas dirigidas — Encadenen preguntas de observación, interpretación y justificación. Ajusten la siguiente pregunta según la respuesta recibida.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 141."
  },
  {
   "id": "bi-TB-02",
@@ -851,7 +852,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Definir las variables a medir\n2. Redactar preguntas cerradas, dicotómicas o de escala Likert sin ambigüedades\n3. Aplicar el instrumento de forma estandarizada\n4. Tabular frecuencias y porcentajes.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Cuestionario — Redacten tres preguntas sobre hábitos de lectura. Pidan a otra pareja detectar preguntas ambiguas antes de aplicarlas.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 39."
  },
  {
   "id": "bi-TB-04",
@@ -866,7 +868,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Seleccionar al informante según su experiencia\n2. Diseñar una guía de preguntas abiertas (estructurada o semiestructurada)\n3. Conducir la entrevista registrando respuestas literales\n4. Categorizar los testimonios.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Entrevista — Entrevisten a una persona sobre un cambio del barrio. Contrasten un recuerdo con otra fuente.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 81."
  },
  {
   "id": "bi-TB-05",
@@ -1002,7 +1005,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Numerar los párrafos\n2. Extraer la idea subrayada de cada párrafo\n3. Redactar al margen izquierdo una oración breve y autónoma que condense el sentido del párrafo sin alterar la intención del autor.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Sumillado — Anoten al margen una frase breve por párrafo. Comprueben si esas frases permiten reconstruir el argumento.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 209."
  },
  {
   "id": "bi-TC-04",
@@ -1017,7 +1021,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Integrar las ideas subrayadas y sumilladas\n2. Redactar un texto continuo en tercera persona eliminando ejemplos, repeticiones y adornos\n3. Mantener una extensión de entre el 20% y 30% del original sin emitir opiniones personales.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Resumen — Reduzcan una noticia a tres frases. Verifiquen que conservan el hecho central y distinguen la opinión.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 187."
  },
  {
   "id": "bi-TC-05",
@@ -1092,7 +1097,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Identificar los conceptos clave de la teoría\n2. Ordenar jerárquicamente del concepto más inclusivo (cúspide) a los específicos\n3. Encerrar conceptos en elipses\n4. Unir con líneas y palabras de enlace (verbos/preposiciones) formando proposiciones verdaderas\n5. Trazar enlaces cruzados.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Mapa conceptual — Conecten cinco conceptos con verbos. Lean cada conexión como una oración y corrijan las que carezcan de sentido.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 145."
  },
  {
   "id": "bi-TC-10",
@@ -1108,7 +1114,8 @@ const BANCO_INICIAL = {
   "recursos": "Dos fuentes identificadas y matriz de doble entrada.",
   "areas": "Ciencias Sociales · 4–11",
   "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
-  "ejemplo": "Contrastar un testimonio y una fotografía del mismo lugar. Registrar coincidencias y límites antes de concluir qué cambió."
+  "ejemplo": "Contrastar un testimonio y una fotografía del mismo lugar. Registrar coincidencias y límites antes de concluir qué cambió.",
+  "actividadesUnadm": "Cuadro comparativo — Comparen dos propuestas para ahorrar agua usando las mismas tres condiciones. Justifiquen cuál conviene en su escuela.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 17."
  },
  {
   "id": "bi-TC-11",
@@ -1184,7 +1191,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Escribir el título general en la parte superior\n2. Asignar numeración decimal o romana (1., 1.1., 1.1.1.) según nivel de subordinación\n3. Aplicar sangrías progresivas hacia la derecha para evidenciar jerarquía.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Esquema — Organicen las ideas de una lectura en tres ramas. Expliquen por qué cada detalle pertenece a su rama.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 91."
  },
  {
   "id": "bi-TR-02",
@@ -1200,7 +1208,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Colocar el concepto general en el extremo izquierdo\n2. Abrir una llave principal que abarque las ideas principales\n3. Desprender llaves secundarias y terciarias hacia la derecha hasta llegar a los detalles o ejemplos.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Cuadro sinóptico — Agrupen las fuentes de energía en familias y subfamilias con llaves. Revisen dónde ubicarían un ejemplo nuevo.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 27."
  },
  {
   "id": "bi-TR-03",
@@ -1232,7 +1241,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Ubicar una imagen central multicolor en hoja horizontal\n2. Trazar ramas orgánicas gruesas para ideas ordenadoras básicas en sentido horario\n3. Escribir una sola palabra clave por rama\n4. Añadir subramas e iconos visuales.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Mapa mental — Sitúen un problema en el centro del papel y ramifiquen causas, consecuencias y posibles respuestas.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 143."
  },
  {
   "id": "bi-TR-05",
@@ -1264,7 +1274,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Marcar el inicio y fin con óvalos\n2. Representar cada operación o actividad con rectángulos\n3. Representar puntos de decisión condicional (Sí/No) con rombos\n4. Unir con flechas direccionales sin cruces ambiguos.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Diagrama de flujo — Dibujen las decisiones de un procedimiento. Prueben el diagrama con un caso ordinario y uno excepcional.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 61."
  },
  {
   "id": "bi-TR-07",
@@ -1296,7 +1307,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Trazar dos o más círculos superpuestos\n2. Escribir en las áreas exteriores las características exclusivas de cada conjunto\n3. Registrar en la zona central de intersección los atributos compartidos.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Diagrama de Venn — Comparen dos ecosistemas con círculos superpuestos. Justifiquen una característica común y dos exclusivas.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 51."
  },
  {
   "id": "bi-TR-09",
@@ -1313,7 +1325,8 @@ const BANCO_INICIAL = {
   "recursos": "Tarjetas con hechos fechados, cuerda o papel y dos fuentes.",
   "areas": "Ciencias Sociales · 3–11",
   "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
-  "ejemplo": "Ordenar cambios de un municipio y anotar la fuente de cada fecha. Distinguir la sucesión temporal de una posible relación causal."
+  "ejemplo": "Ordenar cambios de un municipio y anotar la fuente de cada fecha. Distinguir la sucesión temporal de una posible relación causal.",
+  "actividadesUnadm": "Línea de tiempo — Ordenen los cambios de un medio de transporte. Señalen un intervalo largo y expliquen qué ocurrió en él.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 135."
  },
  {
   "id": "bi-TR-10",
@@ -1362,7 +1375,8 @@ const BANCO_INICIAL = {
   "recursos": "Tabla de datos, papel cuadriculado y regla.",
   "areas": "Matemáticas · 4–11",
   "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
-  "ejemplo": "Representar el consumo semanal de agua y justificar la escala. Valorar si el gráfico permite comparar los días sin distorsionar las cantidades."
+  "ejemplo": "Representar el consumo semanal de agua y justificar la escala. Valorar si el gráfico permite comparar los días sin distorsionar las cantidades.",
+  "actividadesUnadm": "Gráfico estadístico — Elijan un gráfico para los datos de una encuesta. Justifiquen el tipo, las unidades y la escala de los ejes.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 91."
  },
  {
   "id": "bi-TR-13",
@@ -1480,7 +1494,8 @@ const BANCO_INICIAL = {
   "recursos": "Dos textos de posiciones distintas, tarjetas de argumentos y reloj.",
   "areas": "Lenguaje · 6–11",
   "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
-  "ejemplo": "Debatir sobre un espacio de lectura escolar. Cada intervención relaciona una afirmación con una evidencia y responde a un argumento previo."
+  "ejemplo": "Debatir sobre un espacio de lectura escolar. Cada intervención relaciona una afirmación con una evidencia y responde a un argumento previo.",
+  "actividadesUnadm": "Debate — Defiendan dos posibles usos de un espacio común. Cada equipo debe responder a una objeción usando una evidencia.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 51."
  },
  {
   "id": "bi-TCm-05",
@@ -1497,7 +1512,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Seleccionar de 3 a 5 panelistas con roles o perspectivas distintas\n2. El moderador presenta el tema y formula preguntas secuenciales\n3. Los panelistas dialogan entre sí\n4. Se abre ronda de preguntas del público.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Panel de discusión — Distribuyan tres perspectivas sobre la movilidad escolar. Quien modera cierra con acuerdos y preguntas abiertas.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 155."
  },
  {
   "id": "bi-TCm-06",
@@ -1514,7 +1530,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Presentar el estímulo o ponencia inicial\n2. El moderador abre el uso de la palabra con reglas de tiempo\n3. Registrar opiniones y preguntas del público\n4. Sintetizar tendencias.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Foro — Publiquen una postura sobre una lectura en el foro de clase. Respondan a otra aportación con una referencia al texto.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 99."
  },
  {
   "id": "bi-TCm-07",
@@ -1548,7 +1565,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Apertura (captar atención, declarar propósito y mostrar esquema)\n2. Desarrollo secuencial apoyado en organizadores visuales (nunca leer diapositivas)\n3. Cierre (síntesis de ideas fuerza y conclusión)\n4. Ronda de preguntas.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Exposición oral — Preparen una explicación oral de dos minutos con un solo apoyo visual. Respondan una pregunta citando un dato.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 89."
  },
  {
   "id": "bi-TCm-09",
@@ -1596,7 +1614,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Encabezado con título, autores e institución\n2. Columnas estructuradas con Introducción, Metodología, Resultados (tablas/gráficos) y Conclusiones\n3. Tipografía legible a distancia y jerarquía visual equilibrada.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Afiche — Diseñen un afiche que invite a cuidar un recurso escolar. Verifiquen con otro grupo si se reconoce la acción solicitada.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 17.\n\nCartel — Elaboren un cartel sobre un hallazgo del curso. Pidan a otra pareja identificar a distancia el mensaje principal.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 27."
  },
  {
   "id": "bi-TCm-12",
@@ -1628,7 +1647,8 @@ const BANCO_INICIAL = {
   "pasos": "En el periódico mural: organizar secciones (editorial, noticias, ciencia, cultura) con diagramación limpia. En el cómic: redactar guion narrativo, dividir en viñetas e integrar globos de diálogo e ilustraciones.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Historieta — Cuenten en cuatro viñetas cómo se resuelve un desacuerdo. Revisen si la secuencia se entiende al tapar los diálogos.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 113."
  },
  {
   "id": "bi-TCm-14",
@@ -1644,7 +1664,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Introducción con contextualización y tesis explícita\n2. Desarrollo de párrafos argumentativos con citas de autoridad y refutación de contraargumentos\n3. Conclusión que reafirma la tesis y proyecta implicaciones.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Ensayo — Defiendan una tesis sobre un relato. Usen un pasaje concreto y respondan a una interpretación alternativa.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 105."
  },
  {
   "id": "bi-TCm-15",
@@ -1660,7 +1681,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Portada e índice\n2. Introducción y objetivos\n3. Metodología y materiales empleados\n4. Presentación de resultados y análisis\n5. Conclusiones y recomendaciones.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Informe — Comuniquen los resultados de una medición. Separen qué observaron de cómo interpretan el resultado.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 125.\n\nReporte de investigación — Informen una indagación del aula indicando pregunta, método, resultados y una limitación de los datos.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 173."
  },
  {
   "id": "bi-TCm-16",
@@ -1676,7 +1698,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Delimitación del tema y plan de redacción\n2. Revisión bibliográfica profunda\n3. Redacción por capítulos lógicamente articulados con aparato crítico (citas y notas)\n4. Conclusiones y bibliografía.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Monografía — Delimiten una pregunta sobre la historia local. Organicen dos fuentes en apartados y expliquen sus diferencias.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 153."
  },
  {
   "id": "bi-TCm-17",
@@ -1692,7 +1715,8 @@ const BANCO_INICIAL = {
   "pasos": "Seguir el estándar internacional IMRyD: Título, Resumen (Abstract) y Palabras clave; Introducción (problema, antecedentes y objetivo); Metodología (diseño, muestra, instrumentos); Resultados (datos sin interpretación); Discusión (contraste teórico y conclusiones) y Referencias.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Artículo — Escriban un artículo de divulgación para otra clase. Comprueben que cada afirmación central tiene una fuente reconocible.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 17."
  },
  {
   "id": "bi-TCm-18",
@@ -1708,7 +1732,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Conformar comité editorial y definir secciones\n2. Redactar y revisar artículos\n3. Maquetar en plataforma digital integrando hipervínculos y multimedia\n4. Publicar y difundir.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Journal digital — Lleven una bitácora digital con fecha, decisión y evidencia. Seleccionen una entrada que muestre un cambio de criterio.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 99."
  },
  {
   "id": "bi-TCm-19",
@@ -1757,7 +1782,8 @@ const BANCO_INICIAL = {
   "pasos": "1. Adaptar el contenido al formato específico (hilo argumentativo, microvideo educativo o guion de transmisión en vivo)\n2. Ejecutar la emisión o publicación con apoyo visual\n3. Gestionar la interacción y preguntas de la audiencia en tiempo real.",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo y Taxonomía Científica de las Técnicas de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Social media — Planifiquen una campaña simulada en redes para otra clase. Revisen la audiencia, las fuentes y los permisos antes de compartir.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 183."
  },
  {
   "id": "bi-M01",
@@ -1810,7 +1836,8 @@ const BANCO_INICIAL = {
   "pasos": "Fase 1: Preparación del Entorno y Estímulo — El docente diseña un ambiente controlado con materiales, objetos, simuladores o datos estructurados y plantea un reto exploratorio sin dar la regla teórica. (Técnicas: Formulación de preguntas exploratorias, Observación)\nFase 2: Manipulación y Experimentación Libre — Los estudiantes interactúan directamente con los materiales o dispositivos, prueban combinaciones y registran lo que sucede. (Técnicas: Observación sistemática, Toma de apuntes, Tabla de datos)\nFase 3: Detección de Patrones y Conjeturas — Analizan sus registros buscando regularidades, relaciones causa-efecto y formulan hipótesis inductivas propias. (Técnicas: Cuadro comparativo, Diagrama de Venn, Discusión guiada)\nFase 4: Formalización Conceptual — El docente guía la puesta en común para nombrar científicamente el principio descubierto y consolidarlo en la estructura cognitiva. (Técnicas: Mapa conceptual, Síntesis, Exposición de hallazgos)",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Heurística de Bruner — Agrupen figuras sin recibir la regla. Formulen una hipótesis y pónganla a prueba con una figura que aún no han visto.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 149."
  },
  {
   "id": "bi-M05",
@@ -1838,7 +1865,8 @@ const BANCO_INICIAL = {
   "recursos": "Dos fuentes breves sobre un hecho local con autoría y fecha, mapa y hojas.",
   "areas": "Ciencias Sociales · 6–11",
   "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
-  "ejemplo": "Planeación modelo · Sociales, 8.º · 55 min. Objetivo: sustentar una interpretación sobre la transformación de un barrio con dos fuentes. Exploración (5 min): proponer qué cambió a partir de una fotografía. Estructuración (10 min): identificar autor, fecha y propósito de la foto y de un testimonio. Práctica (20 min): en parejas, completar un cuadro con coincidencias, diferencias y una limitación de cada fuente. Transferencia (15 min): escribir una conclusión y citar un indicio de cada fuente; un compañero contrasta la conclusión con los originales. Cierre (5 min): revisar una afirmación a partir de la devolución. Evidencias: cuadro y conclusión. Criterios: contextualiza ambas fuentes, distingue hechos de interpretaciones y sustenta su conclusión."
+  "ejemplo": "Planeación modelo · Sociales, 8.º · 55 min. Objetivo: sustentar una interpretación sobre la transformación de un barrio con dos fuentes. Exploración (5 min): proponer qué cambió a partir de una fotografía. Estructuración (10 min): identificar autor, fecha y propósito de la foto y de un testimonio. Práctica (20 min): en parejas, completar un cuadro con coincidencias, diferencias y una limitación de cada fuente. Transferencia (15 min): escribir una conclusión y citar un indicio de cada fuente; un compañero contrasta la conclusión con los originales. Cierre (5 min): revisar una afirmación a partir de la devolución. Evidencias: cuadro y conclusión. Criterios: contextualiza ambas fuentes, distingue hechos de interpretaciones y sustenta su conclusión.",
+  "actividadesUnadm": "Estudio de casos — Estudien un caso de desperdicio de alimentos. Elijan una intervención y expliciten qué dato falta para decidir mejor.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 79."
  },
  {
   "id": "bi-M07",
@@ -1865,7 +1893,8 @@ const BANCO_INICIAL = {
   "pasos": "Etapa 1: Delimitación del Proyecto — Diagnosticar la necesidad o problema del usuario, definir el producto/servicio a construir, fijar alcance, beneficiarios y especificaciones técnicas. (Técnicas: Cuestionario de entrevista, Encuesta, Árbol de problemas, Diagrama de Ishikawa)\nEtapa 2: Planificación del Proyecto — Elaborar bocetos y planos técnicos, desglosar actividades, asignar responsables, calcular presupuesto de insumos y fijar cronograma. (Técnicas: Planos/Diagramas, Flujograma de procesos, Línea de tiempo (Gantt), Tabla de presupuesto)\nEtapa 3: Ejecución y Construcción — Adquirir insumos, construir el prototipo o desarrollar el producto/servicio aplicando normas de seguridad, realizando pruebas iterativas de funcionamiento. (Técnicas: Maqueta y prototipo tridimensional (CAD/físico), Observación sistemática, Toma de apuntes)\nEtapa 4: Evaluación y Socialización — Verificar que el producto cumple los estándares técnicos de calidad, medir el impacto en los usuarios y presentar el informe final. (Técnicas: Informe técnico de impacto, Tríptico/Infografía, Exposición académica)",
   "recursos": "",
   "areas": "",
-  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje"
+  "fuente": "Compendio Completo de los Nueve Métodos Universales de Enseñanza-Aprendizaje",
+  "actividadesUnadm": "Proyectos colaborativos — Acuerden un producto compartido, responsables y dos revisiones. Documenten un cambio realizado a partir de comentarios de otro equipo.\nUnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 151."
  },
  {
   "id": "bi-M09",
@@ -2477,6 +2506,1110 @@ const BANCO_INICIAL = {
   "recursos": "",
   "areas": "Todas",
   "fuente": "Secretaría de Educación del Distrito. Flexibilización curricular: una ruta para crear oportunidades de aprendizaje, Módulo 3"
+ },
+ {
+  "id": "bi-U1-05",
+  "codigo": "U1-05",
+  "tipo": "tecnica",
+  "nombre": "Diagrama de Gowin",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 61.",
+  "descripcion": "Escriban una pregunta sobre el crecimiento de una planta. A un lado de la V ubiquen conceptos y al otro los registros que permiten responderla.",
+  "ejemplo": "Escriban una pregunta sobre el crecimiento de una planta. A un lado de la V ubiquen conceptos y al otro los registros que permiten responderla.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-06",
+  "codigo": "U1-06",
+  "tipo": "tecnica",
+  "nombre": "Ejemplificación",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 71.",
+  "descripcion": "Propongan un ejemplo y un contraejemplo de proporcionalidad. Expliquen qué propiedad los distingue.",
+  "ejemplo": "Propongan un ejemplo y un contraejemplo de proporcionalidad. Expliquen qué propiedad los distingue.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-09",
+  "codigo": "U1-09",
+  "tipo": "tecnica",
+  "nombre": "Glosario colaborativo",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 101.",
+  "descripcion": "Construyan un glosario del tema entre equipos. Cada entrada incluye una definición propia, un uso y una revisión de otro equipo.",
+  "ejemplo": "Construyan un glosario del tema entre equipos. Cada entrada incluye una definición propia, un uso y una revisión de otro equipo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-15",
+  "codigo": "U1-15",
+  "tipo": "tecnica",
+  "nombre": "Pensamiento de diseño",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 165.",
+  "descripcion": "Observen una dificultad cotidiana de un compañero, construyan un prototipo sencillo y modifíquenlo después de probarlo.",
+  "ejemplo": "Observen una dificultad cotidiana de un compañero, construyan un prototipo sencillo y modifíquenlo después de probarlo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-16",
+  "codigo": "U1-16",
+  "tipo": "tecnica",
+  "nombre": "Phillips 66",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 177.",
+  "descripcion": "En equipos de seis, dediquen seis minutos a proponer mejoras para el recreo. La relatoría presenta una prioridad y su razón.",
+  "ejemplo": "En equipos de seis, dediquen seis minutos a proponer mejoras para el recreo. La relatoría presenta una prioridad y su razón.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-18",
+  "codigo": "U1-18",
+  "tipo": "tecnica",
+  "nombre": "Simulación",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 197.",
+  "descripcion": "Simulen la distribución de un presupuesto escolar con fichas. Comparen qué cambia al reducir el presupuesto.",
+  "ejemplo": "Simulen la distribución de un presupuesto escolar con fichas. Comparen qué cambia al reducir el presupuesto.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-19",
+  "codigo": "U1-19",
+  "tipo": "tecnica",
+  "nombre": "Sociodrama",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 209.",
+  "descripcion": "Representen un conflicto ficticio de convivencia. Repitan la escena con otra respuesta y analicen sus consecuencias.",
+  "ejemplo": "Representen un conflicto ficticio de convivencia. Repitan la escena con otra respuesta y analicen sus consecuencias.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U1-20",
+  "codigo": "U1-20",
+  "tipo": "tecnica",
+  "nombre": "Trabajo cooperativo",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 1, p. 221.",
+  "descripcion": "Asignen funciones complementarias para elaborar una guía. Comprueben que cada integrante sabe explicar el resultado completo.",
+  "ejemplo": "Asignen funciones complementarias para elaborar una guía. Comprueben que cada integrante sabe explicar el resultado completo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-01",
+  "codigo": "U2-01",
+  "tipo": "tecnica",
+  "nombre": "Análisis de contenido",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 17.",
+  "descripcion": "Clasifiquen mensajes de una campaña por argumento. Usen dos ejemplos para justificar las categorías.",
+  "ejemplo": "Clasifiquen mensajes de una campaña por argumento. Usen dos ejemplos para justificar las categorías.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-02",
+  "codigo": "U2-02",
+  "tipo": "tecnica",
+  "nombre": "Análisis de tergiversación textual",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 27.",
+  "descripcion": "Comparen una cita con su párrafo original. Expliquen qué cambia al omitir una condición y restituyan el sentido.",
+  "ejemplo": "Comparen una cita con su párrafo original. Expliquen qué cambia al omitir una condición y restituyan el sentido.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-03",
+  "codigo": "U2-03",
+  "tipo": "tecnica",
+  "nombre": "Análisis y consensos",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 37.",
+  "descripcion": "Acuerden tres criterios para elegir una lectura. Registren una coincidencia y una diferencia que persiste.",
+  "ejemplo": "Acuerden tres criterios para elegir una lectura. Registren una coincidencia y una diferencia que persiste.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-04",
+  "codigo": "U2-04",
+  "tipo": "tecnica",
+  "nombre": "Autoexplicación",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 47.",
+  "descripcion": "Resuelvan un problema explicando por escrito el motivo de cada paso. Señalen el paso más difícil de justificar.",
+  "ejemplo": "Resuelvan un problema explicando por escrito el motivo de cada paso. Señalen el paso más difícil de justificar.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-05",
+  "codigo": "U2-05",
+  "tipo": "tecnica",
+  "nombre": "Cronología ilustrada",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 57.",
+  "descripcion": "Ordenen imágenes de un proceso histórico. Añadan a cada imagen una fecha y una pista visual que sostenga la interpretación.",
+  "ejemplo": "Ordenen imágenes de un proceso histórico. Añadan a cada imagen una fecha y una pista visual que sostenga la interpretación.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-06",
+  "codigo": "U2-06",
+  "tipo": "tecnica",
+  "nombre": "Estructuras textuales",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 67.",
+  "descripcion": "Comparen cómo se organiza una explicación y una narración del mismo fenómeno. Reescriban el inicio para cambiar de propósito.",
+  "ejemplo": "Comparen cómo se organiza una explicación y una narración del mismo fenómeno. Reescriban el inicio para cambiar de propósito.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-10",
+  "codigo": "U2-10",
+  "tipo": "tecnica",
+  "nombre": "Grupos de discusión",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 109.",
+  "descripcion": "Discutan en pequeños grupos una pregunta abierta. La relatoría diferencia razones compartidas y desacuerdos.",
+  "ejemplo": "Discutan en pequeños grupos una pregunta abierta. La relatoría diferencia razones compartidas y desacuerdos.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-11",
+  "codigo": "U2-11",
+  "tipo": "tecnica",
+  "nombre": "Grupos focales",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 121.",
+  "descripcion": "Indaguen cómo se usa la biblioteca mediante una conversación moderada. Agrupen las respuestas sin identificar a los participantes.",
+  "ejemplo": "Indaguen cómo se usa la biblioteca mediante una conversación moderada. Agrupen las respuestas sin identificar a los participantes.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-12",
+  "codigo": "U2-12",
+  "tipo": "tecnica",
+  "nombre": "Mapa de cajas",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 133.",
+  "descripcion": "Representen un sistema en cajas anidadas. Justifiquen dos relaciones entre el conjunto y sus componentes.",
+  "ejemplo": "Representen un sistema en cajas anidadas. Justifiquen dos relaciones entre el conjunto y sus componentes.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-15",
+  "codigo": "U2-15",
+  "tipo": "tecnica",
+  "nombre": "Preguntas y premios",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 163.",
+  "descripcion": "Diseñen una ronda de preguntas con reconocimiento por explicar el razonamiento. Revisen en grupo una respuesta incompleta.",
+  "ejemplo": "Diseñen una ronda de preguntas con reconocimiento por explicar el razonamiento. Revisen en grupo una respuesta incompleta.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-16",
+  "codigo": "U2-16",
+  "tipo": "tecnica",
+  "nombre": "Reporte de lectura general",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 175.",
+  "descripcion": "Entreguen una ficha de lectura con la idea principal, un pasaje que la sustenta y una pregunta pendiente.",
+  "ejemplo": "Entreguen una ficha de lectura con la idea principal, un pasaje que la sustenta y una pregunta pendiente.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-17",
+  "codigo": "U2-17",
+  "tipo": "tecnica",
+  "nombre": "Reseña",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 185.",
+  "descripcion": "Escriban una reseña para otro curso. Distingan el resumen de la obra del juicio que sostienen con un ejemplo.",
+  "ejemplo": "Escriban una reseña para otro curso. Distingan el resumen de la obra del juicio que sostienen con un ejemplo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-18",
+  "codigo": "U2-18",
+  "tipo": "tecnica",
+  "nombre": "Rompecabezas",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 197.",
+  "descripcion": "Cada especialista estudia una parte de un problema y la enseña a su equipo de origen. El equipo entrega una solución conjunta.",
+  "ejemplo": "Cada especialista estudia una parte de un problema y la enseña a su equipo de origen. El equipo entrega una solución conjunta.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U2-20",
+  "codigo": "U2-20",
+  "tipo": "tecnica",
+  "nombre": "Testimonio",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 2, p. 219.",
+  "descripcion": "Registren un testimonio voluntario sobre una costumbre local. Distingan la experiencia narrada de una conclusión general.",
+  "ejemplo": "Registren un testimonio voluntario sobre una costumbre local. Distingan la experiencia narrada de una conclusión general.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-01",
+  "codigo": "U3-01",
+  "tipo": "tecnica",
+  "nombre": "Consulta pública",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 17.",
+  "descripcion": "Recojan propuestas para mejorar un lugar de la escuela. Presenten las razones recurrentes y una posición minoritaria.",
+  "ejemplo": "Recojan propuestas para mejorar un lugar de la escuela. Presenten las razones recurrentes y una posición minoritaria.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-02",
+  "codigo": "U3-02",
+  "tipo": "tecnica",
+  "nombre": "Controversia estructurada",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 27.",
+  "descripcion": "Dos parejas defienden posiciones opuestas, intercambian los papeles y redactan una conclusión que ambas puedan sostener.",
+  "ejemplo": "Dos parejas defienden posiciones opuestas, intercambian los papeles y redactan una conclusión que ambas puedan sostener.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-03",
+  "codigo": "U3-03",
+  "tipo": "tecnica",
+  "nombre": "Debate público",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 39.",
+  "descripcion": "Presenten ante otro curso posiciones sobre un asunto escolar y respondan preguntas del público con evidencias.",
+  "ejemplo": "Presenten ante otro curso posiciones sobre un asunto escolar y respondan preguntas del público con evidencias.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-05",
+  "codigo": "U3-05",
+  "tipo": "tecnica",
+  "nombre": "Diario de aprendizaje",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "valoracion"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 61.",
+  "descripcion": "Al terminar una práctica, escriban qué creían al inicio, qué evidencia modificó su idea y qué probarán después.",
+  "ejemplo": "Al terminar una práctica, escriban qué creían al inicio, qué evidencia modificó su idea y qué probarán después.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-06",
+  "codigo": "U3-06",
+  "tipo": "tecnica",
+  "nombre": "Discusión de gabinete",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 71.",
+  "descripcion": "Asuman funciones en un comité escolar ficticio. Produzcan un acta que consigne decisión, razones y responsable.",
+  "ejemplo": "Asuman funciones en un comité escolar ficticio. Produzcan un acta que consigne decisión, razones y responsable.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-07",
+  "codigo": "U3-07",
+  "tipo": "tecnica",
+  "nombre": "Documentales",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 81.",
+  "descripcion": "Armen un documental breve con observaciones del entorno. Etiqueten qué afirmaciones se apoyan en cada toma.",
+  "ejemplo": "Armen un documental breve con observaciones del entorno. Etiqueten qué afirmaciones se apoyan en cada toma.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-08",
+  "codigo": "U3-08",
+  "tipo": "tecnica",
+  "nombre": "Encuesta interactiva",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 93.",
+  "descripcion": "Sondeen las predicciones del grupo antes de una demostración. Comparen las respuestas antes y después de observarla.",
+  "ejemplo": "Sondeen las predicciones del grupo antes de una demostración. Comparen las respuestas antes y después de observarla.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-10",
+  "codigo": "U3-10",
+  "tipo": "tecnica",
+  "nombre": "Estudio de noticia falsa",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 115.",
+  "descripcion": "Rastreen una afirmación hasta su fuente. Contrasten fecha, autoría y evidencia y expliquen qué queda por verificar.",
+  "ejemplo": "Rastreen una afirmación hasta su fuente. Contrasten fecha, autoría y evidencia y expliquen qué queda por verificar.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-11",
+  "codigo": "U3-11",
+  "tipo": "tecnica",
+  "nombre": "Exegética",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 125.",
+  "descripcion": "Interpreten un pasaje en su contexto. Apoyen su lectura en palabras del texto y contrasten una segunda interpretación.",
+  "ejemplo": "Interpreten un pasaje en su contexto. Apoyen su lectura en palabras del texto y contrasten una segunda interpretación.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-12",
+  "codigo": "U3-12",
+  "tipo": "tecnica",
+  "nombre": "Fábula",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 135.",
+  "descripcion": "Escriban una fábula sobre una decisión cotidiana. Otra pareja infiere la moraleja antes de leer el cierre.",
+  "ejemplo": "Escriban una fábula sobre una decisión cotidiana. Otra pareja infiere la moraleja antes de leer el cierre.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-14",
+  "codigo": "U3-14",
+  "tipo": "tecnica",
+  "nombre": "Histograma",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 159.",
+  "descripcion": "Agrupen medidas de longitud en intervalos iguales. Expliquen cómo cambia el histograma si modifican el ancho de intervalo.",
+  "ejemplo": "Agrupen medidas de longitud en intervalos iguales. Expliquen cómo cambia el histograma si modifican el ancho de intervalo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-15",
+  "codigo": "U3-15",
+  "tipo": "tecnica",
+  "nombre": "Pensamiento analógico",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 169.",
+  "descripcion": "Comparen un circuito con una red de caminos. Identifiquen una semejanza explicativa y un límite de la analogía.",
+  "ejemplo": "Comparen un circuito con una red de caminos. Identifiquen una semejanza explicativa y un límite de la analogía.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-16",
+  "codigo": "U3-16",
+  "tipo": "tecnica",
+  "nombre": "Poesía lírica",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 179.",
+  "descripcion": "Transformen una observación del patio en un poema breve. Expliquen qué imagen comunica la emoción elegida.",
+  "ejemplo": "Transformen una observación del patio en un poema breve. Expliquen qué imagen comunica la emoción elegida.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-17",
+  "codigo": "U3-17",
+  "tipo": "tecnica",
+  "nombre": "Sesión bibliográfica",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 189.",
+  "descripcion": "Cada equipo presenta una fuente sobre una misma pregunta. Elaboren una bibliografía comentada según la utilidad de cada fuente.",
+  "ejemplo": "Cada equipo presenta una fuente sobre una misma pregunta. Elaboren una bibliografía comentada según la utilidad de cada fuente.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-18",
+  "codigo": "U3-18",
+  "tipo": "tecnica",
+  "nombre": "SQA",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 199.",
+  "descripcion": "Completen tres columnas sobre un fenómeno: qué sé, qué quiero saber y qué aprendí. Apoyen la última respuesta en una evidencia.",
+  "ejemplo": "Completen tres columnas sobre un fenómeno: qué sé, qué quiero saber y qué aprendí. Apoyen la última respuesta en una evidencia.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-19",
+  "codigo": "U3-19",
+  "tipo": "tecnica",
+  "nombre": "Suasoria",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 209.",
+  "descripcion": "Escriban un consejo persuasivo dirigido a un personaje que debe decidir. Anticipen y respondan una objeción.",
+  "ejemplo": "Escriban un consejo persuasivo dirigido a un personaje que debe decidir. Anticipen y respondan una objeción.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U3-20",
+  "codigo": "U3-20",
+  "tipo": "tecnica",
+  "nombre": "Tablón de anuncios",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 3, p. 219.",
+  "descripcion": "Organicen un tablón con avisos de investigación. Cada aviso contiene una pregunta, una evidencia y un contacto del equipo.",
+  "ejemplo": "Organicen un tablón con avisos de investigación. Cada aviso contiene una pregunta, una evidencia y un contacto del equipo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-02",
+  "codigo": "U4-02",
+  "tipo": "tecnica",
+  "nombre": "Análisis de hechos",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 27.",
+  "descripcion": "Reconstruyan un incidente ficticio con tres fuentes. Separen los hechos verificables de las inferencias.",
+  "ejemplo": "Reconstruyan un incidente ficticio con tres fuentes. Separen los hechos verificables de las inferencias.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-03",
+  "codigo": "U4-03",
+  "tipo": "tecnica",
+  "nombre": "Anuncio publicitario",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 39.",
+  "descripcion": "Diseñen dos anuncios del mismo producto para públicos distintos. Expliquen los cambios de lenguaje e imagen.",
+  "ejemplo": "Diseñen dos anuncios del mismo producto para públicos distintos. Expliquen los cambios de lenguaje e imagen.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-04",
+  "codigo": "U4-04",
+  "tipo": "tecnica",
+  "nombre": "Atributos",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 51.",
+  "descripcion": "Describan un objeto por sus atributos. Modifiquen uno y predigan cómo cambiaría su funcionamiento.",
+  "ejemplo": "Describan un objeto por sus atributos. Modifiquen uno y predigan cómo cambiaría su funcionamiento.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-06",
+  "codigo": "U4-06",
+  "tipo": "tecnica",
+  "nombre": "Diálogos simultáneos",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 71.",
+  "descripcion": "Conversen por parejas durante dos minutos. Cada estudiante comunica al grupo la idea principal de su interlocutor.",
+  "ejemplo": "Conversen por parejas durante dos minutos. Cada estudiante comunica al grupo la idea principal de su interlocutor.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-07",
+  "codigo": "U4-07",
+  "tipo": "tecnica",
+  "nombre": "Feynman",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 81.",
+  "descripcion": "Expliquen un concepto con palabras cotidianas. Detecten un vacío, consulten una fuente y reescriban la explicación.",
+  "ejemplo": "Expliquen un concepto con palabras cotidianas. Detecten un vacío, consulten una fuente y reescriban la explicación.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-09",
+  "codigo": "U4-09",
+  "tipo": "tecnica",
+  "nombre": "Lluvia de ideas dirigida",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 103.",
+  "descripcion": "Generen ideas por turnos sobre una pregunta precisa. Agrúpenlas y seleccionen una usando un criterio acordado.",
+  "ejemplo": "Generen ideas por turnos sobre una pregunta precisa. Agrúpenlas y seleccionen una usando un criterio acordado.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-10",
+  "codigo": "U4-10",
+  "tipo": "tecnica",
+  "nombre": "Mapa semántico",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 113.",
+  "descripcion": "Construyan una red de palabras sobre un tema. Nombren la relación que explica cada agrupación.",
+  "ejemplo": "Construyan una red de palabras sobre un tema. Nombren la relación que explica cada agrupación.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-11",
+  "codigo": "U4-11",
+  "tipo": "tecnica",
+  "nombre": "Mapeo de procesos",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 123.",
+  "descripcion": "Sigan el proceso de préstamo de un libro. Marquen entradas, responsables y un paso que podría simplificarse.",
+  "ejemplo": "Sigan el proceso de préstamo de un libro. Marquen entradas, responsables y un paso que podría simplificarse.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-12",
+  "codigo": "U4-12",
+  "tipo": "tecnica",
+  "nombre": "Mesa redonda con interrogador",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 133.",
+  "descripcion": "Un moderador formula la misma pregunta a varios participantes. El grupo contrasta las razones en una tabla.",
+  "ejemplo": "Un moderador formula la misma pregunta a varios participantes. El grupo contrasta las razones en una tabla.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-13",
+  "codigo": "U4-13",
+  "tipo": "tecnica",
+  "nombre": "Mnemotecnia",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 143.",
+  "descripcion": "Creen una pista para recordar una secuencia. Al día siguiente comprueben qué pasos pueden recuperar y explicar.",
+  "ejemplo": "Creen una pista para recordar una secuencia. Al día siguiente comprueben qué pasos pueden recuperar y explicar.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-14",
+  "codigo": "U4-14",
+  "tipo": "tecnica",
+  "nombre": "Portafolio de evidencias digital",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "valoracion"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 153.",
+  "descripcion": "Seleccionen dos versiones de un trabajo. Añadan una nota que señale una mejora observable y la evidencia que la demuestra.",
+  "ejemplo": "Seleccionen dos versiones de un trabajo. Añadan una nota que señale una mejora observable y la evidencia que la demuestra.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-15",
+  "codigo": "U4-15",
+  "tipo": "tecnica",
+  "nombre": "Redes conceptuales",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 163.",
+  "descripcion": "Conecten conceptos de dos unidades. Justifiquen un enlace que cruce ambas unidades con un ejemplo.",
+  "ejemplo": "Conecten conceptos de dos unidades. Justifiquen un enlace que cruce ambas unidades con un ejemplo.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-17",
+  "codigo": "U4-17",
+  "tipo": "tecnica",
+  "nombre": "Simposio",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 185.",
+  "descripcion": "Repartan facetas de un problema entre ponentes. Redacten una síntesis que articule las aportaciones.",
+  "ejemplo": "Repartan facetas de un problema entre ponentes. Redacten una síntesis que articule las aportaciones.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-18",
+  "codigo": "U4-18",
+  "tipo": "tecnica",
+  "nombre": "Socioaprendizaje",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 195.",
+  "descripcion": "Aprendan un procedimiento observando a un compañero. Intercambien papeles y comenten qué ayuda resultó eficaz.",
+  "ejemplo": "Aprendan un procedimiento observando a un compañero. Intercambien papeles y comenten qué ayuda resultó eficaz.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-19",
+  "codigo": "U4-19",
+  "tipo": "tecnica",
+  "nombre": "Tuits",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 205.",
+  "descripcion": "Condensen una conclusión en un mensaje breve para el tablón del aula. Mantengan la evidencia esencial al reducir palabras.",
+  "ejemplo": "Condensen una conclusión en un mensaje breve para el tablón del aula. Mantengan la evidencia esencial al reducir palabras.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U4-20",
+  "codigo": "U4-20",
+  "tipo": "tecnica",
+  "nombre": "Valoración de decisiones",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "valoracion"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 4, p. 217.",
+  "descripcion": "Comparen decisiones posibles mediante costos, beneficios y personas afectadas. Justifiquen qué criterio pesa más.",
+  "ejemplo": "Comparen decisiones posibles mediante costos, beneficios y personas afectadas. Justifiquen qué criterio pesa más.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-03",
+  "codigo": "U5-03",
+  "tipo": "tecnica",
+  "nombre": "Demostración silenciosa",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 37.",
+  "descripcion": "Observen una demostración sin explicación verbal. Reconstruyan los pasos y señalen qué necesitarían verificar.",
+  "ejemplo": "Observen una demostración sin explicación verbal. Reconstruyan los pasos y señalen qué necesitarían verificar.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-04",
+  "codigo": "U5-04",
+  "tipo": "tecnica",
+  "nombre": "Descripción de un personaje",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 47.",
+  "descripcion": "Describan un personaje mediante acciones, rasgos y relaciones. Justifiquen un rasgo con un pasaje de la obra.",
+  "ejemplo": "Describan un personaje mediante acciones, rasgos y relaciones. Justifiquen un rasgo con un pasaje de la obra.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-05",
+  "codigo": "U5-05",
+  "tipo": "tecnica",
+  "nombre": "Estudio intercalado",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 59.",
+  "descripcion": "Alternen tres tipos de problemas en una práctica. Antes de resolver cada uno, expliquen qué estrategia corresponde.",
+  "ejemplo": "Alternen tres tipos de problemas en una práctica. Antes de resolver cada uno, expliquen qué estrategia corresponde.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-06",
+  "codigo": "U5-06",
+  "tipo": "tecnica",
+  "nombre": "Examen práctico",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "valoracion"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 69.",
+  "descripcion": "Realicen un procedimiento observable bajo una consigna común. Valoren la ejecución y el resultado con criterios anticipados.",
+  "ejemplo": "Realicen un procedimiento observable bajo una consigna común. Valoren la ejecución y el resultado con criterios anticipados.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-07",
+  "codigo": "U5-07",
+  "tipo": "tecnica",
+  "nombre": "Fotomontaje digital",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 79.",
+  "descripcion": "Compongan un fotomontaje con imágenes propias o autorizadas. Expliquen qué relación comunica la composición.",
+  "ejemplo": "Compongan un fotomontaje con imágenes propias o autorizadas. Expliquen qué relación comunica la composición.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-08",
+  "codigo": "U5-08",
+  "tipo": "tecnica",
+  "nombre": "Instrucción personalizada",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 89.",
+  "descripcion": "Elijan una tarea según una dificultad detectada. Acuerden una meta breve y revisen el progreso con el docente.",
+  "ejemplo": "Elijan una tarea según una dificultad detectada. Acuerden una meta breve y revisen el progreso con el docente.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-10",
+  "codigo": "U5-10",
+  "tipo": "tecnica",
+  "nombre": "Juego de negocios",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 109.",
+  "descripcion": "Gestionen un negocio ficticio con un presupuesto limitado. Comparen la previsión del equipo con el balance obtenido.",
+  "ejemplo": "Gestionen un negocio ficticio con un presupuesto limitado. Comparen la previsión del equipo con el balance obtenido.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-11",
+  "codigo": "U5-11",
+  "tipo": "tecnica",
+  "nombre": "Juego de roles",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 121.",
+  "descripcion": "Representen una reunión con intereses distintos. Al cerrar, distingan la posición asumida de su opinión personal.",
+  "ejemplo": "Representen una reunión con intereses distintos. Al cerrar, distingan la posición asumida de su opinión personal.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-12",
+  "codigo": "U5-12",
+  "tipo": "tecnica",
+  "nombre": "Práctica distribuida",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 131.",
+  "descripcion": "Distribuyan tres prácticas breves del mismo contenido en días distintos. Comparen qué recuperan sin consultar apuntes.",
+  "ejemplo": "Distribuyan tres prácticas breves del mismo contenido en días distintos. Comparen qué recuperan sin consultar apuntes.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-15",
+  "codigo": "U5-15",
+  "tipo": "tecnica",
+  "nombre": "Reportaje",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 163.",
+  "descripcion": "Construyan un reportaje sobre un asunto escolar. Combinen observación y entrevista e identifiquen el origen de cada dato.",
+  "ejemplo": "Construyan un reportaje sobre un asunto escolar. Combinen observación y entrevista e identifiquen el origen de cada dato.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-16",
+  "codigo": "U5-16",
+  "tipo": "tecnica",
+  "nombre": "SCAMPER",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 173.",
+  "descripcion": "Rediseñen un objeto cotidiano probando sustituir, combinar o eliminar componentes. Dibujen una alternativa y expliquen su utilidad.",
+  "ejemplo": "Rediseñen un objeto cotidiano probando sustituir, combinar o eliminar componentes. Dibujen una alternativa y expliquen su utilidad.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-18",
+  "codigo": "U5-18",
+  "tipo": "tecnica",
+  "nombre": "Taller",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 193.",
+  "descripcion": "Produzcan una primera versión durante el taller, reciban una observación concreta y documenten la mejora en la segunda versión.",
+  "ejemplo": "Produzcan una primera versión durante el taller, reciban una observación concreta y documenten la mejora en la segunda versión.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-19",
+  "codigo": "U5-19",
+  "tipo": "tecnica",
+  "nombre": "Videocápsula",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 205.",
+  "descripcion": "Graben una explicación de un minuto sobre un solo concepto. Incluyan un ejemplo y una pregunta de comprobación.",
+  "ejemplo": "Graben una explicación de un minuto sobre un solo concepto. Incluyan un ejemplo y una pregunta de comprobación.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
+ },
+ {
+  "id": "bi-U5-20",
+  "codigo": "U5-20",
+  "tipo": "tecnica",
+  "nombre": "Visitas guiadas virtuales 360",
+  "clasificacion": "Técnicas didácticas · UnADM",
+  "momentos": [
+   "practica"
+  ],
+  "fuente": "UnADM, 100 Técnicas Didácticas de Enseñanza y Aprendizaje (2023), fascículo 5, p. 215.",
+  "descripcion": "Recorran una visita virtual con una pregunta guía. Identifiquen dos detalles del entorno que sustenten su respuesta.",
+  "ejemplo": "Recorran una visita virtual con una pregunta guía. Identifiquen dos detalles del entorno que sustenten su respuesta.",
+  "areas": "Todas las áreas",
+  "pasos": "",
+  "recursos": ""
  }
 ],
 };

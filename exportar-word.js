@@ -94,8 +94,11 @@ function fechaLarga(iso) {
   return new Date(a, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, periodoNombre, tipoLabel, numEstudiantes, piar, rangos, momentos }) {
+async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, periodoNombre, tipoLabel, numEstudiantes, piar, rangos, momentos, rubricas = [] }) {
   const c = config || {};
+  const contenido = [];
+  const visible = k => !plan.ocultosFormato?.includes(k);
+  const incluye = id => plan.seccionesBase?.includes(id) ?? !plan.seccionesLibres;
   if (plan.seccionesLibres) {
     const nombre = plan.titulo || 'Planeación';
     const hijos = [titulo(nombre)];
@@ -103,101 +106,122 @@ async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, pe
       hijos.push(titulo(seccion.nombre));
       if (seccion.campos.length) hijos.push(tabla(seccion.campos.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
     }
-    return documento(c,nombre,[{properties:VERTICAL,children:hijos}]);
+    if (!plan.seccionesBase?.length) return documento(c,nombre,[{properties:VERTICAL,children:hijos}]);
+    contenido.push(...hijos);
+  } else {
+    contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 40 }, children: [new TextRun({ text: 'ORIENTACIONES DIDÁCTICAS', bold: true, font: FUENTE, size: 24 })] }));
+    contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: `Planeación ${(visible('tipo') ? tipoLabel.toLowerCase() : '')}${plan.titulo ? ' – ' + plan.titulo : ''}`, font: FUENTE, size: 20 })] }));
   }
-  const contenido = [];
-  const visible = k => !plan.ocultosFormato?.includes(k);
   const propios = seccion => (plan.camposPropios || []).filter(campo => (campo.seccion || 'adicionales') === seccion);
   const bloque = (etiqueta, texto) => new TableRow({ children: [celda([
     new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: etiqueta, bold: true, font: FUENTE, size: 20 })] }),
     ...parrafos(texto || ''),
   ])] });
 
-  contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 40 }, children: [new TextRun({ text: 'ORIENTACIONES DIDÁCTICAS', bold: true, font: FUENTE, size: 24 })] }));
-  contenido.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: `Planeación ${(visible('tipo') ? tipoLabel.toLowerCase() : '')}${plan.titulo ? ' – ' + plan.titulo : ''}`, font: FUENTE, size: 20 })] }));
-
-  // 1. Identificación
-  const fechas = [...new Set([visible('fechaInicio') && plan.fechaInicio, visible('fechaFin') && plan.fechaFin].filter(Boolean))];
-  const datos = [
-    ['areaId', 'Área/Asignatura', areaNombre], ['docente', 'Docente', c.docente],
-    ['duracion', 'Duración', plan.duracion], ['periodoId', 'Período', periodoNombre],
-    ['grupoId', 'Grado/Grupos', grupoNombre], ['numEstudiantes', 'Número de estudiantes', String(numEstudiantes ?? '')],
-    ['locativos', 'Locativos', plan.locativos], ['recursos', 'Recursos', plan.recursos],
-    ...(visible('fechaInicio') || visible('fechaFin') ? [['fechas', 'Fecha(s)', fechas.map(fechaLarga).join(' al ')]] : []),
-    ['anio', 'Año lectivo', String(c.anio || '')],
-  ];
-  const pares = datos.filter(([k]) => visible(k)).map(([,nombre,valor]) => [nombre,valor]);
-  for (const campo of propios('identificacion')) pares.push([campo.nombre,campo.valor]);
-  const filas = [];
-  for (let i = 0; i < pares.length; i += 2) {
-    const par = pares.slice(i,i+2);
-    filas.push(new TableRow({children: par.flatMap(([nombre,valor]) => [
-      celda(nombre, {ancho:17, fondo:GRIS, negrita:true}), celda(valor || '', {columnas: par.length === 1 ? 3 : 1}),
-    ])}));
-  }
-  contenido.push(titulo('1. Identificación'), tabla(filas));
-  contenido.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
-  contenido.push(tabla([
-    new TableRow({ children: [celda('Diversidad del aula', { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
-    ...(visible('estilos') ? [bloque('Estilos de aprendizaje:', plan.estilos)] : []),
-    ...(visible('gustos') ? [bloque('Los gustos:', plan.gustos)] : []),
-    ...(visible('caracteristicas') ? [bloque('Características del grupo, dificultades y barreras para el aprendizaje y la participación:', plan.caracteristicas)] : []),
-    ...(visible('ajustes') ? [bloque('Ajustes y apoyos:', [plan.ajustes, piar ? 'Estudiantes con PIAR: ' + piar : ''].filter(Boolean).join('\n'))] : []),
-    ...propios('diversidad').map(campo => bloque(campo.nombre, campo.valor)),
-  ]));
-
-  // 2. Fundamentación
-  contenido.push(titulo('2. Fundamentación'));
-  const des = [plan.desempenoSaber && 'Saber: ' + plan.desempenoSaber, plan.desempenoHacer && 'Hacer: ' + plan.desempenoHacer, plan.desempenoSer && 'Ser: ' + plan.desempenoSer].filter(Boolean).join('\n');
   const camposVisibles = (filas) => filas.filter(([k]) => !plan.ocultosFormato?.includes(k)).map(([,nombre,valor]) => filaEtiqueta(nombre,valor));
-  const fundamentos = camposVisibles([
-    ['componentes','Componentes',plan.componentes],['competencias','Competencias',plan.competencias],
-    ...(plan.estandares ? [['estandares','Estándares básicos de competencias',plan.estandares]] : []),
-    ...(plan.dba ? [['dba','Derechos Básicos de Aprendizaje',plan.dba]] : []),
-    ['evidencias','Evidencias de aprendizaje',plan.evidencias],...(des ? [['des','Indicadores de desempeño',des]] : []),
-    ['unidad','Unidad',plan.unidad],['objetivo','Objetivo de aprendizaje',plan.objetivo],['pregunta','Situación / pregunta problematizadora',plan.pregunta],
-    ...(plan.tme ? [['tme','Métodos, técnicas y estrategias',plan.tme]] : []),
-  ]);
-  fundamentos.push(...propios('fundamentacion').map(campo => filaEtiqueta(campo.nombre,campo.valor)));
-  if (fundamentos.length) contenido.push(tabla(fundamentos));
-
-  // 2.1 Evaluación
-  contenido.push(titulo('2.1 Evaluación'));
-  const niv = ['superior', 'alto', 'basico', 'bajo'];
-  const crits = (plan.criterios || []).filter((x) => x.criterio);
-  contenido.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
-    new TableRow({ tableHeader: true, children: [celda('Criterios de evaluación', { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF', ancho: 24 }),
-      ...niv.map((k) => celda(rangos?.[k] || k, { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF', ancho: 19 }))] }),
-    ...(crits.length ? crits : [{}, {}, {}]).map((x) => new TableRow({ children: [celda(x.criterio || '', { negrita: true }), ...niv.map((k) => celda(x[k] || ''))] })),
-  ] }));
-  if (plan.evaluacion) {
-    contenido.push(new Paragraph({ spacing: { after: 60 }, children: [] }));
-    contenido.push(tabla([filaEtiqueta('Técnicas e instrumentos de evaluación', plan.evaluacion)]));
+  if (incluye('identificacion')) {
+    // Identificación
+    const fechas = [...new Set([visible('fechaInicio') && plan.fechaInicio, visible('fechaFin') && plan.fechaFin].filter(Boolean))];
+    const datos = [
+      ['areaId', 'Área/Asignatura', areaNombre], ['docente', 'Docente', c.docente],
+      ['duracion', 'Duración', plan.duracion], ['periodoId', 'Período', periodoNombre],
+      ['grupoId', 'Grado/Grupos', grupoNombre], ['numEstudiantes', 'Número de estudiantes', String(numEstudiantes ?? '')],
+      ['locativos', 'Locativos', plan.locativos], ['recursos', 'Recursos', plan.recursos],
+      ...(visible('fechaInicio') || visible('fechaFin') ? [['fechas', 'Fecha(s)', fechas.map(fechaLarga).join(' al ')]] : []),
+      ['anio', 'Año lectivo', String(c.anio || '')],
+    ];
+    const pares = datos.filter(([k]) => visible(k)).map(([,nombre,valor]) => [nombre,valor]);
+    for (const campo of propios('identificacion')) pares.push([campo.nombre,campo.valor]);
+    const filas = [];
+    for (let i = 0; i < pares.length; i += 2) {
+      const par = pares.slice(i,i+2);
+      filas.push(new TableRow({children: par.flatMap(([nombre,valor]) => [
+        celda(nombre, {ancho:17, fondo:GRIS, negrita:true}), celda(valor || '', {columnas: par.length === 1 ? 3 : 1}),
+      ])}));
+    }
+    contenido.push(titulo('Identificación'), tabla(filas));
+    contenido.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
   }
 
-  const otrosEvaluacion = propios('evaluacion');
-  if (otrosEvaluacion.length) contenido.push(tabla(otrosEvaluacion.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+  if (incluye('diversidad')) {
+    contenido.push(tabla([
+      new TableRow({ children: [celda('Diversidad del aula', { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
+      ...(visible('estilos') ? [bloque('Estilos de aprendizaje:', plan.estilos)] : []),
+      ...(visible('gustos') ? [bloque('Los gustos:', plan.gustos)] : []),
+      ...(visible('caracteristicas') ? [bloque('Características del grupo, dificultades y barreras para el aprendizaje y la participación:', plan.caracteristicas)] : []),
+      ...(visible('ajustes') ? [bloque('Ajustes y apoyos:', [plan.ajustes, piar ? 'Estudiantes con PIAR: ' + piar : ''].filter(Boolean).join('\n'))] : []),
+      ...propios('diversidad').map(campo => bloque(campo.nombre, campo.valor)),
+    ]));
+  }
 
-  // 3. Acciones metodológicas
-  contenido.push(titulo('3. Acciones metodológicas'));
-  const sesiones = plan.sesiones || [];
-  const ms = momentos || [];
-  sesiones.forEach((s, i) => {
-    const encabezado = [sesiones.length > 1 ? `Sesión ${i + 1}` : 'Sesión', s.titulo, s.fecha ? fechaLarga(s.fecha) : '', s.duracion ? `${s.duracion} min` : ''].filter(Boolean).join(' · ');
+  if (incluye('fundamentacion')) {
+    // Fundamentación
+    contenido.push(titulo('Fundamentación'));
+    const des = [plan.desempenoSaber && 'Saber: ' + plan.desempenoSaber, plan.desempenoHacer && 'Hacer: ' + plan.desempenoHacer, plan.desempenoSer && 'Ser: ' + plan.desempenoSer].filter(Boolean).join('\n');
+
+    const fundamentos = camposVisibles([
+      ['componentes','Componentes',plan.componentes],['competencias','Competencias',plan.competencias],
+      ...(plan.estandares ? [['estandares','Estándares básicos de competencias',plan.estandares]] : []),
+      ...(plan.dba ? [['dba','Derechos Básicos de Aprendizaje',plan.dba]] : []),
+      ['evidencias','Evidencias de aprendizaje',plan.evidencias],...(des ? [['des','Indicadores de desempeño',des]] : []),
+      ['unidad','Unidad',plan.unidad],['objetivo','Objetivo de aprendizaje',plan.objetivo],['pregunta','Situación / pregunta problematizadora',plan.pregunta],
+      ...(plan.tme ? [['tme','Métodos, técnicas y estrategias',plan.tme]] : []),
+    ]);
+    fundamentos.push(...propios('fundamentacion').map(campo => filaEtiqueta(campo.nombre,campo.valor)));
+    if (fundamentos.length) contenido.push(tabla(fundamentos));
+  }
+
+  if (incluye('evaluacion')) {
+    // Evaluación
+    contenido.push(titulo('Evaluación'));
+    const niv = ['superior', 'alto', 'basico', 'bajo'];
+    const crits = (plan.criterios || []).filter((x) => x.criterio);
     contenido.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
-      new TableRow({ children: [celda(encabezado, { columnas: 3, fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
-      new TableRow({ tableHeader: true, children: [celda('Momento', { fondo: GRIS, negrita: true, ancho: 17 }), celda('Acciones', { fondo: GRIS, negrita: true, ancho: 53 }), celda('Mediaciones (recursos o materiales didácticos)', { fondo: GRIS, negrita: true, ancho: 30 })] }),
-      ...ms.map((m) => new TableRow({ children: [celda(m.t, { negrita: true }), celda(s[m.k] || ''), celda([s[m.k + 'Med'], ...(s.adjuntos?.[m.k] || []).map(r => [r.nombre,r.url || r.ruta].filter(Boolean).join(' · '))].filter(Boolean).join('\n'))] })),
+      new TableRow({ tableHeader: true, children: [celda('Criterios de evaluación', { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF', ancho: 24 }),
+        ...niv.map((k) => celda(rangos?.[k] || k, { fondo: AZUL, negrita: true, colorTexto: 'FFFFFF', ancho: 19 }))] }),
+      ...(crits.length ? crits : [{}, {}, {}]).map((x) => new TableRow({ children: [celda(x.criterio || '', { negrita: true }), ...niv.map((k) => celda(x[k] || ''))] })),
     ] }));
-    contenido.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
-  });
+    if (visible('evaluacion') && plan.evaluacion) {
+      contenido.push(new Paragraph({ spacing: { after: 60 }, children: [] }));
+      contenido.push(tabla([filaEtiqueta('Técnicas e instrumentos de evaluación', plan.evaluacion)]));
+    }
 
-  const otrosMetodos = propios('metodologia');
-  if (otrosMetodos.length) contenido.push(tabla(otrosMetodos.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+    for (const r of rubricas) {
+      contenido.push(titulo(r.nombre));
+      const filas = r.criterios.map(criterio => filaEtiqueta(criterio.nombre, r.niveles.map((nivel,i) =>
+        [nivel.nombre + ' (' + nivel.valor + ')', r.descriptores?.[criterio.id]?.[i]].filter(Boolean).join(' · ')
+      ).join('\n')));
+      if (filas.length) contenido.push(tabla(filas));
+    }
 
-  const adicionales = camposVisibles([['bibliografia','Bibliografía y/o cibergrafía',plan.bibliografia],['observaciones','Observaciones y reflexiones',plan.observaciones]]);
-  for (const campo of propios('adicionales')) adicionales.push(filaEtiqueta(campo.nombre,campo.valor));
-  if (adicionales.length) contenido.push(tabla(adicionales));
+    const otrosEvaluacion = propios('evaluacion');
+    if (otrosEvaluacion.length) contenido.push(tabla(otrosEvaluacion.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+  }
+
+  if (incluye('metodologia')) {
+    // Acciones metodológicas
+    contenido.push(titulo('Acciones metodológicas'));
+    const sesiones = plan.sesiones || [];
+    const ms = momentos || [];
+    sesiones.forEach((s, i) => {
+      const encabezado = [sesiones.length > 1 ? `Sesión ${i + 1}` : 'Sesión', s.titulo, s.fecha ? fechaLarga(s.fecha) : '', s.duracion ? `${s.duracion} min` : ''].filter(Boolean).join(' · ');
+      contenido.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+        new TableRow({ children: [celda(encabezado, { columnas: 3, fondo: AZUL, negrita: true, colorTexto: 'FFFFFF' })] }),
+        new TableRow({ tableHeader: true, children: [celda('Momento', { fondo: GRIS, negrita: true, ancho: 17 }), celda('Acciones', { fondo: GRIS, negrita: true, ancho: 53 }), celda('Mediaciones (recursos o materiales didácticos)', { fondo: GRIS, negrita: true, ancho: 30 })] }),
+        ...ms.map((m) => new TableRow({ children: [celda(m.t, { negrita: true }), celda(s[m.k] || ''), celda([s[m.k + 'Med'], ...(s.adjuntos?.[m.k] || []).map(r => [r.nombre,r.url || r.ruta].filter(Boolean).join(' · '))].filter(Boolean).join('\n'))] })),
+      ] }));
+      contenido.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
+    });
+
+    const otrosMetodos = propios('metodologia');
+    if (otrosMetodos.length) contenido.push(tabla(otrosMetodos.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+  }
+
+  if (incluye('adicionales')) {
+    const adicionales = camposVisibles([['bibliografia','Bibliografía y/o cibergrafía',plan.bibliografia],['observaciones','Observaciones y reflexiones',plan.observaciones]]);
+    for (const campo of propios('adicionales')) adicionales.push(filaEtiqueta(campo.nombre,campo.valor));
+    if (adicionales.length) contenido.push(tabla(adicionales));
+  }
 
   // Firmas
   contenido.push(new Paragraph({ spacing: { before: 700 }, children: [] }));

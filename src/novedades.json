@@ -35,5 +35,10 @@
   "2.5.6": [
     "En las pruebas y la vinculación del celular, pulsa «Actualizar redes» si cambias de WiFi. Si el computador tiene varias conexiones, puedes elegir la red con la IP del celular.",
     "Las pruebas de los estudiantes y el celular del docente comparten el mismo puerto cuando se activan al mismo tiempo."
+  ],
+  "2.5.7": [
+    "Crea plantillas desde cero o combina secciones propias con las de Tiza. Configura la plantilla base y el permiso para personalizar cada planeación.",
+    "Vincula rúbricas a la planeación, adapta una copia y exporta sus criterios a Word. El banco incluye una rúbrica para debates.",
+    "El banco pedagógico incorpora 100 propuestas de aula con referencias a los cinco fascículos de técnicas didácticas de la UnADM. Puedes consultarlas al planear y usarlas como contexto para la IA."
   ]
 }

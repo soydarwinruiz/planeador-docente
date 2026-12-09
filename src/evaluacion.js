@@ -238,7 +238,7 @@ RENDERS.calificaciones = () => {
   contextoPorDefecto(c);
   const principales = [['planilla','📊 Planilla de notas'],['entregas','📥 Entregas y nota por lote']];
   const otras = {
-    'Planificación y seguimiento': [['programacion','Programación evaluativa'],['rubricas','Instrumentos de evaluación'],['apoyo','Planes de apoyo']],
+    'Planificación y seguimiento': [['programacion','Programación evaluativa'],['rubricas','Rúbricas e instrumentos'],['apoyo','Planes de apoyo']],
     'Consultas e informes': [['anual','Consolidado anual'],['riesgo','Semáforo de riesgo'],['observaciones','Observaciones del boletín'],['registro','Registro de cambios']],
   };
   const pestanas = `<nav class="pestanas eval-vistas" aria-label="Vistas de evaluación">

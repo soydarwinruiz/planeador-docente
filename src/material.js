@@ -58,7 +58,9 @@ async function materialRubrica(planId, sesId) {
     rub.criterios.push({ id, nombre: String(c.nombre).slice(0, 200) });
     rub.descriptores[id] = niveles.map((_, i) => String((c.descriptores || [])[i] || ''));
   }
-  S.rubricas.push(rub); guardar(); cerrarModal();
+  S.rubricas.push(rub);
+  (p.rubricaIds ||= []).push(rub.id);
+  tocarPlan(p); cerrarModal(); render();
   editarRubrica(rub.id);
   aviso('Rúbrica creada. Revísala y ajústala; luego úsala en la programación evaluativa.', 'ok');
 }
