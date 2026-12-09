@@ -32,9 +32,9 @@ function ipsLocales() {
   const r = [];
   for (const [nombre, lista] of Object.entries(os.networkInterfaces())) {
     for (const x of lista || []) {
-      if (x.family !== 'IPv4' || x.internal || x.address.startsWith('169.254.')) continue;
+      if ((x.family !== 'IPv4' && x.family !== 4) || x.internal || x.address.startsWith('169.254.')) continue;
       const privada = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address);
-      r.push({ ip: x.address, nombre, privada });
+      r.push({ ip: x.address, mascara: x.netmask, nombre, privada });
     }
   }
   // primero las redes privadas típicas de WiFi / punto de acceso
@@ -179,8 +179,13 @@ async function atender(req, res) {
   }
 }
 
+let apertura = null;
 async function iniciarServidor() {
   if (servidor) return puerto;
+  if (!apertura) apertura = escucharEnRed().finally(() => { apertura = null; });
+  return apertura;
+}
+async function escucharEnRed() {
   for (const p of [8765, 8766, 8767, 8768, 8780, 8790, 0]) {
     try {
       await new Promise((ok, mal) => {
@@ -204,15 +209,15 @@ function detenerTodo() { celularActivo = false; detener(); cerrarServidor(); }
 async function infoConexion(ruta) {
   const ips = ipsLocales();
   const urls = ips.map((x) => `http://${x.ip}:${puerto}${ruta}`);
-  const qr = urls[0] ? await QRCode.toString(urls[0], { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) : '';
-  return { puerto, ips, urls, qr };
+  const codigosQR = await Promise.all(urls.map(url => QRCode.toString(url, { type:'svg', margin:4, errorCorrectionLevel:'M' })));
+  return { puerto, ips, urls, codigosQR, qr:codigosQR[0] || '' };
 }
 
 function iniciarAplicacionMovil(v) {
   ventana = v;
   ipcMain.handle('qr:iniciar', async (_e, d) => {
     try {
-      const p = await iniciarServidor();
+      await iniciarServidor();
       const codigo = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
       sesion = {
         codigo, grupo: d.grupo, abierta: true, requierePin: !!d.requierePin, barajar: d.barajar !== false, mostrarNota: !!d.mostrarNota,
@@ -225,11 +230,14 @@ function iniciarAplicacionMovil(v) {
         sesion.estados[id] = { token: crypto.randomBytes(16).toString('hex'), respuestas: r.respuestas || {}, salidas: r.salidas || 0, entregado: r.entregado || 0, ...ordenPara(id) };
       }
       if (bloqueo == null) bloqueo = powerSaveBlocker.start('prevent-display-sleep');
-      const ips = ipsLocales();
-      const urls = ips.map((x) => `http://${x.ip}:${p}/?c=${codigo}`);
-      const codigosQR = await Promise.all(urls.map(url => QRCode.toString(url, { type:'svg', margin:4, errorCorrectionLevel:'M' })));
-      return { ok: true, codigo, puerto: p, urls, ips, qr:codigosQR[0] || '', codigosQR, fin: sesion.fin };
+      return { ok:true, codigo, fin:sesion.fin, ...await infoConexion('/?c=' + codigo) };
     } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('aula:conexion', async (_e, modo) => {
+    if (!servidor) return null;
+    if (modo === 'docente' && celularActivo) return infoConexion('/cel');
+    if (modo === 'prueba' && sesion) return {codigo:sesion.codigo, ...await infoConexion('/?c=' + sesion.codigo)};
+    return null;
   });
   ipcMain.handle('qr:cerrar', () => { if (sesion) { sesion.abierta = false; avisar('cerrada'); } return true; });
   ipcMain.handle('qr:reabrir', (_e, minutosExtra) => { if (sesion) { sesion.abierta = true; if (minutosExtra) sesion.fin = Math.max(sesion.fin || Date.now(), Date.now()) + minutosExtra * 60000; avisar('reabierta'); } return { fin: sesion?.fin }; });

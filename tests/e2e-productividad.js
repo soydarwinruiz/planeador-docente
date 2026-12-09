@@ -517,6 +517,27 @@ if (require.main === module) (async () => {
     assert.deepStrictEqual(errores, []);
   });
 
+  await prueba('La prueba y el celular del docente comparten puerto al abrirse juntos', async () => {
+    const {app,w} = await abrir(nuevaCarpeta());
+    try {
+      await sembrar(w);
+      const [docente,examen] = await w.evaluate(() => Promise.all([
+        activarCelular(true),
+        api.qrIniciar({prueba:{titulo:'Prueba de red',preguntas:[]},alumnos:[],grupo:'A'}),
+      ]));
+      assert.ok(docente.ok && examen.ok);
+      assert.strictEqual(docente.puerto,examen.puerto);
+      const base = 'http://127.0.0.1:' + examen.puerto;
+      assert.strictEqual((await fetch(base + '/cel')).status,200);
+      const info = await (await fetch(base + '/api/info?c=' + examen.codigo)).json();
+      assert.strictEqual(info.titulo,'Prueba de red');
+      const actual = await w.evaluate(() => api.conexionAula('prueba'));
+      assert.strictEqual(actual.codigo,examen.codigo);
+      await w.evaluate(() => api.qrDetener());
+      assert.strictEqual((await fetch(base + '/cel')).status,200);
+    } finally { await app.close(); }
+  });
+
   await prueba('Celular: entregas, fotos de trabajos para la retroalimentación y hoja de respuestas ilegible', async () => {
     const dir = nuevaCarpeta();
     const { app, w, errores } = await abrir(dir);

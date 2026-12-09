@@ -379,6 +379,8 @@ function vistaCelulares(p) {
       <div class="ayuda" style="word-break:break-all">${esc(sesionQR.urls[sesionQR.red || 0] || 'No se encontró una red. Conecta el computador a un WiFi o punto de acceso.')}</div>
       ${sesionQR.urls.length > 1 ? `<label>Red para el QR<select onchange="sesionQR.red=+this.value;sesionQR.qr=sesionQR.codigosQR[sesionQR.red];render()">${sesionQR.ips.map((x,i) => `<option value="${i}" ${i === sesionQR.red ? 'selected' : ''}>${esc(x.nombre)} · ${esc(x.ip)}</option>`).join('')}</select></label>` : ''}
 
+      <button class="btn pequeno" onclick="actualizarRedPrueba()">Actualizar redes</button>
+      ${sesionQR.urls.length > 1 ? ayudaRedCelular('prueba') : ''}
       <p><span class="chip ${sesionQR.abierta ? 'terminada' : 'Bajo'}">${sesionQR.abierta ? '● Abierta' : '■ Cerrada'}</span>${restan != null ? ` <span class="chip">⏱ quedan ${restan} min</span>` : ''}</p>
       <div class="fila" style="justify-content:center">
         <button class="btn" onclick="qrGrande()">📽️ QR en grande</button>
@@ -421,6 +423,14 @@ async function abrirPruebaQR(id) {
   sesionQR = { pruebaId: id, codigo: r.codigo, urls: r.urls, ips:r.ips, red:0, codigosQR:r.codigosQR, qr: r.qr, fin: r.fin, abierta: true, alumnos: Object.fromEntries((est.alumnos || []).map((x) => [x.alumnoId, x])) };
   render();
   if (!r.urls.length) aviso('El computador no está conectado a ninguna red WiFi.', 'error');
+}
+async function actualizarRedPrueba() {
+  const actual = sesionQR;
+  const r = await api.conexionAula('prueba');
+  if (!actual || sesionQR !== actual || actual.codigo !== r?.codigo) return;
+  const red = Math.max(0,r.urls.indexOf(actual.urls[actual.red]));
+  Object.assign(actual,r,{red,qr:r.codigosQR[red] || ''});
+  render();
 }
 function qrGrande() {
   const d = document.createElement('div');

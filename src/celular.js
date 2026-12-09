@@ -52,6 +52,42 @@ api.alSolicitudCelular(async ({ id, accion, cuerpo, ip }) => {
   api.responderCelular(id, r.codigo, r.datos);
 });
 
+// Compara las subredes en el PC, sin enviar la dirección del teléfono.
+function indiceRedCelular(ips, telefono) {
+  const numero = direccion => {
+    const partes = String(direccion).trim().split('.');
+    if (partes.length !== 4 || partes.some(p => !/^\d{1,3}$/.test(p) || +p > 255)) return null;
+    return partes.reduce((n,p) => n * 256 + Number(p),0);
+  };
+  const ip = numero(telefono);
+  if (ip === null) return -1;
+  let mejor = -1, mayorMascara = 0;
+  ips.forEach((red,i) => {
+    const propia = numero(red.ip), mascara = numero(red.mascara);
+    if (propia !== null && mascara > mayorMascara && (ip & mascara) === (propia & mascara)) {
+      mejor = i; mayorMascara = mascara;
+    }
+  });
+  return mejor;
+}
+function ayudaRedCelular(modo) {
+  return `<details><summary>Elegir red con la IP del celular</summary>
+    <form onsubmit="event.preventDefault();elegirRedCelular(this,'${modo}')">
+      <label>Dirección IPv4 del celular (en los detalles de su WiFi)<input name="telefono" required placeholder="Ej.: 192.168.1.25"></label>
+      <button class="btn pequeno">Buscar red coincidente</button>
+    </form></details>`;
+}
+function elegirRedCelular(form,modo) {
+  const docente = modo === 'docente';
+  const conexion = docente ? CEL.conexion : sesionQR;
+  if (!conexion) return;
+  const red = indiceRedCelular(conexion.ips,form.elements.telefono.value);
+  if (red < 0) return aviso('Ninguna red detectada coincide. Revisa la IPv4 del WiFi del celular y pulsa Actualizar redes en Tiza.', 'error');
+  if (docente) mostrarVinculoCelular(red);
+  else { sesionQR.red = red; sesionQR.qr = conexion.codigosQR[red]; render(); }
+  aviso('QR listo para la red ' + conexion.ips[red].nombre, 'ok');
+}
+
 // ---------- Vincular ----------
 function dialogoVincularCelular() {
   if (ui.archivo) return aviso('Primero vuelve al año en curso.', 'error');
@@ -68,11 +104,25 @@ async function generarVinculo() {
   if (!r.ok) return;
   CEL.pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
   CEL.pinVence = Date.now() + 10 * 60000; CEL.duracion = duracion; CEL.fallos = 0; CEL.intentos = {};
+  mostrarVinculoCelular(0);
+}
+async function actualizarRedCelular(red) {
+  const anterior = CEL.conexion;
+  const r = await api.conexionAula('docente');
+  if (!r || CEL.conexion !== anterior || !document.querySelector('.cel-qr')) return;
+  CEL.conexion = r;
+  mostrarVinculoCelular(Math.max(0,r.urls.indexOf(anterior.urls[red])));
+}
+function mostrarVinculoCelular(red) {
+  const r = CEL.conexion, duracion = CEL.duracion;
   abrirModal(`<h2>📱 Vincular el celular</h2>
     <div class="rejilla r2" style="align-items:center">
-      <div class="cel-qr" style="text-align:center">${r.qr || '<p class="ayuda">No se encontró una red. Conecta el computador a la WiFi o al punto de acceso del celular.</p>'}</div>
+      <div class="cel-qr" style="text-align:center">${r.codigosQR[red] || '<p class="ayuda">No se encontró una red. Conecta el computador a la WiFi o al punto de acceso del celular.</p>'}</div>
       <div><p><b>1.</b> Conecta el celular a la <b>misma red</b> que este computador.</p>
-        <p><b>2.</b> Escanea el código con la cámara o abre:<br>${r.urls.map((u) => `<code style="user-select:all">${esc(u)}</code>`).join('<br>') || '—'}</p>
+        <p><b>2.</b> Escanea el código con la cámara o abre:<br><code style="user-select:all">${esc(r.urls[red] || '—')}</code></p>
+        ${r.urls.length > 1 ? `<label>Red para el QR<select onchange="mostrarVinculoCelular(+this.value)">${r.ips.map((x,i) => `<option value="${i}" ${red === i ? 'selected' : ''}>${esc(x.nombre)} · ${esc(x.ip)}</option>`).join('')}</select></label>` : ''}
+        <button class="btn pequeno" onclick="actualizarRedCelular(${red})">Actualizar redes</button>
+        ${r.urls.length > 1 ? ayudaRedCelular('docente') : ''}
         <p><b>3.</b> Escribe este PIN:</p><div class="cel-pin">${CEL.pin}</div>
         <p class="ayuda">El PIN sirve una sola vez durante 10 minutos. Autorización: <b>${esc(DURACIONES_CEL.find(([k]) => k === duracion)[1].toLowerCase())}</b>.</p></div>
     </div>

@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('api', {
   qrCerrar: () => ipcRenderer.invoke('qr:cerrar'),
   qrReabrir: (min) => ipcRenderer.invoke('qr:reabrir', min),
   qrDetener: () => ipcRenderer.invoke('qr:detener'),
+  conexionAula: (modo) => ipcRenderer.invoke('aula:conexion', modo),
   qrEstado: () => ipcRenderer.invoke('qr:estado'),
   qrAbrirEnEquipo: (url) => ipcRenderer.invoke('qr:abrirEnEquipo', url),
   alEventoQR: (fn) => ipcRenderer.on('qr:evento', (_e, d) => fn(d)),
