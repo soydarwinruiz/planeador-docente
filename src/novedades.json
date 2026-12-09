@@ -27,5 +27,9 @@
   ],
   "2.5.4": [
     "En Mis pendientes, escribe la tarea y pulsa Enter para guardarla. Abre «Añadir fecha y hora» cuando quieras programarla. Las horas de inicio y fin quedan juntas debajo de la fecha."
+  ],
+  "2.5.5": [
+    "En Plantillas de planeación, elige «Crear desde cero» para definir tus secciones y campos de texto en el orden que necesites.",
+    "Puedes dejar texto inicial en cada campo. Cada planeación conserva sus propias respuestas y se exporta a Word con el formato que diseñaste."
   ]
 }
