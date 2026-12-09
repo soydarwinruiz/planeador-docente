@@ -519,3 +519,4 @@ details.semana[open] > summary::after { content: ' ⌄'; }
 .seccion-plan > summary > h2 { display:inline; margin:0; font-size:inherit; }
 .tarjeta.seccion-plan > summary { font-size:1.15em; font-weight:700; }
 .seccion-plan[open] > summary { margin-bottom:.8em; }
+.campo-libre { border-top:1px solid var(--borde); padding:.8rem 0; margin-top:.8rem; }

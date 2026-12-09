@@ -150,7 +150,7 @@ function actualizarPlantillaModal() {
   document.getElementById('m-plantilla').innerHTML = `<option value="">Sin plantilla</option>`
     + (sug.length ? `<optgroup label="Para este grupo">${sug.map((t, i) => `<option value="${t.id}" ${i === 0 ? 'selected' : ''}>${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : '')
     + (otras.length ? `<optgroup label="Otras">${otras.map((t) => `<option value="${t.id}">${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : '');
-  document.getElementById('m-plantilla-ayuda').innerHTML = S.plantillas.length ? (sug.length ? 'Se llenarán la identificación, la diversidad del aula y los demás datos de la plantilla.' : 'No hay plantilla para este grupo o grado.')
+  document.getElementById('m-plantilla-ayuda').innerHTML = S.plantillas.length ? (sug.length ? 'La planeación usará los campos de la plantilla seleccionada.' : 'No hay plantilla para este grupo o grado.')
     : 'Aún no tienes plantillas. <a href="#" onclick="cerrarModal();ir(\'plantillas\');return false">Crear plantillas</a>';
   tipoDesdePlantillaModal();
   pintarOtrosGruposModal();
@@ -230,9 +230,9 @@ function encabezadoSeccionPlan(p, clave, titulo, sesion = null) {
   const esSesion = sesion !== null;
   const id = 'plan-' + clave;
   const memoria = p.id + '/' + (esSesion ? 'sesion-' + sesion.id : clave);
-  const abierto = aperturaSeccionesPlan.get(memoria) ?? (clave === 'identificacion');
+  const abierto = aperturaSeccionesPlan.get(memoria) ?? (p.seccionesLibres ? clave === 'libre-' + p.seccionesLibres[0]?.id : clave === 'identificacion');
   const etiqueta = esSesion ? 'b' : 'h2';
-  return `<details id="${id}" class="${esSesion ? 'sesion-caja' : 'tarjeta'} seccion-plan"
+  return `<details id="${esc(id)}" class="${esSesion ? 'sesion-caja' : 'tarjeta'} seccion-plan"
     data-memoria="${esc(memoria)}" ${abierto ? 'open' : ''}
     ontoggle="if(this.isConnected) aperturaSeccionesPlan.set(this.dataset.memoria,this.open)">
     <summary><${etiqueta}>${esc(titulo)}</${etiqueta}></summary>`;
@@ -269,6 +269,16 @@ RENDERS.editor = ({ id }) => {
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
+  ${p.seccionesLibres ? `
+    ${p.seccionesLibres.length ? `<nav class="fila plan-atajos" aria-label="Secciones de la plantilla">
+      <select aria-label="Ir a una sección de la plantilla" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
+        <option value="">Ir a una sección…</option>
+        ${p.seccionesLibres.map(s => `<option value="plan-libre-${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}
+      </select></nav>` : ''}
+    ${p.seccionesLibres.map((s,i) => `${encabezadoSeccionPlan(p,'libre-'+s.id,s.nombre)}
+      ${s.campos.map((c,j) => `<div class="campo"><label for="valor-libre-${i}-${j}">${esc(c.nombre)}</label><textarea id="valor-libre-${i}-${j}" oninput="cambiarValorLibre('${p.id}',${i},${j},this.value)">${esc(c.valor)}</textarea></div>`).join('')}
+    </details>`).join('')}
+    ${encabezadoSeccionPlan(p,'herramientas','Datos y herramientas de Tiza')}` : ''}
   <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
     ${p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
     <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
@@ -380,6 +390,7 @@ RENDERS.editor = ({ id }) => {
     ${campoTexto(p, 'bibliografia', 'Bibliografía y/o cibergrafía', 'Textos, sitios web, videos…')}
     ${campoTexto(p, 'observaciones', 'Observaciones y reflexiones', '¿Qué funcionó? ¿Qué ajustar la próxima vez?')}
   </div>${editorFormatoClase(p,false,'adicionales')}</details>
+  ${p.seccionesLibres ? '</details>' : ''}
   <div class="fila" style="justify-content:flex-end"><button class="btn peligro" onclick="eliminarPlaneacion('${p.id}')">🗑️ Eliminar planeación</button></div>`;
 };
 
@@ -396,6 +407,11 @@ function eliminarCriterioPlan(id, i) { const p = porId(S.planeaciones, id); p.cr
 
 function tocarPlan(p) { p.modificada = new Date().toISOString(); guardar(); }
 function cambiarPlan(id, campo, valor) { const p = porId(S.planeaciones, id); p[campo] = valor; tocarPlan(p); }
+function cambiarValorLibre(id,i,j,valor) {
+  const p = porId(S.planeaciones,id);
+  p.seccionesLibres[i].campos[j].valor = valor;
+  tocarPlan(p);
+}
 function cambiarSesion(id, i, campo, valor) {
   const p = porId(S.planeaciones, id);
   p.sesiones[i][campo] = valor;
@@ -462,6 +478,7 @@ function clonarParaGrupo(o, grupoId, { fechas = 'horario', plantilla = true, des
     const div = Object.fromEntries(CAMPOS_DIVERSIDAD.map((x) => [x.k, c[x.k]]));
     const fechasSes = c.sesiones.map((s) => s.fecha);
     Object.assign(c, structuredClone(o), conservar, div);
+    if (!o.seccionesLibres) delete c.seccionesLibres;
     c.sesiones = c.sesiones.map((s, i) => ({ ...s, id: uid(), fecha: fechasSes[i] || '' }));
     delete c.vinculadas; c.origenId = o.id; c.modificada = new Date().toISOString();
     return c;
@@ -623,6 +640,7 @@ async function ejecutarIA(id) {
   const g = porId(S.grupos, p.grupoId);
   const contexto = [
     contextoAulaIA(p),
+    ...(p.seccionesLibres || []).flatMap(s => s.campos.filter(c => c.valor).map(c => s.nombre + ' · ' + c.nombre + ': ' + c.valor)),
     ...(p.camposPropios || []).filter(c => c.valor).map(c => c.nombre + ': ' + c.valor),
     contextoBancoIA(p.areaId, g?.grado || p.gradoOrigen, [p.titulo, p.objetivo, ...p.sesiones.map((s) => s.titulo)].join(' ')),
     document.getElementById('m-ia-pei')?.checked ? 'Orientaciones del PEI de la institución: ' + S.config.peiOrientaciones : '',

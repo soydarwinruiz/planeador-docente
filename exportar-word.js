@@ -96,6 +96,15 @@ function fechaLarga(iso) {
 
 async function generarDocxPlaneacion({ config, plan, grupoNombre, areaNombre, periodoNombre, tipoLabel, numEstudiantes, piar, rangos, momentos }) {
   const c = config || {};
+  if (plan.seccionesLibres) {
+    const nombre = plan.titulo || 'Planeación';
+    const hijos = [titulo(nombre)];
+    for (const seccion of plan.seccionesLibres) {
+      hijos.push(titulo(seccion.nombre));
+      if (seccion.campos.length) hijos.push(tabla(seccion.campos.map(campo => filaEtiqueta(campo.nombre,campo.valor))));
+    }
+    return documento(c,nombre,[{properties:VERTICAL,children:hijos}]);
+  }
   const contenido = [];
   const visible = k => !plan.ocultosFormato?.includes(k);
   const propios = seccion => (plan.camposPropios || []).filter(campo => (campo.seccion || 'adicionales') === seccion);

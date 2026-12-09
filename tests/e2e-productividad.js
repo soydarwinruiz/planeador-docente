@@ -204,6 +204,51 @@ if (require.main === module) (async () => {
     } finally { await app.close(); }
   });
 
+  await prueba('Plantilla desde cero: orden, copia independiente y documento de Word', async () => {
+    const dir = nuevaCarpeta();
+    const {app,w,errores} = await abrir(dir);
+    try {
+      await sembrar(w);
+      const archivo = path.join(dir,'formato-libre.docx');
+      await app.evaluate(({dialog},ruta) => { dialog.showSaveDialog = async () => ({filePath:ruta}); },archivo);
+      await w.evaluate(async () => {
+        cerrarModal(); ir('plantillas');
+        const boton = (contenedor,texto) => [...contenedor.querySelectorAll('button')].find(b => b.textContent.trim() === texto).click();
+        const escribir = (el,valor) => { el.value = valor; el.dispatchEvent(new Event('input')); };
+        boton(document.querySelector('main'),'Crear desde cero');
+        const modal = document.getElementById('modal');
+        for (const [nombre,campo] of [['Exploración','Ideas previas'],['Cierre','Reflexión']]) {
+          boton(modal,'Añadir sección');
+          const seccion = modal.querySelector('section:last-of-type');
+          escribir(seccion.querySelector('input'),nombre);
+          boton(seccion,'Añadir campo');
+          escribir(modal.querySelector('section:last-of-type .campo-libre input'),campo);
+        }
+        boton(modal.querySelector('section:last-of-type'),'Subir');
+        boton(modal,'Guardar plantilla');
+        const t = S.plantillas.at(-1);
+        nuevaPlaneacion();
+        document.getElementById('m-plantilla').value = t.id;
+        crearPlaneacion();
+        const p = S.planeaciones.at(-1);
+        const el = document.getElementById('plan-libre-'+t.seccionesLibres[0].id);
+        escribir(el.querySelector('textarea'),'Conectamos las ideas');
+        await exportarPlanWord(p.id);
+      });
+      await esperarGuardado(w);
+      const guardado = datos(dir);
+      const plan = guardado.planeaciones.at(-1), plantilla = guardado.plantillas.at(-1);
+      assert.deepStrictEqual(plan.seccionesLibres.map(s => s.nombre),['Cierre','Exploración']);
+      assert.strictEqual(plan.seccionesLibres[0].campos[0].valor,'Conectamos las ideas');
+      assert.strictEqual(plantilla.seccionesLibres[0].campos[0].valor,'');
+      const zip = await require('jszip').loadAsync(fs.readFileSync(archivo));
+      const xml = await zip.file('word/document.xml').async('string');
+      assert.match(xml,/CIERRE.*Reflexión.*Conectamos las ideas.*EXPLORACIÓN.*Ideas previas/s);
+      assert.doesNotMatch(xml,/Acciones metodológicas|Identificación/i);
+      assert.deepStrictEqual(errores,[]);
+    } finally { await app.close(); }
+  });
+
   await prueba('La planeación abre la sesión elegida y conserva el texto al plegarla', async () => {
     const {app,w} = await abrir(nuevaCarpeta());
     try {
