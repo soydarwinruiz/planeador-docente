@@ -40,5 +40,11 @@
     "Crea plantillas desde cero o combina secciones propias con las de Tiza. Configura la plantilla base y el permiso para personalizar cada planeación.",
     "Vincula rúbricas a la planeación, adapta una copia y exporta sus criterios a Word. El banco incluye una rúbrica para debates.",
     "El banco pedagógico incorpora 100 propuestas de aula con referencias a los cinco fascículos de técnicas didácticas de la UnADM. Puedes consultarlas al planear y usarlas como contexto para la IA."
+  ],
+  "2.5.8": [
+    "Consulta en el historial la rúbrica y los niveles con que se calificó. Al editarla o cambiar de instrumento se conservan la nota y la fecha de entrega.",
+    "Los valores de las rúbricas se validan con la escala institucional.",
+    "Al aplicar una plantilla puedes copiar contenido o adoptar su estructura con vista previa.",
+    "En el celular se indica cuándo la fecha seleccionada está fuera de los períodos académicos."
   ]
 }

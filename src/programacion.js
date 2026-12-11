@@ -104,16 +104,42 @@ function notaDesdeRubrica(r, sel) {
   const vals = r.criterios.map((c) => sel?.[c.id]).filter((i) => i != null && r.niveles[i]).map((i) => +r.niveles[i].valor);
   return vals.length === r.criterios.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
-function recalcularNotasRubrica(rubId) {
-  origenNotas('rubrica');
-  const r = porId(S.rubricas, rubId);
-  for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) {
-    if (a.rubricaId !== rubId || !S.notasRubrica[a.id]) continue;
-    for (const [alId, sel] of Object.entries(S.notasRubrica[a.id])) {
-      const n = notaDesdeRubrica(r, sel);
-      registrarNota(a.id, alId, n == null ? null : redondear(n));
+function nivelesEnEscala(r) {
+  return tipoInstrumento(r) === 'cotejo' || r.niveles.every(n =>
+    Number.isFinite(n.valor) && n.valor >= S.config.escalaMin && n.valor <= S.config.escalaMax);
+}
+function avisoEscalaInstrumento() {
+  return aviso(`Usa valores entre ${S.config.escalaMin} y ${S.config.escalaMax}, según el SIEE.`, 'error');
+}
+function detalleInstrumento(r, seleccion, valor, fecha) {
+  const criterios = r.criterios.map(c => {
+    const i = seleccion[c.id];
+    const nivel = tipoInstrumento(r) === 'cotejo' ? ['No','Sí'][i] : r.niveles[i]?.nombre;
+    return {nombre:c.nombre, nivel:nivel || 'Sin registrar', descriptor:r.descriptores?.[c.id]?.[i] || ''};
+  });
+  return {nombre:r.nombre, nota:valor, fecha, criterios, instrumento:structuredClone(r)};
+}
+function archivarSeleccion(actId,r) {
+  if (!r) return;
+  for (const [al,sel] of Object.entries(S.notasRubrica[actId] || {})) {
+    const historial = sel._historial || [];
+    if (!historial.length && Object.keys(sel).length && nota(actId,al) != null) {
+      historial.push(detalleInstrumento(r,sel,nota(actId,al),''));
     }
+    S.notasRubrica[actId][al] = {_historial:historial};
   }
+}
+function registrarValoracion(actId,al,r,sel,valor,usarSeleccion = true) {
+  const notas = (S.notasRubrica[actId] ||= {});
+  const previo = notas[al];
+  const historial = previo?._historial || [];
+  const anterior = porId(S.rubricas,buscarActividad(actId)?.rubricaId);
+  if (previo && anterior && !historial.length && nota(actId,al) != null) {
+    historial.push(detalleInstrumento(anterior,previo,nota(actId,al),''));
+  }
+  historial.push(detalleInstrumento(r,sel,valor,new Date().toISOString()));
+  notas[al] = {...(usarSeleccion ? sel : {}), _historial:historial};
+  registrarNota(actId,al,valor);
 }
 function buscarActividad(actId) {
   for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) if (a.id === actId) return a;
@@ -191,11 +217,15 @@ function moverComponente(plId, i, d) { const cs = porId(S.planillas, plId).crite
 function cambiarActividad(actId, k, v) { buscarActividad(actId)[k] = v; guardar(); }
 async function cambiarInstrumentoActividad(actId, rubId) {
   const a = buscarActividad(actId);
-  const conNotas = Object.keys(S.notas[actId] || {}).length;
-  if (conNotas && a.rubricaId !== rubId && !(await confirmar('Esta actividad ya tiene notas. Al cambiar el instrumento se conservan las notas actuales, pero las nuevas se calcularán con el nuevo instrumento. ¿Continuar?', { boton: 'Cambiar', peligro: false }))) { render(); return; }
+  if (await asignarInstrumentoActividad(a,rubId)) guardar();
+  render();
+}
+async function asignarInstrumentoActividad(a,rubId) {
+  if (a.rubricaId === rubId) return true;
+  if (calificacionesDe(a.id) && !(await confirmar('El nuevo instrumento se usará al volver a calificar. Las notas y valoraciones anteriores quedan en el historial. ¿Cambiarlo?',{boton:'Cambiar',peligro:false}))) return false;
+  archivarSeleccion(a.id,porId(S.rubricas,a.rubricaId));
   a.rubricaId = rubId;
-  delete S.notasRubrica[actId];
-  guardar(); render();
+  return true;
 }
 function agregarActividadProgramada(plId, crId) {
   const cr = porId(porId(S.planillas, plId).criterios, crId);
@@ -312,7 +342,7 @@ function dibujarEditorRubrica() {
       <p class="ayuda">La nota es proporcional a los indicadores cumplidos: todos = ${S.config.escalaMax}, ninguno = ${S.config.escalaMin}.</p>`
     : `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:160px">${etiqueta}</th>
       ${r.niveles.map((n, i) => `<th style="min-width:${t === 'rubrica' ? 150 : 110}px"><input value="${esc(n.nombre)}" oninput="rubricaEnEdicion.niveles[${i}].nombre=this.value" style="margin-bottom:4px">
-        <div class="fila" style="flex-wrap:nowrap">Valor <input type="number" step="0.1" value="${esc(n.valor)}" oninput="rubricaEnEdicion.niveles[${i}].valor=+this.value" style="width:70px">
+        <div class="fila" style="flex-wrap:nowrap">Valor <input type="number" step="0.1" value="${esc(n.valor)}" oninput="rubricaEnEdicion.niveles[${i}].valor=this.valueAsNumber" style="width:70px">
         ${r.niveles.length > 2 ? `<button class="icono" onclick="rubricaEnEdicion.niveles.splice(${i},1);Object.values(rubricaEnEdicion.descriptores).forEach(d=>d.splice(${i},1));dibujarEditorRubrica()">✖</button>` : ''}</div></th>`).join('')}
       <th><button class="btn pequeno" onclick="rubricaEnEdicion.niveles.push({nombre:'Nivel',valor:${S.config.escalaMin}});dibujarEditorRubrica()">＋ Nivel</button></th></tr></thead><tbody>
       ${r.criterios.map((c, ci) => `<tr><td><input value="${esc(c.nombre)}" oninput="rubricaEnEdicion.criterios[${ci}].nombre=this.value"></td>
@@ -324,13 +354,19 @@ function dibujarEditorRubrica() {
 }
 function guardarRubrica() {
   const r = rubricaEnEdicion;
+  if (!nivelesEnEscala(r)) return avisoEscalaInstrumento();
   if (!r.nombre.trim()) return aviso('Ponle un nombre al instrumento', 'error');
   r.criterios = r.criterios.filter((c) => c.nombre.trim());
   if (!r.criterios.length) return aviso(`Agrega al menos un ${r.tipo === 'rubrica' ? 'criterio' : 'indicador'}`, 'error');
   if (r.id) {
     const i = S.rubricas.findIndex((x) => x.id === r.id);
+    const anterior = S.rubricas[i];
+    if (JSON.stringify(anterior) !== JSON.stringify(r)) {
+      for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) {
+        if (a.rubricaId === r.id) archivarSeleccion(a.id,anterior);
+      }
+    }
     S.rubricas[i] = r;
-    recalcularNotasRubrica(r.id);
   } else { r.id = uid(); S.rubricas.push(r); }
   if (alGuardarInstrumento) alGuardarInstrumento(r);
   alGuardarInstrumento = null;
@@ -344,7 +380,7 @@ function duplicarRubrica(id) {
 async function eliminarRubrica(id) {
   const usos = S.planillas.flatMap((p) => p.criterios.flatMap((c) => c.actividades)).filter((a) => a.rubricaId === id);
   if (!(await confirmar(`¿Eliminar este instrumento?${usos.length ? ` Se usa en ${usos.length} actividad(es); sus notas se conservan como notas directas.` : ''}`))) return;
-  usos.forEach((a) => { a.rubricaId = ''; });
+  usos.forEach((a) => { archivarSeleccion(a.id,porId(S.rubricas,id)); a.rubricaId = ''; });
   const r = porId(S.rubricas, id);
   if (r.predeterminado) (S.instrumentosEliminados ||= []).push(id);
   for (const p of S.planeaciones) {
@@ -361,6 +397,7 @@ function calificarConRubrica(actId, alumnoId) {
   const r = porId(S.rubricas, a.rubricaId);
   if (!r) return aviso('El instrumento de esta actividad ya no existe', 'error');
   seleccionRubrica = { ...(S.notasRubrica[actId]?.[alumnoId] || {}) };
+  delete seleccionRubrica._historial;
   const al = porId(S.alumnos, alumnoId);
   const t = tipoInstrumento(r);
   const dibujar = () => {
@@ -390,8 +427,8 @@ function guardarNotaRubrica(actId, alumnoId, borrar = false) {
   else {
     const n = notaDesdeRubrica(r, seleccionRubrica);
     if (n == null) return aviso(tipoInstrumento(r) === 'cotejo' ? 'Marca Sí o No en cada indicador' : 'Selecciona un nivel en cada criterio', 'error');
-    S.notasRubrica[actId][alumnoId] = { ...seleccionRubrica };
-    registrarNota(actId, alumnoId, redondear(n));
+    if (!nivelesEnEscala(r)) return avisoEscalaInstrumento();
+    registrarValoracion(actId,alumnoId,r,seleccionRubrica,redondear(n));
   }
   guardar(); cerrarModal(); render();
 }

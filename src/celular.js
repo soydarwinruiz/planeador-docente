@@ -212,7 +212,7 @@ const ACCIONES_CEL = {
     if (!g) return celFalla(404, 'El grupo ya no existe.');
     fecha = /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : hoyISO();
     const jg = S.gamificacion?.[grupoId];
-    const per = periodoDeFecha(fecha) || periodoDeFecha(hoyISO());
+    const per = periodoDeFecha(fecha);
     const pl = per && areaId ? buscarPlanilla(grupoId, areaId, per.id) : null;
     const plan = areaId ? planDeClase(grupoId, areaId, fecha) : null;
     const ses = plan?.sesiones.find((s) => s.fecha === fecha);

@@ -276,6 +276,8 @@ RENDERS.editor = ({ id }) => {
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
     <button class="btn primario" onclick="exportarPlanWord('${p.id}')">📄 Exportar a Word</button>
   </div></div>
+  <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
+      <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div>
   <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
     ${incluyeSeccionBase(p,'metodologia') && p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
     <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
@@ -314,8 +316,7 @@ RENDERS.editor = ({ id }) => {
   </details>` : ''}
 
   ${incluyeSeccionBase(p,'diversidad') ? `${encabezadoSeccionPlan(p,'diversidad','Diversidad del aula')}<div class="cabecera">
-    <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
-      <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div></div>
+    </div>
     <div class="rejilla r2">
       ${CAMPOS_DIVERSIDAD.map((c) => campoTexto(p, c.k, c.t, c.ph, c.k === 'ajustes')).join('')}
     </div>

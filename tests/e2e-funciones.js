@@ -182,7 +182,10 @@ async function sembrarNotas(w) {
     assert.strictEqual((await post('vincular', { pin })).status, 403, 'el PIN debe servir una sola vez');
     const ini = await post('inicio', { token });
     assert.strictEqual(ini.d.grupos.length, 1);
-    const fecha = ini.d.fecha;
+    const fecha = await w.evaluate(() => porId(S.config.periodos,S.planillas[0].periodoId).inicio);
+    const fuera = await post('clase',{token,grupoId:'g1',areaId:'a1',fecha:'1999-12-31'});
+    assert.strictEqual(fuera.d.periodo,'');
+    assert.strictEqual(fuera.d.actividades.length,0);
     const cl = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha });
     assert.strictEqual(cl.d.alumnos.length, 25);
     assert.strictEqual(cl.d.actividades.length, 2);

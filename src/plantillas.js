@@ -317,18 +317,81 @@ function dialogoAplicarPlantilla(planId) {
     return;
   }
   abrirModal(`<h2>Aplicar una plantilla</h2>
-    <div class="campo"><label>Plantilla</label><select id="m-pt">
+    <div class="campo"><label>Plantilla</label><select id="m-pt" onchange="previsualizarPlantilla('${planId}')">
       ${sug.length ? `<optgroup label="Para este grupo y área">${sug.map((t) => `<option value="${t.id}">${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : ''}
       ${otras.length ? `<optgroup label="Otras">${otras.map((t) => `<option value="${t.id}">${esc(nombrePlantilla(t))} — ${esc(descripcionAlcance(t))}</option>`).join('')}</optgroup>` : ''}
     </select></div>
-    <div class="campo"><label><input type="checkbox" id="m-pt-reemplazar"> Reemplazar lo que ya está escrito (si no, solo se llenan los campos vacíos)</label></div>
+    <label>Cómo aplicar la plantilla<select id="m-pt-modo" onchange="previsualizarPlantilla('${planId}')"><option value="contenido">Copiar contenido a campos vacíos</option><option value="formato">Adoptar la estructura de la plantilla</option></select></label>
+    <p id="m-pt-previa" style="white-space:pre-line"></p>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="ejecutarAplicarPlantilla('${planId}')">Aplicar</button></div>`);
+  previsualizarPlantilla(planId);
+}
+function copiarContenidoPlantilla(p,t) {
+  let n = 0;
+  for (const s of CAMPOS_PLANTILLA.filter(s => incluyeSeccionBase(p,s.id))) {
+    for (const {k} of s.campos) {
+      if (p.ocultosFormato?.includes(k) || !t[k]) continue;
+      if (k === 'minutosSesion') {
+        for (const ses of p.sesiones || []) if (!ses.duracion) { ses.duracion = +t[k]; n++; }
+      } else if (!p[k]) { p[k] = t[k]; n++; }
+    }
+  }
+  for (const c of p.camposPropios || []) {
+    if (c.valor || !incluyeSeccionBase(p,c.seccion || 'adicionales')) continue;
+    const origen = t.camposPropios?.find(x => x.nombre === c.nombre && (x.seccion || 'adicionales') === (c.seccion || 'adicionales'));
+    if (origen?.valor) { c.valor = origen.valor; n++; }
+  }
+  for (const s of p.seccionesLibres || []) {
+    const origen = t.seccionesLibres?.find(x => x.id === s.id);
+    for (const c of s.campos) {
+      const valor = origen?.campos.find(x => x.id === c.id)?.valor;
+      if (!c.valor && valor) { c.valor = valor; n++; }
+    }
+  }
+  return n;
+}
+function adoptarFormatoPlantilla(p,t) {
+  // Conserva secciones propias con trabajo ya escrito cuando se adopta una base.
+  if (!t.seccionesLibres && p.seccionesLibres) {
+    p.seccionesLibres = p.seccionesLibres.filter(s => s.campos.some(c => c.valor));
+    if (!p.seccionesLibres.length) delete p.seccionesLibres;
+  }
+  const formato = {...t, seccionesBase:seccionesBaseDisponibles.filter(s => incluyeSeccionBase(t,s.id)).map(s => s.id)};
+  p.ocultosFormato = [...(t.ocultosFormato || [])];
+  const duraciones = (p.sesiones || []).map(s => s.duracion);
+  const alumnos = p.numEstudiantes;
+  aplicarPlantilla(p,formato);
+  duraciones.forEach((v,i) => { if (v) p.sesiones[i].duracion = v; });
+  if (alumnos) p.numEstudiantes = alumnos;
+}
+function previsualizarPlantilla(planId) {
+  const p = porId(S.planeaciones,planId);
+  const t = porId(S.plantillas,document.getElementById('m-pt').value);
+  const copia = structuredClone(p);
+  const adoptar = document.getElementById('m-pt-modo').value === 'formato';
+  const n = adoptar ? adoptarFormatoPlantilla(copia,t) : copiarContenidoPlantilla(copia,t);
+  const secciones = seccionesBaseDisponibles.filter(s => incluyeSeccionBase(copia,s.id) && (s.id !== 'pei' || S.config.peiOrientaciones?.trim())).map(s => s.sec);
+  const ocultos = [];
+  for (const s of CAMPOS_PLANTILLA) {
+    const campos = [...s.campos.map(c => [c.k,c.t]),...(CAMPOS_PLAN_POR_SECCION[s.id] || [])];
+    for (const [k,nombre] of campos) if (copia[k] && (!incluyeSeccionBase(copia,s.id) || copia.ocultosFormato?.includes(k))) ocultos.push(nombre);
+  }
+  for (const c of copia.camposPropios || []) if (c.valor && !incluyeSeccionBase(copia,c.seccion || 'adicionales')) ocultos.push(c.nombre);
+  if (copia.sesiones?.length && !incluyeSeccionBase(copia,'metodologia')) ocultos.push('Sesiones y momentos de clase');
+  if (copia.criterios?.length && !incluyeSeccionBase(copia,'evaluacion')) ocultos.push('Criterios de evaluación');
+  if (copia.rubricaIds?.length && !incluyeSeccionBase(copia,'evaluacion')) ocultos.push('Rúbricas vinculadas');
+  document.getElementById('m-pt-previa').textContent = [
+    adoptar ? 'Se conservará el contenido escrito.' : `Se llenarán ${n} campos vacíos del formato actual.`,
+    'Secciones visibles: ' + [...(copia.seccionesLibres || []).map(s => s.nombre),...secciones].join(', '),
+    ocultos.length ? 'Contenido que quedará oculto: ' + ocultos.join(', ') : ''
+  ].filter(Boolean).join('\n');
 }
 function ejecutarAplicarPlantilla(planId) {
-  const p = porId(S.planeaciones, planId);
-  const n = aplicarPlantilla(p, porId(S.plantillas, document.getElementById('m-pt').value), document.getElementById('m-pt-reemplazar').checked);
-  tocarPlan(p); cerrarModal(); render();
-  aviso(`Plantilla aplicada (${n} campo(s))`, 'ok');
+  const p = porId(S.planeaciones,planId);
+  const t = porId(S.plantillas,document.getElementById('m-pt').value);
+  if (document.getElementById('m-pt-modo').value === 'formato') adoptarFormatoPlantilla(p,t);
+  else copiarContenidoPlantilla(p,t);
+  tocarPlan(p); cerrarModal(); render(); aviso('Planeación actualizada','ok');
 }
 function guardarComoPlantilla(planId) {
   const p = porId(S.planeaciones, planId);

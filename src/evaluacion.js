@@ -406,10 +406,17 @@ function editarActividad(plId, crId, actId) {
       : `<button class="btn peligro" style="margin-right:auto" onclick="eliminarActividad('${plId}','${crId}','${actId}')">Eliminar</button>`) : ''}
       <button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarActividad('${plId}','${crId}','${actId || ''}')">Guardar</button></div>`);
 }
-function guardarActividad(plId, crId, actId) {
+async function guardarActividad(plId, crId, actId) {
   const cr = porId(porId(S.planillas, plId).criterios, crId);
   const datos = { nombre: document.getElementById('m-nombre').value.trim() || 'Actividad', fecha: document.getElementById('m-fecha').value, descripcion: document.getElementById('m-desc').value.trim(), rubricaId: document.getElementById('m-rub').value, tecnicaId: document.getElementById('m-tec').value };
-  if (actId) Object.assign(porId(cr.actividades, actId), datos);
+  if (actId) {
+    const a = porId(cr.actividades,actId);
+    if (a.rubricaId !== datos.rubricaId && !await asignarInstrumentoActividad(a,datos.rubricaId)) {
+      editarActividad(plId,crId,actId);
+      return;
+    }
+    Object.assign(a,datos);
+  }
   else cr.actividades.push({ id: uid(), ...datos });
   guardar(); cerrarModal(); render();
 }

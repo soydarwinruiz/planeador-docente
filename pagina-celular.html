@@ -211,6 +211,7 @@ function todosPresentes() {
 
 async function vNotas() {
   const d = ctx.datos;
+  if (!d.periodo) { $('#app').innerHTML = '<div class="tarjeta">Esta fecha está fuera de los períodos configurados. Elige una fecha del período para consultar sus actividades.</div>'; return; }
   if (!d.actividades.length) { $('#app').innerHTML = `<div class="tarjeta">No hay actividades en la programación evaluativa de ${esc(d.periodo || 'este periodo')} para esta área. Créalas en el computador (Evaluación y notas).</div>`; return; }
   if (!actividadSel || !d.actividades.some((a) => a.id === actividadSel)) actividadSel = d.actividades[0].id;
   $('#app').innerHTML = `<div class="tarjeta"><label>Actividad (${esc(d.periodo)})</label><select id="act" onchange="actividadSel=this.value;vNotas()">${d.actividades.map((a) => `<option value="${a.id}" ${a.id === actividadSel ? 'selected' : ''}>${esc(a.componente)} · ${esc(a.nombre)}${a.rubrica ? ' (rúbrica)' : ''}</option>`).join('')}</select></div>

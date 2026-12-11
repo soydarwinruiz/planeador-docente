@@ -14,6 +14,40 @@ async function sembrarPlanilla(w) {
 module.exports = { sembrarPlanilla };
 
 if (require.main === module) (async () => {
+  await prueba('Entrega del lunes y rúbrica del martes se conservan al revisar el instrumento el viernes', async () => {
+    const dir = nuevaCarpeta();
+    const {app,w} = await abrir(dir);
+    try {
+      await sembrar(w); await sembrarPlanilla(w);
+      const r = await w.evaluate(async () => {
+        const a = buscarActividad('act1'), al = 'al0';
+        a.rubricaId = 'ins-debate';
+        registrarEntrega(a.id,al,'E','2026-12-07');
+        const rub = porId(S.rubricas,a.rubricaId);
+        calificarConRubrica(a.id,al);
+        for (const c of rub.criterios) seleccionRubrica[c.id] = 0;
+        guardarNotaRubrica(a.id,al);
+        const antes = nota(a.id,al);
+        editarRubrica(rub.id);
+        rubricaEnEdicion.niveles[0].valor = 12;
+        guardarRubrica();
+        const bloqueado = porId(S.rubricas,rub.id).niveles[0].valor !== 12;
+        rubricaEnEdicion.niveles[0].valor = rub.niveles[0].valor;
+        rubricaEnEdicion.criterios.push({id:'replica',nombre:'Réplica'});
+        guardarRubrica();
+        window.confirmar = async () => true;
+        editarActividad('pl1','c1',a.id); document.getElementById('m-rub').value = '';
+        await guardarActividad('pl1','c1',a.id);
+        verHistorialNota(a.id,al);
+        return {antes, despues:nota(a.id,al), dia:fechaDeEntrega(a.id,al), bloqueado,
+          detalle:document.querySelector('#modal').textContent.includes('Sustentación de la postura')};
+      });
+      assert.deepStrictEqual(r,{antes:5,despues:5,dia:'2026-12-07',bloqueado:true,detalle:true});
+      await esperarGuardado(w);
+      assert.strictEqual(datos(dir).notasRubrica.act1.al0._historial[0].criterios.length,3);
+    } finally { await app.close(); }
+  });
+
   await prueba('Registro de cambios de notas: guarda antes/después y origen, y permite restaurar', async () => {
     const dir = nuevaCarpeta();
     const { app, w, errores } = await abrir(dir);

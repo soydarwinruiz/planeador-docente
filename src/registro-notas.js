@@ -91,6 +91,8 @@ function verHistorialNota(actId, alumnoId) {
   abrirModal(`<h2>🕘 Historial de la nota</h2>
     <p><b>${esc(a ? nombreAlumno(a) : 'Estudiante')}</b> · ${esc(act.c ? act.c + ' · ' : '')}${esc(act.n || 'Actividad')}</p>
     <p>Entrega: ${esc(resumenEntrega(actId, alumnoId))}</p>
+    ${(S.notasRubrica[actId]?.[alumnoId]?._historial || []).slice().reverse().map(v => `<details><summary>${esc(v.nombre)} · ${fmtNota(v.nota)} · ${v.fecha ? esc(fechaHoraReg(v.fecha)) : 'Valoración anterior'}</summary>
+      <ul>${v.criterios.map(c => `<li>${esc(c.nombre)} · ${esc(c.nivel)} ${esc(c.descriptor)}</li>`).join('')}</ul></details>`).join('')}
     ${h.length ? `<table class="tabla"><thead><tr><th>Fecha del cambio</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
       ${h.map((r) => `<tr><td>${esc(fechaHoraReg(r.f))}</td><td class="num">${textoNotaReg(r.antes)}</td><td class="num"><b>${textoNotaReg(r.despues)}</b></td><td>${esc(ORIGENES_REG[r.o] || r.o)}</td>
         <td>${r.antes != null ? `<button class="btn pequeno" onclick="restaurarNotaRegistro('${esc(r.act)}','${esc(r.al)}',${+r.antes})" title="Volver a poner ${textoNotaReg(r.antes)}">↩️ ${textoNotaReg(r.antes)}</button>` : ''}</td></tr>`).join('')}
