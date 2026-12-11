@@ -77,7 +77,8 @@ const pedidos = (app) => app.evaluate(() => global.__pedidos);
     const xss = await w.evaluate(() => window.__xss);
     await app.close();
     assert.strictEqual(xss, undefined, 'el nombre de un campo ejecutó código');
-    const doc = require('child_process').execSync(`unzip -p "${salida}" word/document.xml`).toString();
+    const zip = await require('jszip').loadAsync(fs.readFileSync(salida));
+    const doc = await zip.file('word/document.xml').async('string');
     for (const t of ['Saberes', 'Proyecto transversal', 'Educación ambiental', 'PRAE', 'Eje IA']) assert.ok(doc.includes(t), `falta "${t}" en el Word`);
     assert.ok(!doc.includes('>DBA<'), 'la columna oculta salió en el Word');
     // Se conserva al volver a abrir
