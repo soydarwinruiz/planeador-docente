@@ -47,11 +47,31 @@ function crearPrueba() {
   S.pruebas.push(p); guardar(); cerrarModal();
   ir('pruebaEditor', { id: p.id });
 }
-function duplicarPrueba(id) {
-  const c = structuredClone(porId(S.pruebas, id));
-  Object.assign(c, { id: uid(), titulo: c.titulo + ' (copia)', respuestas: {}, abiertas: {}, actividadId: '', creada: new Date().toISOString(), modificada: new Date().toISOString() });
+// El material reutilizable se construye sin copiar datos de estudiantes o de sesiones.
+function pruebaSinResultados(p) {
+  const { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
+    planeacionId, tema, referentesIA, creada, modificada } = p;
+  return { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
+    planeacionId, tema, referentesIA, creada, modificada, preguntas: structuredClone(p.preguntas || []),
+    respuestas: {}, abiertas: {}, actividadId: '' };
+}
+function duplicarPrueba(id, abrir = false) {
+  const c = pruebaSinResultados(porId(S.pruebas, id));
+  c.id = uid(); c.titulo += ' (copia)';
+  c.creada = c.modificada = new Date().toISOString();
   c.preguntas.forEach((q) => { q.id = uid(); });
-  S.pruebas.push(c); guardar(); render();
+  S.pruebas.push(c); guardar();
+  if (abrir) ir('pruebaEditor', { id: c.id }); else render();
+}
+function pruebaProtegida(p) {
+  return sesionQR?.pruebaId === p.id || Object.keys(p.respuestas || {}).length > 0 ||
+    [p.abiertas, p.abiertasTexto].some(m => Object.values(m || {}).some(x => Object.keys(x || {}).length)) ||
+    Object.values(p.qr || {}).some(x => x.entregado);
+}
+function puedeEditarPreguntas(p) {
+  if (!pruebaProtegida(p)) return true;
+  aviso('Esta prueba tiene una sesión o respuestas registradas. Crea una copia para editarla.', 'error');
+  return false;
 }
 async function eliminarPrueba(id) {
   if (!(await confirmar('¿Eliminar esta prueba y sus resultados? Las notas ya enviadas a la planilla se conservan.'))) return;
@@ -75,6 +95,7 @@ RENDERS.pruebaEditor = ({ id }) => {
   ${pest === 'celulares' ? vistaCelulares(p) : pest === 'calificar' ? vistaCalificarPrueba(p) : pest === 'resultados' ? vistaResultadosPrueba(p) : vistaPreguntasPrueba(p)}`;
 };
 function vistaPreguntasPrueba(p) {
+  const protegida = pruebaProtegida(p);
   const cp = (campo) => `onchange="cambiarPrueba('${p.id}','${campo}',this.value)"`;
   return `
   <div class="tarjeta"><div class="rejilla r4">
@@ -87,10 +108,13 @@ function vistaPreguntasPrueba(p) {
     <div class="campo"><label>Tipo</label><select onchange="cambiarPrueba('${p.id}','tipo',this.value);render()"><option value="prueba">Prueba tipo Saber</option><option value="taller" ${p.tipo === 'taller' ? 'selected' : ''}>Taller</option></select></div>
     <div class="campo" style="grid-column:span 4"><label>Instrucciones para el estudiante</label><textarea rows="2" ${cp('instrucciones')}>${esc(p.instrucciones)}</textarea></div>
   </div></div>
+  ${protegida ? `<div class="tarjeta fila">Preguntas protegidas por una sesión o respuestas registradas.
+    <button class="btn" onclick="duplicarPrueba('${p.id}',true)">Crear copia para editar</button></div>` : ''}
+  <fieldset style="min-width:0;padding:0;margin:0;border:0" ${protegida ? 'disabled' : ''}>
   <div class="fila" style="margin-bottom:12px"><button class="btn ia" onclick="dialogoIAPrueba('${p.id}')">✨ Generar preguntas con IA</button>
     <button class="btn" onclick="agregarPregunta('${p.id}','multiple')">＋ Selección múltiple</button><button class="btn" onclick="agregarPregunta('${p.id}','abierta')">＋ Pregunta abierta</button><button class="btn" onclick="abrirBancoPreguntas('${p.id}')">📚 Traer del banco</button>
     ${p.preguntas.length > 1 ? `<button class="btn" onclick="mezclarOpciones('${p.id}')" title="Cambia de lugar las opciones para que las respuestas correctas queden repartidas">🔀 Repartir respuestas correctas</button>` : ''}</div>
-  ${p.preguntas.length ? p.preguntas.map((q, i) => tarjetaPregunta(p, q, i)).join('') : '<div class="tarjeta vacio">Agrega preguntas o genéralas con IA.</div>'}`;
+  ${p.preguntas.length ? p.preguntas.map((q, i) => tarjetaPregunta(p, q, i)).join('') : '<div class="tarjeta vacio">Agrega preguntas o genéralas con IA.</div>'}</fieldset>`;
 }
 function tarjetaPregunta(p, q, i) {
   const cq = (campo) => `onchange="cambiarPregunta('${p.id}','${q.id}','${campo}',this.value)"`;
@@ -113,24 +137,53 @@ function tarjetaPregunta(p, q, i) {
 }
 function cambiarPrueba(id, k, v) { const p = porId(S.pruebas, id); p[k] = k === 'grado' ? +v : v; tocarPrueba(p); }
 function preguntaDe(pid, qid) { return porId(S.pruebas, pid).preguntas.find((q) => q.id === qid); }
-function cambiarPregunta(pid, qid, k, v) { const q = preguntaDe(pid, qid); q[k] = k === 'puntos' ? +v : v; tocarPrueba(porId(S.pruebas, pid)); }
-function cambiarOpcion(pid, qid, j, v) { preguntaDe(pid, qid).opciones[j] = v; tocarPrueba(porId(S.pruebas, pid)); }
-function agregarOpcion(pid, qid) { preguntaDe(pid, qid).opciones.push(''); tocarPrueba(porId(S.pruebas, pid)); render(); }
-function quitarOpcion(pid, qid) { const q = preguntaDe(pid, qid); q.opciones.pop(); if (LETRAS_OP.indexOf(q.correcta) >= q.opciones.length) q.correcta = 'A'; tocarPrueba(porId(S.pruebas, pid)); render(); }
-function agregarPregunta(pid, tipo) {
-  const p = porId(S.pruebas, pid); const ant = p.preguntas[p.preguntas.length - 1];
-  p.preguntas.push(nuevaPregunta(tipo, { contexto: '' , competencia: ant?.competencia || '' }));
-  tocarPrueba(p); render();
-  setTimeout(() => document.querySelector('.pregunta:last-of-type textarea')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+function editarPreguntas(pid, cambio, redibujar = true) {
+  const p = porId(S.pruebas, pid);
+  if (!p || !puedeEditarPreguntas(p)) return false;
+  cambio(p.preguntas);
+  tocarPrueba(p);
+  if (redibujar) render();
+  return true;
 }
-function moverPregunta(pid, i, d) { const p = porId(S.pruebas, pid); const j = i + d; if (j < 0 || j >= p.preguntas.length) return; [p.preguntas[i], p.preguntas[j]] = [p.preguntas[j], p.preguntas[i]]; tocarPrueba(p); render(); }
-function duplicarPregunta(pid, i) { const p = porId(S.pruebas, pid); p.preguntas.splice(i + 1, 0, { ...structuredClone(p.preguntas[i]), id: uid() }); tocarPrueba(p); render(); }
-async function eliminarPregunta(pid, i) { if (!(await confirmar('¿Eliminar esta pregunta?'))) return; const p = porId(S.pruebas, pid); p.preguntas.splice(i, 1); tocarPrueba(p); render(); }
+function cambiarPregunta(pid, qid, k, v) {
+  editarPreguntas(pid, preguntas => { porId(preguntas, qid)[k] = k === 'puntos' ? +v : v; }, false);
+}
+function cambiarOpcion(pid, qid, j, v) {
+  editarPreguntas(pid, preguntas => { porId(preguntas, qid).opciones[j] = v; }, false);
+}
+function agregarOpcion(pid, qid) {
+  editarPreguntas(pid, preguntas => porId(preguntas, qid).opciones.push(''));
+}
+function quitarOpcion(pid, qid) {
+  editarPreguntas(pid, preguntas => {
+    const q = porId(preguntas, qid);
+    q.opciones.pop();
+    if (LETRAS_OP.indexOf(q.correcta) >= q.opciones.length) q.correcta = 'A';
+  });
+}
+function agregarPregunta(pid, tipo) {
+  const agregada = editarPreguntas(pid, preguntas => {
+    preguntas.push(nuevaPregunta(tipo, { competencia: preguntas.at(-1)?.competencia || '' }));
+  });
+  if (agregada) setTimeout(() => document.querySelector('.pregunta:last-of-type textarea')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+}
+function moverPregunta(pid, i, d) {
+  editarPreguntas(pid, preguntas => {
+    const j = i + d;
+    if (j >= 0 && j < preguntas.length) [preguntas[i], preguntas[j]] = [preguntas[j], preguntas[i]];
+  });
+}
+function duplicarPregunta(pid, i) {
+  editarPreguntas(pid, preguntas => preguntas.splice(i + 1, 0, { ...structuredClone(preguntas[i]), id: uid() }));
+}
+async function eliminarPregunta(pid, i) {
+  if (await confirmar('¿Eliminar esta pregunta?')) editarPreguntas(pid, preguntas => preguntas.splice(i, 1));
+}
 // Reparte las respuestas correctas entre A, B, C y D de forma equilibrada (cambia el orden de las opciones)
 async function mezclarOpciones(pid) {
   const p = porId(S.pruebas, pid);
   const cerradas = preguntasCerradas(p);
-  if (Object.keys(p.respuestas || {}).length && !(await confirmar('Ya hay respuestas registradas. Si cambias el orden de las opciones, la calificación dejará de coincidir. ¿Continuar?', { boton: 'Continuar' }))) return;
+  if (!puedeEditarPreguntas(p)) return;
   cerradas.forEach((q, k) => {
     const n = q.opciones.length;
     const correctaTxt = q.opciones[LETRAS_OP.indexOf(q.correcta)];
@@ -190,6 +243,7 @@ async function generarPreguntasIA(id) {
     });
   }).filter((q) => q.enunciado);
   if (!nuevas.length) { document.getElementById('pia-error').innerHTML = '<div class="alerta error">La IA no devolvió preguntas válidas. Inténtalo de nuevo.</div>'; return; }
+  if (!puedeEditarPreguntas(p)) return;
   p.preguntas.push(...nuevas);
   if (!p.instrucciones && r.datos.instrucciones) p.instrucciones = r.datos.instrucciones;
   tocarPrueba(p); cerrarModal(); render();
@@ -203,14 +257,24 @@ function resultadoAlumno(p, alumnoId) {
   const resp = respuestasDe(p, alumnoId);
   const abiertas = p.preguntas.filter((q) => q.tipo === 'abierta');
   const pa = (p.abiertas || {})[alumnoId] || {};
-  const tieneAlgo = resp.length || abiertas.some((q) => pa[q.id] != null && pa[q.id] !== '');
+  const qr = p.qr?.[alumnoId];
+  const tieneAlgo = resp.length || qr?.entregado || Object.keys(p.abiertasTexto?.[alumnoId] || {}).length || abiertas.some((q) => pa[q.id] != null && pa[q.id] !== '');
   if (!tieneAlgo) return null;
   const aciertos = cerradas.map((q, k) => resp[k] === q.correcta);
   const ptsCerr = cerradas.reduce((s, q, k) => s + (aciertos[k] ? (+q.puntos || 1) : 0), 0);
-  const ptsAb = abiertas.reduce((s, q) => s + Math.min(+q.puntos || 1, +(pa[q.id] || 0)), 0);
+  const revisadas = abiertas.filter(q => pa[q.id] != null && pa[q.id] !== '' &&
+    Number.isFinite(+pa[q.id]) && +pa[q.id] >= 0 && +pa[q.id] <= (+q.puntos || 1));
+  const pendientes = abiertas.length - revisadas.length;
+  const sinEntregar = !!qr && !qr.entregado;
+  const ptsAb = revisadas.reduce((s, q) => s + +pa[q.id], 0);
   const max = cerradas.reduce((s, q) => s + (+q.puntos || 1), 0) + abiertas.reduce((s, q) => s + (+q.puntos || 1), 0);
   const total = ptsCerr + ptsAb;
-  return { aciertos, correctas: aciertos.filter(Boolean).length, total, max, nota: max ? convertirPuntaje(total, max) : null };
+  return { aciertos, correctas: aciertos.filter(Boolean).length, total, max, pendientes, sinEntregar, nota: max && !pendientes && !sinEntregar ? convertirPuntaje(total, max) : null };
+}
+function estadoNotaPrueba(r) {
+  if (r?.sinEntregar) return 'Sin entregar';
+  if (r?.pendientes) return 'Por revisar (' + r.pendientes + ')';
+  return fmtNota(r?.nota);
 }
 function vistaCalificarPrueba(p) {
   const cerradas = preguntasCerradas(p);
@@ -219,7 +283,7 @@ function vistaCalificarPrueba(p) {
   if (!p.grupoId) return `<div class="tarjeta"><p>¿Qué grupo presentó la prueba?</p><select onchange="cambiarPrueba('${p.id}','grupoId',this.value);render()" style="max-width:300px">${opcionesGrupos('', 'Selecciona el grupo…')}</select></div>`;
   const alumnos = alumnosDe(p.grupoId);
   return `<div class="tarjeta"><div class="fila" style="margin-bottom:8px">${cerradas.length ? `<button class="btn" onclick="dialogoHojasOMR('${p.id}')">🖨️ Hojas para cámara</button><button class="btn primario" onclick="abrirCamaraOMR('${p.id}')">📷 Calificar con la cámara</button>` : ''}</div><p class="ayuda" style="margin:0">${cerradas.length ? `Digita las respuestas de cada estudiante en orden, una letra por pregunta (ej.: <b>ABDCA…</b>). Usa <b>-</b> si dejó la pregunta en blanco. Clave: <code>${cerradas.map((q) => q.correcta).join('')}</code>.` : ''}
-    ${abiertas.length ? ` En las abiertas escribe los puntos obtenidos.` : ''} La nota se calcula sobre ${S.config.escalaMax} en forma proporcional.</p></div>
+    ${abiertas.length ? ` En las abiertas deja en blanco lo pendiente de revisión. Escribe 0 si ya revisaste y no obtuvo puntos.` : ''} La nota se calcula sobre ${S.config.escalaMax} en forma proporcional.</p></div>
   <div class="tarjeta" style="padding:0"><div class="envoltura-tabla" style="border:0"><table class="tabla"><thead><tr><th>#</th><th>Estudiante</th>
     ${cerradas.length ? `<th>Respuestas (${cerradas.length})</th>` : ''}${abiertas.map((q) => `<th class="num" title="${esc(q.enunciado)}">P${p.preguntas.indexOf(q) + 1} (${q.puntos || 1})</th>`).join('')}
     <th class="num">Puntos</th><th class="num">Nota</th></tr></thead><tbody>
@@ -227,8 +291,8 @@ function vistaCalificarPrueba(p) {
       ${cerradas.length ? `<td><input class="resp-prueba" value="${esc(respuestasDe(p, a.id))}" maxlength="${cerradas.length + 10}" style="font-family:monospace;letter-spacing:2px;text-transform:uppercase;min-width:${Math.min(40, cerradas.length) * 14 + 30}px"
         oninput="ponerRespuestas('${p.id}','${a.id}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('tr').nextElementSibling?.querySelector('input')?.focus()}">
         <div class="aciertos" data-ac="${a.id}">${r ? marcasAciertos(r) : ''}</div></td>` : ''}
-      ${abiertas.map((q) => { const txt = (p.abiertasTexto || {})[a.id]?.[q.id]; return `<td class="num" style="white-space:nowrap"><input type="number" min="0" max="${q.puntos || 1}" step="0.5" style="width:64px" value="${esc(pa[q.id] ?? '')}" onchange="ponerPuntosAbierta('${p.id}','${a.id}','${q.id}',this.value)">${txt ? `<button class="icono" title="Ver lo que escribió en el celular" onclick="verRespuestaAbierta('${p.id}','${a.id}','${q.id}')">👁️</button>` : ''}</td>`; }).join('')}
-      <td class="num" data-pts="${a.id}">${r ? `${r.total}/${r.max}` : '—'}</td><td class="num ${claseNota(r?.nota)}" data-nota="${a.id}"><b>${fmtNota(r?.nota)}</b></td></tr>`; }).join('')}
+      ${abiertas.map((q) => { const txt = (p.abiertasTexto || {})[a.id]?.[q.id]; return `<td class="num" style="white-space:nowrap"><input type="number" min="0" max="${q.puntos || 1}" step="0.5" style="width:64px" value="${esc(pa[q.id] ?? '')}" onchange="ponerPuntosAbierta('${p.id}','${a.id}','${q.id}',this.value,this)">${txt ? `<button class="icono" title="Ver lo que escribió en el celular" onclick="verRespuestaAbierta('${p.id}','${a.id}','${q.id}')">👁️</button>` : ''}</td>`; }).join('')}
+      <td class="num" data-pts="${a.id}">${r ? `${r.total}/${r.max}` : '—'}</td><td class="num ${claseNota(r?.nota)}" data-nota="${a.id}"><b>${estadoNotaPrueba(r)}</b></td></tr>`; }).join('')}
   </tbody></table></div></div>
   ${tarjetaEnviarPlanilla(p)}`;
 }
@@ -240,9 +304,14 @@ function ponerRespuestas(pid, aid, input) {
   if (!p.respuestas[aid]) delete p.respuestas[aid];
   tocarPrueba(p); actualizarFilaPrueba(p, aid);
 }
-function ponerPuntosAbierta(pid, aid, qid, v) {
+function ponerPuntosAbierta(pid, aid, qid, v, entrada) {
   const p = porId(S.pruebas, pid);
   const pa = ((p.abiertas ||= {})[aid] ||= {});
+  const max = +preguntaDe(pid, qid).puntos || 1;
+  if (entrada?.validity.badInput || (v !== '' && (!Number.isFinite(+v) || +v < 0 || +v > max))) {
+    if (entrada) entrada.value = pa[qid] ?? '';
+    return aviso(`Escribe un puntaje entre 0 y ${max}. Se conserva el valor anterior.`, 'error');
+  }
   if (v === '') delete pa[qid]; else pa[qid] = +v;
   tocarPrueba(p); actualizarFilaPrueba(p, aid);
 }
@@ -250,7 +319,7 @@ function actualizarFilaPrueba(p, aid) {
   const r = resultadoAlumno(p, aid);
   const ac = document.querySelector(`[data-ac="${aid}"]`); if (ac) ac.innerHTML = r ? marcasAciertos(r) : '';
   const pt = document.querySelector(`[data-pts="${aid}"]`); if (pt) pt.textContent = r ? `${r.total}/${r.max}` : '—';
-  const no = document.querySelector(`[data-nota="${aid}"]`); if (no) { no.innerHTML = `<b>${fmtNota(r?.nota)}</b>`; no.className = `num ${claseNota(r?.nota)}`; }
+  const no = document.querySelector(`[data-nota="${aid}"]`); if (no) { no.innerHTML = `<b>${estadoNotaPrueba(r)}</b>`; no.className = `num ${claseNota(r?.nota)}`; }
 }
 function tarjetaEnviarPlanilla(p) {
   const per = p.periodoId || periodoDeFecha(hoyISO())?.id;
@@ -267,16 +336,21 @@ function tarjetaEnviarPlanilla(p) {
 function enviarNotasPrueba(pid, perId) {
   const p = porId(S.pruebas, pid);
   const act = document.getElementById('pr-act').value;
-  let n = 0;
-  for (const a of alumnosDe(p.grupoId)) { const r = resultadoAlumno(p, a.id); if (r?.nota != null) { registrarNota(act, a.id, r.nota); n++; } }
+  let n = 0, pendientes = 0;
+  for (const a of alumnosDe(p.grupoId)) {
+    const r = resultadoAlumno(p, a.id);
+    if (!r) continue;
+    if (r.nota == null) { pendientes++; continue; }
+    registrarNota(act, a.id, r.nota); n++;
+  }
   p.actividadId = act; tocarPrueba(p); render();
-  aviso(`Se enviaron ${n} nota(s) a la planilla de ${nombrePeriodo(perId)}.`, 'ok');
+  aviso(`Se enviaron ${n} nota(s) a la planilla de ${nombrePeriodo(perId)}.` + (pendientes ? ` Pendientes de entrega o revisión: ${pendientes}.` : ''), 'ok');
 }
 
 // ---------- Resultados ----------
 function analisisPrueba(p) {
   const alumnos = p.grupoId ? alumnosDe(p.grupoId) : [];
-  const res = alumnos.map((a) => ({ a, r: resultadoAlumno(p, a.id) })).filter((x) => x.r);
+  const res = alumnos.map((a) => ({ a, r: resultadoAlumno(p, a.id) })).filter((x) => x.r?.nota != null);
   const cerradas = preguntasCerradas(p);
   const porPregunta = {};
   cerradas.forEach((q, k) => { porPregunta[q.id] = res.length ? Math.round((res.filter((x) => x.r.aciertos[k]).length / res.length) * 100) : null; });
@@ -338,6 +412,7 @@ function aplicarResultadoQR(d) {
   if (d.letras) (p.respuestas ||= {})[d.alumnoId] = d.letras; else if (p.respuestas) delete p.respuestas[d.alumnoId];
   const ab = (p.abiertasTexto ||= {});
   if (d.textos && Object.keys(d.textos).length) ab[d.alumnoId] = d.textos;
+  else if (d.textos) delete ab[d.alumnoId];
   (p.qr ||= {})[d.alumnoId] = { salidas: d.salidas, entregado: d.entregado };
   tocarPrueba(p);
 }
@@ -396,7 +471,7 @@ function vistaCelulares(p) {
         <td>${esc(nombreAlumno(a))}</td><td class="num"><code>${esc(op.pin ? a.pin || '' : '—')}</code></td>
         <td>${e.entregado ? '<span class="chip terminada">✔ Entregó</span>' : e.ingreso ? (e.fuera ? '<span class="chip Bajo">⚠ Fuera de la página</span>' : '<span class="chip sesion">✏️ Respondiendo</span>') : '<span class="chip">Sin entrar</span>'}</td>
         <td><div class="gam-progreso" style="width:120px;display:inline-block;vertical-align:middle"><div style="width:${pct}%"></div></div> <span class="ayuda">${e.respondidas || 0}/${e.total || p.preguntas.length}</span></td>
-        <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? fmtNota(r?.nota) : '—'}</b></td></tr>`; }).join('')}
+        <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? estadoNotaPrueba(r) : '—'}</b></td></tr>`; }).join('')}
       </tbody></table></div></div>`;
 }
 async function abrirPruebaQR(id) {
@@ -407,8 +482,9 @@ async function abrirPruebaQR(id) {
   const cerradas = preguntasCerradas(p);
   // si ya había respuestas de esta prueba (por ejemplo, se reinició la app), se retoman
   const previas = {};
-  for (const [aid, letras] of Object.entries(p.respuestas || {})) {
+  for (const { id: aid } of alumnosDe(p.grupoId)) {
     if (!p.qr?.[aid]) continue;
+    const letras = respuestasDe(p, aid);
     const resp = {}; cerradas.forEach((q, k) => { if (letras[k] && letras[k] !== '-') resp[q.id] = letras[k]; });
     Object.assign(resp, (p.abiertasTexto || {})[aid] || {});
     previas[aid] = { respuestas: resp, salidas: p.qr[aid].salidas || 0, entregado: p.qr[aid].entregado || 0 };
@@ -466,5 +542,5 @@ function verRespuestaAbierta(pid, aid, qid) {
   abrirModal(`<h2>${esc(nombreAlumno(a))} · Pregunta ${p.preguntas.indexOf(q) + 1}</h2><p class="ayuda">${esc(q.enunciado)}</p>
     <div class="tarjeta" style="white-space:pre-wrap">${esc(p.abiertasTexto[aid][qid])}</div>${q.respuesta ? `<p class="ayuda"><b>Respuesta esperada:</b> ${esc(q.respuesta)}</p>` : ''}
     <div class="fila">Puntos (máx. ${q.puntos || 1}): <input type="number" id="ra-pts" min="0" max="${q.puntos || 1}" step="0.5" style="width:80px" value="${esc((p.abiertas || {})[aid]?.[qid] ?? '')}"></div>
-    <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn primario" onclick="ponerPuntosAbierta('${pid}','${aid}','${qid}',document.getElementById('ra-pts').value);cerrarModal();render()">Guardar puntos</button></div>`);
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn primario" onclick="ponerPuntosAbierta('${pid}','${aid}','${qid}',document.getElementById('ra-pts').value,document.getElementById('ra-pts'));cerrarModal();render()">Guardar puntos</button></div>`);
 }

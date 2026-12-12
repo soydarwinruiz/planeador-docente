@@ -116,7 +116,7 @@ function dialogoExportarPaquete() {
     fichas: (S.fichas || []).length,
   };
   abrirModal(`<h2>📤 Compartir con otros docentes</h2>
-    <p class="ayuda">Crea un archivo <b>.planeador</b> que puedes enviar por correo, WhatsApp o USB. Nunca incluye estudiantes, notas, asistencia ni PIAR.</p>
+    <p class="ayuda">Crea un archivo <b>.planeador</b> que puedes enviar por correo, WhatsApp o USB. Se excluyen las listas de estudiantes, notas, asistencia, PIAR y respuestas de pruebas. Revisa los textos libres y vínculos por si escribiste datos personales.</p>
     ${PARTES_PAQUETE.map(([k, t]) => `<label style="font-weight:normal;color:inherit;font-size:14px;display:block;margin:6px 0"><input type="checkbox" class="m-pq" value="${k}" ${n[k] ? 'checked' : 'disabled'}> ${t} <span class="ayuda">(${n[k]})</span></label>`).join('')}
     <div class="campo" style="margin-top:8px"><label>Filtrar planeaciones por área (opcional)</label><select id="m-pq-area">${opcionesAreas('', 'Todas las áreas')}</select></div>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="exportarPaquete()">Crear archivo</button></div>`);
@@ -133,19 +133,26 @@ async function exportarPaquete() {
     const c = structuredClone(p);
     usarArea(c.areaId);
     c.gradoOrigen = g ? g.grado : p.gradoOrigen; c.grupoId = ''; c.observaciones = ''; c.plantillaId = ''; c.estado = 'borrador';
-    ['estilos', 'gustos', 'caracteristicas'].forEach((k) => { c[k] = ''; });
+    for (const { k } of CAMPOS_DIVERSIDAD) c[k] = '';
+    for (const sesion of c.sesiones || []) {
+      for (const [momento, recursos] of Object.entries(sesion.adjuntos || {})) {
+        sesion.adjuntos[momento] = recursos.filter(r => /^https?:\/\//i.test(r.url)).map(({ url, nombre }) => ({ url, nombre }));
+      }
+    }
     return c;
   });
   if (partes.includes('mallas')) d.mallas = S.mallas.filter((m) => (!area || m.areaId === area) && Object.values(m.periodos).some((x) => x.items.length)).map((m) => { usarArea(m.areaId); return { ...structuredClone(m), periodos: Object.fromEntries(Object.entries(m.periodos).map(([pid, v]) => [nombrePeriodo(pid) || pid, v])) }; });
   if (partes.includes('planesArea')) d.planesArea = S.planesArea.filter((p) => !area || p.areaId === area).map((p) => { usarArea(p.areaId); return structuredClone(p); });
-  if (partes.includes('plantillas')) d.plantillas = S.plantillas.map((t) => { const c = structuredClone(t); if (c.alcance === 'grupo') { c.alcance = 'grado'; c.grupoId = ''; } usarArea(c.areaId); ['estilos', 'gustos', 'caracteristicas', 'numEstudiantes'].forEach((k) => { c[k] = ''; }); return c; });
+  if (partes.includes('plantillas')) d.plantillas = S.plantillas.map((t) => { const c = structuredClone(t); if (c.alcance === 'grupo') { c.alcance = 'grado'; c.grupoId = ''; } usarArea(c.areaId); ['estilos', 'gustos', 'caracteristicas', 'ajustes', 'numEstudiantes'].forEach((k) => { c[k] = ''; }); return c; });
   if (partes.includes('rubricas')) d.rubricas = structuredClone(S.rubricas.filter((r) => !r.predeterminado));
   if (partes.includes('banco')) d.banco = structuredClone(S.bancoPedagogico.filter((x) => !x.predeterminado));
   if (partes.includes('fichas')) d.fichas = (S.fichas || []).filter((f) => !area || f.areaId === area).map((f) => { usarArea(f.areaId); const g = porId(S.grupos, f.grupoId); return { ...structuredClone(f), grado: g ? g.grado : f.grado, grupoId: '' }; });
   if (partes.includes('pruebas')) d.pruebas = S.pruebas.filter((p) => p.preguntas.length && (!area || p.areaId === area)).map((p) => {
     usarArea(p.areaId);
     const g = porId(S.grupos, p.grupoId);
-    return { ...structuredClone(p), grado: g ? g.grado : p.grado, grupoId: '', periodoId: '', respuestas: {}, abiertas: {}, actividadId: '' };
+    const copia = pruebaSinResultados(p);
+    delete copia.referentesIA;
+    return { ...copia, grado: g ? g.grado : p.grado, grupoId: '', periodoId: '' };
   });
   d.areas = [...areasUsadas].map((id) => ({ id, nombre: nombreArea(id) }));
   const r = await api.exportarPaquete(`Paquete ${S.config.docente || 'Planeador'} ${hoyISO()}`, d);
@@ -175,9 +182,17 @@ function ejecutarImportacion() {
   }
   const area = (id) => mapaArea[id] || id || '';
   const perPorNombre = (n) => (S.config.periodos.find((p) => normalizar(p.nombre) === normalizar(n)) || {}).id;
+  // Resolver referencias solo dentro de la selección y a instrumentos integrados.
+  const mapaIds = clave => new Map((partes.includes(clave) ? d[clave] || [] : []).map(x => [x.id, uid()]));
+  const planes = mapaIds('planeaciones');
+  const instrumentos = mapaIds('rubricas');
+  const integrados = new Set(S.rubricas.filter(r => r.predeterminado).map(r => r.id));
+  const instrumento = id => instrumentos.get(id) || (integrados.has(id) ? id : '');
   let n = 0;
   if (partes.includes('planeaciones')) for (const p of d.planeaciones || []) {
-    S.planeaciones.push({ ...p, id: uid(), areaId: area(p.areaId), periodoId: '', enBanco: true, importada: d.autor || true, sesiones: (p.sesiones || []).map((s) => ({ ...s, id: uid() })), mallaItems: [] }); n++;
+    S.planeaciones.push({ ...p, id: planes.get(p.id), rubricaIds: (p.rubricaIds || []).map(instrumento).filter(Boolean),
+      vinculadas: (p.vinculadas || []).map(id => planes.get(id)).filter(Boolean), origenId: planes.get(p.origenId) || '',
+      areaId: area(p.areaId), periodoId: '', enBanco: true, importada: d.autor || true, sesiones: (p.sesiones || []).map((s) => ({ ...s, id: uid() })), mallaItems: [] }); n++;
   }
   if (partes.includes('mallas')) for (const m of d.mallas || []) {
     const dest = obtenerMalla(area(m.areaId), m.grado);
@@ -195,11 +210,11 @@ function ejecutarImportacion() {
     n++;
   }
   if (partes.includes('plantillas')) for (const t of d.plantillas || []) { S.plantillas.push({ ...t, id: uid(), areaId: area(t.areaId), nombre: t.nombre + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
-  if (partes.includes('rubricas')) for (const r of d.rubricas || []) { S.rubricas.push({ ...r, id: uid(), nombre: r.nombre + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
+  if (partes.includes('rubricas')) for (const r of d.rubricas || []) { S.rubricas.push({ ...r, id: instrumentos.get(r.id), nombre: r.nombre + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
   if (partes.includes('banco')) for (const x of d.banco || []) { S.bancoPedagogico.push({ ...x, id: uid() }); n++; }
-  if (partes.includes('fichas')) for (const f of d.fichas || []) { (S.fichas ||= []).push({ ...f, id: uid(), areaId: area(f.areaId), titulo: f.titulo + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
+  if (partes.includes('fichas')) for (const f of d.fichas || []) { (S.fichas ||= []).push({ ...f, id: uid(), planeacionId: planes.get(f.planeacionId) || '', areaId: area(f.areaId), titulo: f.titulo + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
   if (partes.includes('pruebas')) for (const p of d.pruebas || []) {
-    S.pruebas.push({ ...p, id: uid(), areaId: area(p.areaId), titulo: p.titulo + (d.autor ? ` (de ${d.autor})` : ''), preguntas: (p.preguntas || []).map((q) => ({ ...q, id: uid() })), modificada: new Date().toISOString() }); n++;
+    S.pruebas.push({ ...pruebaSinResultados(p), id: uid(), planeacionId: planes.get(p.planeacionId) || '', grupoId: '', periodoId: '', areaId: area(p.areaId), titulo: p.titulo + (d.autor ? ` (de ${d.autor})` : ''), preguntas: (p.preguntas || []).map((q) => ({ ...q, id: uid() })), modificada: new Date().toISOString() }); n++;
   }
   guardar(); cerrarModal(); render();
   aviso(`Se importaron ${n} elemento(s).`, 'ok');

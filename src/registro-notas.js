@@ -37,9 +37,22 @@ function infoActividades(E) {
   for (const pl of E.planillas || []) for (const cr of pl.criterios || []) for (const a of cr.actividades || []) m[a.id] = { g: pl.grupoId, ar: pl.areaId, p: pl.periodoId, n: a.nombre, c: cr.nombre };
   return m;
 }
+// Índice de la valoración activa. El historial de cada estudiante solo crece.
+// Dos combinaciones de criterios pueden producir la misma cifra.
+function indicesValoracion(E) {
+  const indices = {};
+  for (const [act, alumnos] of Object.entries(E.notasRubrica || {})) {
+    indices[act] = {};
+    for (const [al, sel] of Object.entries(alumnos)) {
+      if (Object.keys(sel).some(k => k !== '_historial')) indices[act][al] = (sel._historial?.length || 1) - 1;
+    }
+  }
+  return indices;
+}
 // Toma la foto inicial (al abrir, al restaurar un respaldo o al iniciar un año) sin registrar nada
 function reiniciarRegistroNotas() {
   const E = estadoActual();
+  REG.valoraciones = indicesValoracion(E);
   REG.notas = copiaNotas(E.notas); REG.recup = copiaRecup(E.recuperaciones); REG.info = infoActividades(E); REG.origen = '';
 }
 function registrarCambiosNotas() {
@@ -52,7 +65,8 @@ function registrarCambiosNotas() {
   const nuevos = [];
   const anotar = (act, al, antes, despues, extra = {}) => {
     const i = info[act] || REG.info[act] || {};
-    nuevos.push({ f: fecha, act, al, antes: antes ?? null, despues: despues ?? null, o: origen, g: i.g || extra.g || '', ar: i.ar || extra.ar || '', p: i.p || extra.p || '', n: extra.n || i.n || '', c: i.c || '', ...(extra.tipo ? { tipo: extra.tipo } : {}) });
+    const indice = REG.valoraciones?.[act]?.[al] ?? -1;
+    nuevos.push({ ...(antes != null && !extra.tipo ? { valoracionAntes: indice } : {}), f: fecha, act, al, antes: antes ?? null, despues: despues ?? null, o: origen, g: i.g || extra.g || '', ar: i.ar || extra.ar || '', p: i.p || extra.p || '', n: extra.n || i.n || '', c: i.c || '', ...(extra.tipo ? { tipo: extra.tipo } : {}) });
   };
   const ahora = E.notas || {};
   for (const act of new Set([...Object.keys(REG.notas), ...Object.keys(ahora)])) {
@@ -70,6 +84,7 @@ function registrarCambiosNotas() {
       if (a[al] !== b[al]) { const [g, ar, p] = k.split('|'); anotar('rec:' + k, al, a[al], b[al], { g, ar, p, n: p === 'anual' ? 'Recuperación final del año' : 'Recuperación del periodo', tipo: 'recuperacion' }); }
     }
   }
+  REG.valoraciones = indicesValoracion(E);
   REG.notas = copiaNotas(ahora); REG.recup = recup; REG.info = info;
   if (nuevos.length) {
     REG.pend.push(...nuevos);
@@ -95,21 +110,48 @@ function verHistorialNota(actId, alumnoId) {
       <ul>${v.criterios.map(c => `<li>${esc(c.nombre)} · ${esc(c.nivel)} ${esc(c.descriptor)}</li>`).join('')}</ul></details>`).join('')}
     ${h.length ? `<table class="tabla"><thead><tr><th>Fecha del cambio</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
       ${h.map((r) => `<tr><td>${esc(fechaHoraReg(r.f))}</td><td class="num">${textoNotaReg(r.antes)}</td><td class="num"><b>${textoNotaReg(r.despues)}</b></td><td>${esc(ORIGENES_REG[r.o] || r.o)}</td>
-        <td>${r.antes != null ? `<button class="btn pequeno" onclick="restaurarNotaRegistro('${esc(r.act)}','${esc(r.al)}',${+r.antes})" title="Volver a poner ${textoNotaReg(r.antes)}">↩️ ${textoNotaReg(r.antes)}</button>` : ''}</td></tr>`).join('')}
+        <td>${r.antes != null ? `<button class="btn pequeno" onclick="restaurarNotaRegistro('${esc(r.act)}','${esc(r.al)}',${+r.antes},${Number.isInteger(r.valoracionAntes) ? r.valoracionAntes : 'undefined'})" title="Volver a poner ${textoNotaReg(r.antes)}">↩️ ${textoNotaReg(r.antes)}</button>` : ''}</td></tr>`).join('')}
     </tbody></table>` : '<p class="ayuda">Esta nota no ha cambiado desde que se activó el registro.</p>'}
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`);
 }
-function restaurarNotaRegistro(actId, alumnoId, valor) {
+function seleccionParaRestaurar(r, valor, historial, indice) {
+  if (!r || !nivelesEnEscala(r)) return null;
+  // En registros antiguos sin índice solo se puede inferir una coincidencia única.
+  const candidatas = indice === undefined ? historial.filter(v => v.nota === valor) : [historial[indice]];
+  const v = candidatas.length === 1 && candidatas[0];
+  if (!v || v.nota !== valor || JSON.stringify(v.instrumento) !== JSON.stringify(r)) return null;
+  const sel = {};
+  for (const c of r.criterios) {
+    if (v.seleccion) sel[c.id] = v.seleccion[c.id];
+    else {
+      const nivel = v.criterios.find(x => x.nombre === c.nombre)?.nivel;
+      const nombres = tipoInstrumento(r) === 'cotejo' ? ['No','Sí'] : r.niveles.map(n => n.nombre);
+      if (nombres.filter(n => n === nivel).length !== 1) return null;
+      sel[c.id] = nombres.indexOf(nivel);
+    }
+  }
+  const n = notaDesdeRubrica(r, sel);
+  return n != null && redondear(n) === valor ? sel : null;
+}
+function restaurarNotaRegistro(actId, alumnoId, valor, indice) {
+  let avisoCriterios = '';
   if (actId.startsWith('rec:')) {
     const k = actId.slice(4);
     (((S.recuperaciones ||= {})[k] ||= {})[alumnoId] ||= {}).nota = valor;
   } else {
     if (!infoActividades(S)[actId]) return aviso('La actividad ya no existe. Recupérala primero desde la papelera.', 'error');
-    registrarNota(actId, alumnoId, valor);
+    const r = porId(S.rubricas, buscarActividad(actId)?.rubricaId);
+    const historial = S.notasRubrica[actId]?.[alumnoId]?._historial || [];
+    const sel = seleccionParaRestaurar(r, valor, historial, indice);
+    if (sel) registrarValoracion(actId, alumnoId, r, sel, valor);
+    else {
+      registrarNota(actId, alumnoId, valor);
+      if (r) avisoCriterios = ' Se recuperó solo la cifra. Revisa los criterios antes de volver a calificar.';
+    }
   }
   origenNotas('restaurada');
   guardar(); cerrarModal(); render();
-  aviso(`Nota restaurada: ${fmtNota(valor)}`, 'ok');
+  aviso(`Nota restaurada: ${fmtNota(valor)}${avisoCriterios}`, 'ok');
 }
 
 // Pestaña "Registro de cambios" en Evaluación y notas

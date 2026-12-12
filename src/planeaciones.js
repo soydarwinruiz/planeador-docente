@@ -528,7 +528,12 @@ function clonarParaGrupo(o, grupoId, { fechas = 'horario', plantilla = true, des
     c.fechaInicio = nuevas[0]; c.fechaFin = nuevas[nuevas.length - 1];
   } else c.sesiones = c.sesiones.map((s) => ({ ...s, id: uid() }));
   c.periodoId = periodoDeFecha(c.fechaInicio || hoyISO())?.id || c.periodoId;
-  if (plantilla) { const t = plantillaSugerida(grupoId, c.areaId); if (t && t.id !== o.plantillaId) aplicarPlantilla(c, t, true); }
+  if (plantilla) {
+    const t = plantillaSugerida(grupoId, c.areaId);
+    if (t && t.id !== o.plantillaId) {
+      for (const { k } of CAMPOS_DIVERSIDAD) c[k] = t[k] || '';
+    }
+  }
   c.creada = c.modificada = new Date().toISOString();
   S.planeaciones.push(c);
   return c;

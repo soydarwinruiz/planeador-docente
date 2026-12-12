@@ -117,7 +117,8 @@ function detalleInstrumento(r, seleccion, valor, fecha) {
     const nivel = tipoInstrumento(r) === 'cotejo' ? ['No','Sí'][i] : r.niveles[i]?.nombre;
     return {nombre:c.nombre, nivel:nivel || 'Sin registrar', descriptor:r.descriptores?.[c.id]?.[i] || ''};
   });
-  return {nombre:r.nombre, nota:valor, fecha, criterios, instrumento:structuredClone(r)};
+  const indices = Object.fromEntries(r.criterios.map(c => [c.id, seleccion[c.id]]));
+  return {nombre:r.nombre, nota:valor, fecha, criterios, instrumento:structuredClone(r), seleccion:indices};
 }
 function archivarSeleccion(actId,r) {
   if (!r) return;
@@ -138,8 +139,8 @@ function registrarValoracion(actId,al,r,sel,valor,usarSeleccion = true) {
     historial.push(detalleInstrumento(anterior,previo,nota(actId,al),''));
   }
   historial.push(detalleInstrumento(r,sel,valor,new Date().toISOString()));
+  registrarNota(actId, al, valor, { desdeInstrumento: true });
   notas[al] = {...(usarSeleccion ? sel : {}), _historial:historial};
-  registrarNota(actId,al,valor);
 }
 function buscarActividad(actId) {
   for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) if (a.id === actId) return a;
@@ -423,7 +424,7 @@ function guardarNotaRubrica(actId, alumnoId, borrar = false) {
   const r = porId(S.rubricas, buscarActividad(actId).rubricaId);
   S.notasRubrica[actId] ||= {};
   origenNotas('rubrica');
-  if (borrar) { delete S.notasRubrica[actId][alumnoId]; registrarNota(actId, alumnoId, null); }
+  if (borrar) registrarNota(actId, alumnoId, null);
   else {
     const n = notaDesdeRubrica(r, seleccionRubrica);
     if (n == null) return aviso(tipoInstrumento(r) === 'cotejo' ? 'Marca Sí o No en cada indicador' : 'Selecciona un nivel en cada criterio', 'error');

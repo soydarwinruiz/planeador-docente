@@ -122,7 +122,17 @@ function obtenerPlanilla(grupoId, areaId, periodoId) {
   return p;
 }
 // Las fechas de entrega solo cambian cuando el docente registra la entrega.
-function registrarNota(actId, alumnoId, valor) {
+function registrarNota(actId, alumnoId, valor, { desdeInstrumento = false } = {}) {
+  // Una nota directa, importada o borrada no debe heredar criterios de otra valoración.
+  const anterior = S.notasRubrica?.[actId]?.[alumnoId];
+  if (anterior && !desdeInstrumento) {
+    const historial = anterior._historial || [];
+    if (!historial.length && nota(actId, alumnoId) != null) {
+      const r = porId(S.rubricas, buscarActividad(actId)?.rubricaId);
+      if (r && notaDesdeRubrica(r, anterior) != null) historial.push(detalleInstrumento(r, anterior, nota(actId, alumnoId), ''));
+    }
+    S.notasRubrica[actId][alumnoId] = { _historial: historial };
+  }
   if (valor == null) {
     if (S.notas[actId]) delete S.notas[actId][alumnoId];
   } else {

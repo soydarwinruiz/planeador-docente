@@ -51,6 +51,7 @@ function usarSeleccionBanco() {
       instrucciones: 'Lee cada pregunta y marca una sola opción.', tiempo: 60, preguntas: [], respuestas: {}, abiertas: {}, creada: new Date().toISOString() };
     S.pruebas.push(p);
   }
+  if (!puedeEditarPreguntas(p)) return;
   p.preguntas.push(...copias);
   tocarPrueba(p);
   ui.bq.sel = {};

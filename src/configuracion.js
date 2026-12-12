@@ -336,7 +336,9 @@ function aplicarNuevoAnio(op) {
     const { hecho, ...resto } = v || {}; return [partes.join('|'), resto];
   })) : {};
   if (!op.plantillas) S.plantillas = [];
-  if (op.pruebas) (S.pruebas || []).forEach((p) => { p.grupoId = ''; p.respuestas = {}; p.abiertas = {}; p.textos = {}; p.actividadId = ''; p.periodoId = ''; }); else S.pruebas = [];
+  S.pruebas = op.pruebas ? (S.pruebas || []).map(p => ({
+    ...pruebaSinResultados(p), grupoId: '', periodoId: '', planeacionId: op.planeaciones ? p.planeacionId : ''
+  })) : [];
   if (!op.fichas) S.fichas = [];
   if (!op.pizarras) S.pizarras = [];
 

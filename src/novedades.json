@@ -46,5 +46,13 @@
     "Los valores de las rúbricas se validan con la escala institucional.",
     "Al aplicar una plantilla puedes copiar contenido o adoptar su estructura con vista previa.",
     "En el celular se indica cuándo la fecha seleccionada está fuera de los períodos académicos."
+  ],
+  "2.5.9": [
+    "Al compartir, duplicar o reutilizar pruebas en otro año, las respuestas y los registros del celular quedan fuera de la copia.",
+    "Las preguntas con respuestas se protegen contra cambios. Puedes editar una copia. Las abiertas pendientes de revisión quedan fuera de la planilla hasta que les asignes puntos.",
+    "Al retomar una prueba por QR se recuperan también las entregas que solo tienen texto.",
+    "La retroalimentación con IA se vincula al estudiante y a la actividad. Puedes ajustar criterios sin perder los comentarios que escribiste.",
+    "Al restaurar una nota se recuperan los criterios de la rúbrica cuando son compatibles. Si solo se puede recuperar la cifra, Tiza te avisa.",
+    "Al copiar una planeación a otro grupo se conserva tu formato. Al importar un paquete se mantienen los enlaces con las rúbricas y fichas incluidas."
   ]
 }

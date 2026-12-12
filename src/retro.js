@@ -32,9 +32,9 @@ function dialogoRetro(actIdInicial, alumnoIdInicial) {
   abrirModal(`<h2>✍️ Retroalimentación con IA</h2>
     <p class="ayuda">Pega el texto del trabajo o adjunta fotos (por ejemplo, de la hoja del cuaderno). La IA propone la valoración con tu instrumento y una retroalimentación para el estudiante; <b>tú revisas y decides</b>. No se envía el nombre del estudiante, pero si está escrito en el trabajo la IA lo verá.</p>
     <div class="rejilla r3">
-      <div class="campo"><label>Actividad</label><select id="rt-act" onchange="_retro.actId=this.value;const a=buscarActividad(this.value);if(a?.rubricaId){_retro.rubricaId=a.rubricaId;document.getElementById('rt-rub').value=a.rubricaId}document.getElementById('rt-consigna').value=a?.descripcion||''">${acts.map((a) => `<option value="${a.id}" ${a.id === window._retro.actId ? 'selected' : ''}>${esc(a.comp)} › ${esc(a.nombre)}</option>`).join('')}</select></div>
-      <div class="campo"><label>Estudiante</label><select id="rt-al" onchange="_retro.alumnoId=this.value">${al.map((a) => `<option value="${a.id}" ${a.id === window._retro.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}${retroDe(window._retro.actId, a.id) ? ' ✔' : ''}</option>`).join('')}</select></div>
-      <div class="campo"><label>Instrumento de evaluación</label><select id="rt-rub" onchange="_retro.rubricaId=this.value">${S.rubricas.map((r) => `<option value="${r.id}" ${r.id === window._retro.rubricaId ? 'selected' : ''}>${esc(TIPOS_INSTRUMENTO[tipoInstrumento(r)].nombre)}: ${esc(r.nombre)}</option>`).join('')}</select></div>
+      <div class="campo"><label>Actividad</label><select id="rt-act" onchange="cambiarDestinoRetro(this)">${acts.map((a) => `<option value="${a.id}" ${a.id === window._retro.actId ? 'selected' : ''}>${esc(a.comp)} › ${esc(a.nombre)}</option>`).join('')}</select></div>
+      <div class="campo"><label>Estudiante</label><select id="rt-al" onchange="cambiarDestinoRetro(this)">${al.map((a) => `<option value="${a.id}" ${a.id === window._retro.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}${retroDe(window._retro.actId, a.id) ? ' ✔' : ''}</option>`).join('')}</select></div>
+      <div class="campo"><label>Instrumento de evaluación</label><select id="rt-rub" onchange="cambiarDestinoRetro(this)">${S.rubricas.map((r) => `<option value="${r.id}" ${r.id === window._retro.rubricaId ? 'selected' : ''}>${esc(TIPOS_INSTRUMENTO[tipoInstrumento(r)].nombre)}: ${esc(r.nombre)}</option>`).join('')}</select></div>
     </div>
     <div class="campo"><label>Consigna o pregunta del trabajo</label><textarea id="rt-consigna" rows="2" placeholder="Ej.: Escribe un cuento corto con inicio, nudo y desenlace sobre…">${esc(act?.descripcion || '')}</textarea></div>
     <div class="rejilla r2">
@@ -46,12 +46,52 @@ function dialogoRetro(actIdInicial, alumnoIdInicial) {
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn ia" id="rt-btn" onclick="evaluarRetro()">✨ Evaluar con IA</button></div>
     <div id="rt-resultado"></div>`, { ancho: true });
   document.getElementById('modal').classList.add('muy-ancho');
+  for (const id of ['rt-texto', 'rt-consigna']) document.getElementById(id).oninput = invalidarRetro;
+}
+function invalidarRetro() {
+  const R = window._retro;
+  R.resultado = null;
+  R.solicitud = null;
+  document.getElementById('rt-resultado').replaceChildren();
+  document.getElementById('rt-error').replaceChildren();
+  const b = document.getElementById('rt-btn');
+  b.disabled = false; b.textContent = '✨ Evaluar con IA';
+}
+function cambiarDestinoRetro(control) {
+  const R = window._retro;
+  if (control.id === 'rt-al') {
+    R.alumnoId = control.value;
+    R.imagenes = [];
+    document.getElementById('rt-texto').value = '';
+    document.getElementById('rt-fotos').replaceChildren();
+  } else if (control.id === 'rt-act') {
+    R.actId = control.value;
+    const act = buscarActividad(R.actId);
+    document.getElementById('rt-consigna').value = act?.descripcion || '';
+    if (act?.rubricaId) document.getElementById('rt-rub').value = act.rubricaId;
+  }
+  R.rubricaId = document.getElementById('rt-rub').value;
+  invalidarRetro();
+}
+function destinoRetroVigente(R, solicitud) {
+  return R === window._retro && R.solicitud === solicitud && solicitud &&
+    solicitud.actId === R.actId && R.actId === document.getElementById('rt-act')?.value &&
+    solicitud.alumnoId === R.alumnoId && R.alumnoId === document.getElementById('rt-al')?.value &&
+    solicitud.rubricaId === R.rubricaId && R.rubricaId === document.getElementById('rt-rub')?.value;
 }
 async function adjuntarFotosRetro(archivos) {
-  for (const f of archivos) { try { window._retro.imagenes.push(await comprimirImagen(f)); } catch (e) { aviso(e.message, 'error'); } }
-  pintarFotosRetro();
+  const fotos = window._retro.imagenes;
+  for (const f of archivos) {
+    try {
+      const foto = await comprimirImagen(f);
+      if (fotos !== window._retro.imagenes || !document.getElementById('rt-fotos')) return;
+      fotos.push(foto);
+      pintarFotosRetro();
+    } catch (e) { aviso(e.message, 'error'); }
+  }
 }
 function pintarFotosRetro() {
+  invalidarRetro();
   document.getElementById('rt-fotos').innerHTML = window._retro.imagenes.map((im, i) => `<span style="position:relative"><img src="${im.url}" style="height:90px;border-radius:6px;border:1px solid var(--borde)"><button class="icono" style="position:absolute;top:0;right:0;background:#fff" onclick="_retro.imagenes.splice(${i},1);pintarFotosRetro()">✕</button></span>`).join('');
 }
 function textoInstrumento(r) {
@@ -73,10 +113,13 @@ async function evaluarRetro() {
   const contexto = [`Área: ${nombreArea(ui.cal.areaId)}`, `Grado: ${g ? g.grado + '° (' + nivelDeGrado(g.grado) + ')' : ''}`, `Actividad: ${buscarActividad(R.actId)?.nombre || ''}`,
     R.consigna ? `Consigna: ${R.consigna}` : '', al?.piar ? 'El estudiante tiene PIAR: valora su proceso con los ajustes razonables y destaca sus avances.' : '',
     textoInstrumento(r), R.texto ? `Trabajo del estudiante:\n"""\n${R.texto.slice(0, 15000)}\n"""` : ''].filter(Boolean).join('\n');
+  if (!al || !buscarActividad(R.actId)) return aviso('Elige una actividad y un estudiante.', 'error');
+  invalidarRetro();
+  const solicitud = R.solicitud = { actId: R.actId, alumnoId: R.alumnoId, rubricaId: R.rubricaId };
   const b = document.getElementById('rt-btn'); b.disabled = true; b.innerHTML = '<span class="cargando"></span> Evaluando…';
   document.getElementById('rt-error').innerHTML = '';
   const res = await api.sugerirIA({ ia: S.config.ia, contexto, tarea: 'retro', imagenes: R.imagenes.map((i) => ({ tipo: i.tipo, datos: i.datos })) });
-  if (!document.getElementById('rt-btn')) return;
+  if (!destinoRetroVigente(R, solicitud) || !b.isConnected) return;
   b.disabled = false; b.textContent = '✨ Evaluar de nuevo';
   if (!res.ok) { document.getElementById('rt-error').innerHTML = `<div class="alerta error">${esc(res.error)}</div>`; return; }
   const d = res.datos;
@@ -88,11 +131,16 @@ async function evaluarRetro() {
     else if (!(n >= 0 && n < r.niveles.length)) { const k = r.niveles.findIndex((nv) => normalizar(nv.nombre) === normalizar(String(x?.nivel || ''))); n = k >= 0 ? k : null; }
     sel[c.id] = n;
   });
-  R.resultado = { sel, evidencias: r.criterios.map((c, i) => ((d.criterios || [])[i] || {}).evidencia || ''), fortalezas: d.fortalezas || '', mejoras: d.mejoras || '', retro: d.retroalimentacion || '', transcripcion: d.transcripcion || '' };
+  R.resultado = { solicitud, sel, evidencias: r.criterios.map((c, i) => ((d.criterios || [])[i] || {}).evidencia || ''), fortalezas: d.fortalezas || '', mejoras: d.mejoras || '', retro: d.retroalimentacion || '', transcripcion: d.transcripcion || '' };
   pintarResultadoRetro();
 }
 function pintarResultadoRetro() {
   const R = window._retro, x = R.resultado;
+  // Al redibujar la valoración, conservar la revisión escrita por el docente.
+  for (const [id, campo] of [['rt-fort','fortalezas'], ['rt-mej','mejoras'], ['rt-ret','retro']]) {
+    const entrada = document.getElementById(id);
+    if (entrada) x[campo] = entrada.value;
+  }
   const r = porId(S.rubricas, R.rubricaId);
   const cotejo = tipoInstrumento(r) === 'cotejo';
   const n = notaDesdeRubrica(r, x.sel);
@@ -111,6 +159,10 @@ function pintarResultadoRetro() {
 }
 function guardarRetro(siguiente) {
   const R = window._retro, x = R.resultado;
+  if (!x || !destinoRetroVigente(R, x.solicitud) || !buscarActividad(R.actId) ||
+      !alumnosDe(ui.cal.grupoId).some(a => a.id === R.alumnoId)) {
+    return aviso('Revisa el estudiante, la actividad y el instrumento y vuelve a evaluar.', 'error');
+  }
   const r = porId(S.rubricas, R.rubricaId);
   const n = notaDesdeRubrica(r, x.sel);
   if (n == null) return aviso('Completa la valoración de todos los criterios', 'error');
