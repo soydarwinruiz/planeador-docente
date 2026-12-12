@@ -214,7 +214,7 @@ function ejecutarImportacion() {
   if (partes.includes('banco')) for (const x of d.banco || []) { S.bancoPedagogico.push({ ...x, id: uid() }); n++; }
   if (partes.includes('fichas')) for (const f of d.fichas || []) { (S.fichas ||= []).push({ ...f, id: uid(), planeacionId: planes.get(f.planeacionId) || '', areaId: area(f.areaId), titulo: f.titulo + (d.autor ? ` (de ${d.autor})` : '') }); n++; }
   if (partes.includes('pruebas')) for (const p of d.pruebas || []) {
-    S.pruebas.push({ ...pruebaSinResultados(p), id: uid(), planeacionId: planes.get(p.planeacionId) || '', grupoId: '', periodoId: '', areaId: area(p.areaId), titulo: p.titulo + (d.autor ? ` (de ${d.autor})` : ''), preguntas: (p.preguntas || []).map((q) => ({ ...q, id: uid() })), modificada: new Date().toISOString() }); n++;
+    S.pruebas.push({ ...pruebaSinResultados(p), id: uid(), planeacionId: planes.get(p.planeacionId) || '', grupoId: '', periodoId: '', areaId: area(p.areaId), titulo: p.titulo + (d.autor ? ` (de ${d.autor})` : ''), preguntas: copiarPreguntasAula(p.preguntas || []).map(q => q.rubricaId ? {...q,rubricaId:instrumento(q.rubricaId)} : q), modificada: new Date().toISOString() }); n++;
   }
   guardar(); cerrarModal(); render();
   aviso(`Se importaron ${n} elemento(s).`, 'ok');

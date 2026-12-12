@@ -75,6 +75,22 @@ Planeaciones guardadas para reutilizar (las fechas se ajustan solas). **📤 Com
 52 estrategias, 60 técnicas, 9 métodos (Radar 360°), 36 consideraciones del **DUA 3.0** y 10 estrategias de **flexibilización curricular**, más las que agregues o importes desde Excel. Se insertan en planeaciones, planes y en *ajustes y apoyos*.
 
 ### Pruebas y talleres
+
+#### Actividades interactivas en la red del aula
+
+En **Pruebas y talleres → Crear actividad** elige evaluación interactiva, taller interactivo, encuesta o actividad en vivo. También puedes empezar desde el botón **Actividad interactiva** de una planeación o de una sesión. Desde allí, **Sugerir con IA** usa los referentes de la clase para proponer preguntas de elección única y abiertas. Revisa cada enunciado y su clave.
+
+1. En **Agregar pregunta** combina formatos y define los puntos. Usa **0** para recoger información sin calificar. Todas las preguntas de una encuesta quedan sin nota. Las respuestas se identifican por participante o equipo.
+2. Para **completar espacios**, escribe tres guiones bajos por espacio y una línea de soluciones por espacio. Separa respuestas equivalentes con `|`. En las respuestas cortas puedes dejar vacía la clave para revisar a mano.
+3. En **ordenar** y **emparejar** escribe la solución en su orden correcto. El dispositivo recibe los elementos mezclados. En la elección múltiple se requiere el conjunto correcto completo. En una imagen señala el centro y el margen aceptado. En **Desliza y acierta** establece el intervalo y la tolerancia.
+4. Para un **punto de decisión**, crea primero las preguntas de destino. Después edita las opciones para continuar, saltar a otra pregunta posterior o terminar. Solo se puntúa el recorrido realizado. **Pregunta aleatoria** elige del banco al preparar la actividad y permite revisar la propuesta antes de guardarla.
+5. Ve a **Dispositivos**, selecciona un grupo y una modalidad. En **Individual** cada estudiante avanza a su ritmo. En **En vivo** el docente controla el avance, puede proyectar el recuento sin nombres y cierra la actividad cuando todos terminan. En **Por equipos** asigna el mismo número a los integrantes y usa el PIN del primero para enviar una sola entrega por equipo. El puntaje será el mismo para sus integrantes. Los caminos alternativos requieren modalidad individual o por equipos. La coevaluación asigna el siguiente estudiante de la lista y requiere participación individual.
+6. Conecta los equipos a una misma red que permita comunicación entre dispositivos. Pulsa **Abrir sesión con QR**. Comparte el QR en grande o copia el enlace. Evita proyectar la lista privada de PIN. Espera que los dispositivos indiquen **Guardado** antes de cambiar de pregunta en vivo o de cerrar la sesión. Si se corta la conexión, vuelve a entrar con la misma identidad para recuperar las respuestas recibidas por el docente.
+7. En **Calificar** revisa las abiertas pendientes y asigna puntos. Si vinculaste un instrumento, elige un nivel por criterio. Puedes pedir una sugerencia a la IA y revisarla antes de guardar. Comprueba que el texto esté libre de datos sensibles antes de enviarlo al proveedor. Para enviar las notas completas selecciona la actividad de la planilla y pulsa **Enviar notas**. Esto sustituye sus notas previas.
+8. En **Resultados** consulta la distribución por pregunta y exporta informes grupales o individuales en Word. En **Cerrar clase** puedes incorporar el resumen de las entregas y los aspectos por reforzar. Revisa el texto antes de guardarlo.
+
+#### Pruebas tipo Saber y talleres en papel o celular
+
 1. **Crear:** prueba tipo Saber (selección múltiple con única respuesta) o taller (también preguntas abiertas). Escribe las preguntas o usa **✨ Generar con IA** (toma los referentes de tu malla). Varias preguntas pueden compartir un contexto. **🔀 Repartir respuestas correctas** equilibra A, B, C y D.
 2. **Imprimir:** 📄 Word del estudiante (con hoja de respuestas) y 🔑 Clave del docente.
 3. **📱 Aplicar en celulares** (sin internet, sin instalar nada):

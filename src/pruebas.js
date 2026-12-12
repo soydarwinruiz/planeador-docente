@@ -5,29 +5,34 @@ const LETRAS_OP = ['A', 'B', 'C', 'D', 'E', 'F'];
 function nuevaPregunta(tipo = 'multiple', datos = {}) {
   return Object.assign({ id: uid(), tipo, contexto: '', enunciado: '', opciones: tipo === 'multiple' ? ['', '', '', ''] : [], correcta: tipo === 'multiple' ? 'A' : '', competencia: '', explicacion: '', respuesta: '', puntos: 1 }, datos);
 }
-function preguntasCerradas(p) { return p.preguntas.filter((q) => q.tipo !== 'abierta'); }
+function preguntasCerradas(p) { return p.interactiva ? [] : p.preguntas.filter((q) => q.tipo !== 'abierta'); }
 function gradoPrueba(p) { const g = porId(S.grupos, p.grupoId); return g ? +g.grado : +p.grado || ''; }
 
 // ---------- Listado ----------
 RENDERS.pruebas = () => {
   const lista = [...S.pruebas].sort((a, b) => (b.modificada || '').localeCompare(a.modificada || ''));
   return `
-  <div class="cabecera"><div><h1>Pruebas y talleres</h1><p class="sub">Crea pruebas tipo Saber (selección múltiple con única respuesta) y talleres con preguntas abiertas, a mano o con IA. Imprime el cuadernillo con hoja de respuestas, califica digitando las respuestas y envía las notas a la planilla.</p></div>
-    <div class="acciones"><button class="btn" onclick="abrirBancoPreguntas()">📚 Banco de preguntas</button><button class="btn primario" onclick="nuevaPrueba()">＋ Nueva prueba o taller</button></div></div>
-  ${lista.length ? `<div class="rejilla r3">${lista.map((p) => { const nr = Object.keys(p.respuestas || {}).length; return `<div class="tarjeta">
-    <div class="cabecera" style="margin-bottom:4px"><span class="chip ${p.tipo === 'taller' ? 'semanal' : 'sesion'}">${p.tipo === 'taller' ? '📄 Taller' : '🧪 Prueba'}</span>
+  <div class="cabecera"><div><h1>Pruebas y talleres</h1><p class="sub">Prepara actividades para papel o dispositivos conectados. Combina preguntas, recoge opiniones y revisa entregas.</p></div>
+    <div class="acciones"><button class="btn" onclick="abrirBancoPreguntas()">📚 Banco de preguntas</button><button class="btn primario" onclick="nuevaPrueba()">＋ Crear actividad</button></div></div>
+  ${sesionQR ? `<div class="tarjeta act-fila"><strong>Sesión activa · ${esc(porId(S.pruebas,sesionQR.pruebaId)?.titulo)}</strong><button class="btn primario" onclick="abrirActividad('${sesionQR.pruebaId}','celulares')">Volver a la sesión</button></div>` : ''}
+  <h2>Mis actividades</h2>
+  ${lista.length ? `<div class="rejilla r3">${lista.map((p) => { const nr = p.interactiva ? resultadosActividad(p).length : Object.keys(p.respuestas || {}).length; return `<div class="tarjeta">
+    <div class="cabecera" style="margin-bottom:4px"><span class="chip ${p.tipo === 'taller' ? 'semanal' : 'sesion'}">${p.interactiva ? esc(FORMATOS_AULA[p.formato]) : p.tipo === 'taller' ? '📄 Taller' : '🧪 Prueba'}</span>
       <span><button class="icono" title="Duplicar" onclick="duplicarPrueba('${p.id}')">📑</button><button class="icono" title="Eliminar" onclick="eliminarPrueba('${p.id}')">🗑️</button></span></div>
     <h3 style="margin:6px 0">${esc(p.titulo || 'Sin título')}</h3>
     <p class="ayuda" style="margin:0">${esc(nombreArea(p.areaId))} · ${p.grupoId ? esc(nombreGrupoId(p.grupoId)) : gradoPrueba(p) ? gradoPrueba(p) + '°' : ''}${p.periodoId ? ' · ' + esc(nombrePeriodo(p.periodoId)) : ''}</p>
-    <p class="ayuda">${p.preguntas.length} pregunta(s)${nr ? ` · ${nr} estudiante(s) calificados` : ''}${p.actividadId ? ' · notas en la planilla ✔' : ''}</p>
-    <button class="btn pequeno primario" onclick="ir('pruebaEditor',{id:'${p.id}'})">Abrir</button></div>`; }).join('')}</div>`
+    <p class="ayuda">${p.preguntas.length} pregunta(s)${nr ? ` · ${nr} ${p.interactiva?'entregas':'respuestas'}` : ''}${p.actividadId ? ' · notas en la planilla ✔' : ''}</p>
+    <button class="btn pequeno primario" onclick="abrirActividad('${p.id}')">Abrir</button>
+    ${p.interactiva?`<button class="btn pequeno" onclick="abrirActividad('${p.id}','resultados')">Resultados e informes</button>`:''}</div>`; }).join('')}</div>`
     : '<div class="tarjeta vacio"><div class="grande">🧪</div>Aún no tienes pruebas. Crea la primera y genera las preguntas con IA o escríbelas tú.</div>'}`;
 };
 function nuevaPrueba() {
   const per = periodoDeFecha(hoyISO());
-  abrirModal(`<h2>Nueva prueba o taller</h2>
+  abrirModal(`<h2>Crear actividad</h2>
+    <h3>Dispositivos conectados</h3><div class="act-catalogo">${Object.entries(FORMATOS_AULA).map(([k,t])=>`<label class="tarjeta"><input type="radio" name="pr-tipo" value="${k}" ${k==='interactiva'?'checked':''}> ${t}</label>`).join('')}</div>
+    <h3>Papel o celular</h3>
     <div class="campo"><label>Tipo</label><div class="fila">
-      <label style="font-weight:normal;color:inherit"><input type="radio" name="pr-tipo" value="prueba" checked> 🧪 Prueba tipo Saber (selección múltiple)</label>
+      <label style="font-weight:normal;color:inherit"><input type="radio" name="pr-tipo" value="prueba"> 🧪 Prueba tipo Saber (selección múltiple)</label>
       <label style="font-weight:normal;color:inherit"><input type="radio" name="pr-tipo" value="taller"> 📄 Taller (preguntas abiertas y de selección)</label></div></div>
     <div class="rejilla r2">
       <div class="campo" style="grid-column:span 2"><label>Título</label><input id="pr-titulo" placeholder="Ej.: Prueba de periodo – Fracciones"></div>
@@ -44,6 +49,8 @@ function crearPrueba() {
   const p = { id: uid(), tipo, titulo: v('pr-titulo').trim(), grupoId: v('pr-grupo'), grado: +v('pr-grado'), areaId: v('pr-area'), periodoId: v('pr-periodo'),
     instrucciones: tipo === 'taller' ? 'Lee con atención y responde cada punto de forma clara y completa.' : 'Lee cada pregunta y marca en la hoja de respuestas una sola opción (A, B, C o D). No se permiten tachones ni enmendaduras.',
     tiempo: tipo === 'taller' ? '' : 60, preguntas: [], respuestas: {}, abiertas: {}, creada: new Date().toISOString(), modificada: new Date().toISOString() };
+  if (FORMATOS_AULA[tipo]) configurarActividad(p,tipo);
+  ui.pruebaPest='preguntas';
   S.pruebas.push(p); guardar(); cerrarModal();
   ir('pruebaEditor', { id: p.id });
 }
@@ -52,6 +59,7 @@ function pruebaSinResultados(p) {
   const { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
     planeacionId, tema, referentesIA, creada, modificada } = p;
   return { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
+    ...(p.interactiva ? {interactiva:true,formato:p.formato,modalidad:p.modalidad} : {}),
     planeacionId, tema, referentesIA, creada, modificada, preguntas: structuredClone(p.preguntas || []),
     respuestas: {}, abiertas: {}, actividadId: '' };
 }
@@ -59,12 +67,12 @@ function duplicarPrueba(id, abrir = false) {
   const c = pruebaSinResultados(porId(S.pruebas, id));
   c.id = uid(); c.titulo += ' (copia)';
   c.creada = c.modificada = new Date().toISOString();
-  c.preguntas.forEach((q) => { q.id = uid(); });
+  c.preguntas = copiarPreguntasAula(c.preguntas);
   S.pruebas.push(c); guardar();
-  if (abrir) ir('pruebaEditor', { id: c.id }); else render();
+  if (abrir) abrirActividad(c.id); else render();
 }
 function pruebaProtegida(p) {
-  return sesionQR?.pruebaId === p.id || Object.keys(p.respuestas || {}).length > 0 ||
+  return sesionQR?.pruebaId === p.id || Object.keys(p.registros || {}).length > 0 || Object.keys(p.respuestas || {}).length > 0 ||
     [p.abiertas, p.abiertasTexto].some(m => Object.values(m || {}).some(x => Object.keys(x || {}).length)) ||
     Object.values(p.qr || {}).some(x => x.entregado);
 }
@@ -74,6 +82,7 @@ function puedeEditarPreguntas(p) {
   return false;
 }
 async function eliminarPrueba(id) {
+  if (sesionQR?.pruebaId===id) return aviso('Termina la sesión antes de eliminar la actividad.','error');
   if (!(await confirmar('¿Eliminar esta prueba y sus resultados? Las notas ya enviadas a la planilla se conservan.'))) return;
   S.pruebas = S.pruebas.filter((p) => p.id !== id); guardar(); render();
 }
@@ -84,15 +93,16 @@ RENDERS.pruebaEditor = ({ id }) => {
   const p = porId(S.pruebas, id);
   if (!p) return '<p>Prueba no encontrada.</p>';
   const pest = ui.pruebaPest || 'preguntas';
-  const tabs = [['preguntas', `✏️ Preguntas (${p.preguntas.length})`], ['celulares', `📱 Aplicar en celulares${sesionQR?.pruebaId === p.id ? ' ●' : ''}`], ['calificar', '✅ Calificar'], ['resultados', '📈 Resultados']];
+  const tabs = [['preguntas', `✏️ Preguntas (${p.preguntas.length})`], ['celulares', `📱 Dispositivos${sesionQR?.pruebaId === p.id ? ' ●' : ''}`], ['calificar', '✅ Calificar'], ['resultados', '📈 Resultados']];
   return `
-  <div class="cabecera"><div><h1>${esc(p.titulo || 'Sin título')}</h1><p class="sub">${p.tipo === 'taller' ? '📄 Taller' : '🧪 Prueba tipo Saber'} · ${esc(nombreArea(p.areaId))} · ${p.grupoId ? esc(nombreGrupoId(p.grupoId)) : gradoPrueba(p) + '°'}</p></div>
+  <div class="cabecera"><div><h1>${esc(p.titulo || 'Sin título')}</h1><p class="sub">${p.interactiva ? esc(FORMATOS_AULA[p.formato]) : p.tipo === 'taller' ? '📄 Taller' : '🧪 Prueba tipo Saber'} · ${esc(nombreArea(p.areaId))} · ${p.grupoId ? esc(nombreGrupoId(p.grupoId)) : gradoPrueba(p) + '°'}</p></div>
     <div class="acciones"><button class="btn" onclick="ir('pruebas')">← Volver</button>
-      <button class="btn" onclick="exportarPrueba('${p.id}','estudiante')">📄 Word del estudiante</button>
+      ${p.planeacionId && porId(S.planeaciones,p.planeacionId) ? `<button class="btn" onclick="editarPlaneacion('${p.planeacionId}')">Planeación</button>`:''}
+      ${p.interactiva ? '' : `<button class="btn" onclick="exportarPrueba('${p.id}','estudiante')">📄 Word del estudiante</button>
       <button class="btn" onclick="exportarPrueba('${p.id}','docente')">🔑 Clave del docente</button>
-      <button class="btn" onclick="ui.proyector={pruebaId:'${p.id}',i:0};abrirAula('','','proyector')" title="Mostrar las preguntas en el video beam">📽️ Proyectar</button></div></div>
+      <button class="btn" onclick="ui.proyector={pruebaId:'${p.id}',i:0};abrirAula('','','proyector')" title="Mostrar las preguntas en el video beam">📽️ Proyectar</button>`}</div></div>
   <div class="pestanas">${tabs.map(([k, t]) => `<button class="${pest === k ? 'activo' : ''}" onclick="ui.pruebaPest='${k}';render()">${t}</button>`).join('')}</div>
-  ${pest === 'celulares' ? vistaCelulares(p) : pest === 'calificar' ? vistaCalificarPrueba(p) : pest === 'resultados' ? vistaResultadosPrueba(p) : vistaPreguntasPrueba(p)}`;
+  ${pest === 'celulares' ? vistaCelulares(p) : p.interactiva ? (pest==='preguntas'?editorActividad(p):informeActividad(p,pest==='calificar')) : pest === 'calificar' ? vistaCalificarPrueba(p) : pest === 'resultados' ? vistaResultadosPrueba(p) : vistaPreguntasPrueba(p)}`;
 };
 function vistaPreguntasPrueba(p) {
   const protegida = pruebaProtegida(p);
@@ -208,7 +218,7 @@ function dialogoIAPrueba(id) {
     <div class="campo"><label>Tema o contenidos a evaluar</label><textarea id="pia-tema" rows="2" placeholder="Ej.: fracciones equivalentes, simplificación y comparación de fracciones">${esc(p.tema || '')}</textarea></div>
     <div class="campo"><label>Desempeños, DBA o competencias de referencia ${items.length ? '<span class="ayuda">(tomados de tu malla del periodo)</span>' : ''}</label><textarea id="pia-ref" rows="4">${esc(p.referentesIA || referentes)}</textarea></div>
     <div class="rejilla r3">
-      <div class="campo"><label>Selección múltiple</label><input type="number" id="pia-mult" min="0" max="40" value="${p.tipo === 'taller' ? 4 : 10}"></div>
+      <div class="campo"><label>Elección única</label><input type="number" id="pia-mult" min="0" max="40" value="${p.tipo === 'taller' ? 4 : 10}"></div>
       <div class="campo"><label>Preguntas abiertas</label><input type="number" id="pia-abiertas" min="0" max="15" value="${p.tipo === 'taller' ? 4 : 0}"></div>
       <div class="campo"><label>Nivel de dificultad</label><select id="pia-nivel"><option value="mixto">Mixto (fácil, medio y difícil)</option><option value="basico">Básico</option><option value="avanzado">Avanzado</option></select></div>
     </div>
@@ -253,6 +263,7 @@ async function generarPreguntasIA(id) {
 // ---------- Calificar ----------
 function respuestasDe(p, alumnoId) { return String((p.respuestas || {})[alumnoId] || '').toUpperCase().replace(/[^A-F\-_.*]/g, ''); }
 function resultadoAlumno(p, alumnoId) {
+  if (p.interactiva) return resultadoAula(p,alumnoId);
   const cerradas = preguntasCerradas(p);
   const resp = respuestasDe(p, alumnoId);
   const abiertas = p.preguntas.filter((q) => q.tipo === 'abierta');
@@ -273,6 +284,7 @@ function resultadoAlumno(p, alumnoId) {
 }
 function estadoNotaPrueba(r) {
   if (r?.sinEntregar) return 'Sin entregar';
+  if (r?.sinCamino) return 'Recorrido incompleto';
   if (r?.pendientes) return 'Por revisar (' + r.pendientes + ')';
   return fmtNota(r?.nota);
 }
@@ -336,6 +348,7 @@ function tarjetaEnviarPlanilla(p) {
 function enviarNotasPrueba(pid, perId) {
   const p = porId(S.pruebas, pid);
   const act = document.getElementById('pr-act').value;
+  if (p.interactiva) return enviarActividad(p,act);
   let n = 0, pendientes = 0;
   for (const a of alumnosDe(p.grupoId)) {
     const r = resultadoAlumno(p, a.id);
@@ -399,16 +412,23 @@ function exportarPrueba(id, version) {
 let sesionQR = null; // { pruebaId, codigo, urls, qr, fin, abierta, alumnos: { id: resumen } }
 let refrescoQR = null;
 api.alEventoQR((d) => {
-  if (!sesionQR) return;
+  if (!sesionQR || (d.codigo && d.codigo!==sesionQR.codigo)) return;
   if ('abierta' in d && d.abierta !== undefined) sesionQR.abierta = d.abierta;
   if (d.alumnoId) { sesionQR.alumnos[d.alumnoId] = d; aplicarResultadoQR(d); }
-  if (d.tipo === 'entrego') { const a = porId(S.alumnos, d.alumnoId); if (a) aviso(`✔ ${primerNombre(a)} entregó`); }
+  if (d.tipo === 'entrego' && !document.getElementById('act-proyector')) { const a = porId(S.alumnos, d.alumnoId); if (a) aviso(`✔ ${primerNombre(a)} entregó`); }
   clearTimeout(refrescoQR);
   refrescoQR = setTimeout(() => { if (ui.vista === 'pruebaEditor' && ui.pruebaPest === 'celulares' && !document.querySelector('#modal-fondo:not(.oculto)')) render(); }, 250);
 });
 function aplicarResultadoQR(d) {
   const p = porId(S.pruebas, sesionQR.pruebaId);
   if (!p) return;
+  if (p.interactiva) {
+    if (!d.valores) return;
+    const registros=(p.registros ||= {});
+    registros[d.alumnoId]={...registros[d.alumnoId], valores:d.valores || {}, entregado:d.entregado, salidas:d.salidas};
+    tocarPrueba(p); refrescarPanelAula(p);
+    return;
+  }
   if (d.letras) (p.respuestas ||= {})[d.alumnoId] = d.letras; else if (p.respuestas) delete p.respuestas[d.alumnoId];
   const ab = (p.abiertasTexto ||= {});
   if (d.textos && Object.keys(d.textos).length) ab[d.alumnoId] = d.textos;
@@ -428,32 +448,34 @@ function vistaCelulares(p) {
   if (!p.grupoId) return `<div class="tarjeta"><p>¿Qué grupo presentará la prueba?</p><select onchange="cambiarPrueba('${p.id}','grupoId',this.value);render()" style="max-width:300px">${opcionesGrupos('', 'Selecciona el grupo…')}</select></div>`;
   const activa = sesionQR && sesionQR.pruebaId === p.id;
   const op = ui.qrOp || (ui.qrOp = { pin: true, barajar: true, nota: false, tiempo: !!p.tiempo });
-  if (!activa) return `
+  if (!activa) return `${p.interactiva?opcionesSesionAula(p):""}
     <div class="rejilla r2" style="align-items:start">
-      <div class="tarjeta"><h3 style="margin-top:0">📱 Aplicar en los celulares de ${esc(nombreGrupoId(p.grupoId))}</h3>
-        <p class="ayuda">Tu computador comparte la prueba por el WiFi del salón. Los estudiantes escanean un código QR con la cámara y responden en el navegador del celular: <b>no instalan nada y no se necesita internet</b>. La clave nunca sale de tu computador.</p>
-        ${[['pin', 'Pedir PIN a cada estudiante (evita que alguien responda por otro)'], ['barajar', 'Orden distinto de preguntas y opciones para cada estudiante'], ['nota', 'Mostrar al estudiante cuántas acertó al entregar']].map(([k, t]) => `<label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op[k] ? 'checked' : ''} onchange="ui.qrOp.${k}=this.checked"> ${t}</label>`).join('')}
+      <div class="tarjeta"><h3 style="margin-top:0">📱 Aplicar en dispositivos de ${esc(nombreGrupoId(p.grupoId))}</h3>
+        <p class="ayuda">Tu computador comparte la prueba por el WiFi del salón. Escanea el QR o abre el enlace desde un celular, tableta o computador: <b>no instalan nada y no se necesita internet</b>. La clave nunca sale de tu computador.</p>
+        ${[['pin', 'Pedir PIN a cada estudiante (evita que alguien responda por otro)'], ['barajar', 'Orden distinto de preguntas y opciones para cada estudiante'], ['nota', 'Mostrar al estudiante cuántas acertó al entregar']].filter(([k])=>!p.interactiva || k==='pin').map(([k, t]) => `<label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op[k] ? 'checked' : ''} onchange="ui.qrOp.${k}=this.checked"> ${t}</label>`).join('')}
         <label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op.tiempo ? 'checked' : ''} onchange="ui.qrOp.tiempo=this.checked"> Límite de tiempo: <input type="number" min="1" max="240" value="${esc(p.tiempo || 45)}" style="width:70px;display:inline-block" onchange="cambiarPrueba('${p.id}','tiempo',this.value)"> minutos</label>
-        <div class="fila" style="margin-top:12px"><button class="btn primario" onclick="abrirPruebaQR('${p.id}')">▶ Abrir la prueba en los celulares</button>
-          <button class="btn" onclick="imprimirPines('${p.grupoId}')">🖨️ PIN de cada estudiante</button></div></div>
+        <div class="fila" style="margin-top:12px"><button class="btn primario" onclick="abrirPruebaQR('${p.id}')">▶ Abrir sesión con QR</button>
+          <button class="btn" onclick="imprimirPines('${p.grupoId}')">🖨️ Imprimir PIN</button></div></div>
       <div class="tarjeta"><h3 style="margin-top:0">📶 ¿Qué red usar?</h3>
         <ol class="ayuda" style="line-height:1.6;padding-left:18px">
           <li><b>Punto de acceso del celular del docente:</b> activa "Compartir internet / Hotspot", conecta el portátil y los celulares de los estudiantes a esa red. No gasta datos (todo queda dentro del salón). Ideal para 10–15 estudiantes.</li>
           <li><b>WiFi del colegio:</b> funciona si la red permite que los equipos se vean entre sí. Pruébalo con tu propio celular antes de clase.</li>
           <li><b>Un router pequeño</b> solo para el salón: aguanta 30 o más celulares sin internet.</li></ol>
         <p class="ayuda">La primera vez Windows preguntará si permite la conexión: elige <b>Redes privadas</b> y pulsa <b>Permitir</b>.</p></div></div>`;
-  const al = alumnosDe(p.grupoId);
+  const al = p.interactiva?participantesAula(p):alumnosDe(p.grupoId);
   const est = (a) => sesionQR.alumnos[a.id] || { respondidas: 0, total: p.preguntas.length };
   const entregaron = al.filter((a) => est(a).entregado).length, dentro = al.filter((a) => est(a).ingreso && !est(a).entregado).length;
   const restan = sesionQR.fin ? Math.max(0, Math.round((sesionQR.fin - Date.now()) / 60000)) : null;
   return `
-  <div class="rejilla" style="grid-template-columns: 340px 1fr; align-items:start">
+  ${p.interactiva ? panelEnVivo(p) : ''}
+  <div class="act-rejilla-qr">
     <div class="tarjeta" style="text-align:center">
       <div class="qr-caja" onclick="qrGrande()" title="Clic para ver en grande">${sesionQR.qr}</div>
       <div style="font-size:30px;font-weight:800;letter-spacing:6px;margin:6px 0">${esc(sesionQR.codigo)}</div>
       <div class="ayuda" style="word-break:break-all">${esc(sesionQR.urls[sesionQR.red || 0] || 'No se encontró una red. Conecta el computador a un WiFi o punto de acceso.')}</div>
       ${sesionQR.urls.length > 1 ? `<label>Red para el QR<select onchange="sesionQR.red=+this.value;sesionQR.qr=sesionQR.codigosQR[sesionQR.red];render()">${sesionQR.ips.map((x,i) => `<option value="${i}" ${i === sesionQR.red ? 'selected' : ''}>${esc(x.nombre)} · ${esc(x.ip)}</option>`).join('')}</select></label>` : ''}
 
+      ${sesionQR.urls.length ? `<button class="btn pequeno" onclick="copiarTexto(sesionQR.urls[sesionQR.red||0])">Copiar enlace</button>` : ''}
       <button class="btn pequeno" onclick="actualizarRedPrueba()">Actualizar redes</button>
       ${sesionQR.urls.length > 1 ? ayudaRedCelular('prueba') : ''}
       <p><span class="chip ${sesionQR.abierta ? 'terminada' : 'Bajo'}">${sesionQR.abierta ? '● Abierta' : '■ Cerrada'}</span>${restan != null ? ` <span class="chip">⏱ quedan ${restan} min</span>` : ''}</p>
@@ -463,22 +485,28 @@ function vistaCelulares(p) {
         ${sesionQR.abierta ? `<button class="btn peligro" onclick="cerrarPruebaQR()">⏹ Cerrar prueba</button>` : `<button class="btn" onclick="reabrirPruebaQR(5)">↺ Reabrir 5 min</button>`}
         <button class="btn" onclick="terminarQR()">🔌 Terminar</button></div>
       <p class="ayuda">Abre la dirección indicada en el navegador del celular. Si tarda en responder, comprueba que corresponda al WiFi del PC y que Windows permita Tiza en redes privadas. Una red de invitados puede impedir la comunicación entre equipos.</p></div>
-    <div class="tarjeta" style="padding:0">
+    <div class="tarjeta" style="padding:0;overflow:auto">
       <div class="fila" style="padding:12px 16px;justify-content:space-between"><b>${entregaron} entregaron · ${dentro} respondiendo · ${al.length - entregaron - dentro} sin entrar</b>
         <button class="btn pequeno" onclick="ui.pruebaPest='resultados';render()">📈 Ver resultados</button></div>
       <table class="tabla"><thead><tr><th>Estudiante</th><th class="num">PIN</th><th>Estado</th><th>Avance</th><th class="num" title="Veces que salió de la página">Salidas</th><th class="num">Nota</th></tr></thead><tbody>
       ${al.map((a) => { const e = est(a); const r = resultadoAlumno(p, a.id); const pct = Math.round(((e.respondidas || 0) / (e.total || 1)) * 100); return `<tr>
-        <td>${esc(nombreAlumno(a))}</td><td class="num"><code>${esc(op.pin ? a.pin || '' : '—')}</code></td>
+        <td>${esc(nombreParticipante(a))}</td><td class="num"><code>${esc(op.pin ? a.pin || '' : '—')}</code></td>
         <td>${e.entregado ? '<span class="chip terminada">✔ Entregó</span>' : e.ingreso ? (e.fuera ? '<span class="chip Bajo">⚠ Fuera de la página</span>' : '<span class="chip sesion">✏️ Respondiendo</span>') : '<span class="chip">Sin entrar</span>'}</td>
         <td><div class="gam-progreso" style="width:120px;display:inline-block;vertical-align:middle"><div style="width:${pct}%"></div></div> <span class="ayuda">${e.respondidas || 0}/${e.total || p.preguntas.length}</span></td>
-        <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? estadoNotaPrueba(r) : '—'}</b></td></tr>`; }).join('')}
+        <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? (p.interactiva && !r?.max?'Sin nota':estadoNotaPrueba(r)) : '—'}</b></td></tr>`; }).join('')}
       </tbody></table></div></div>`;
 }
 async function abrirPruebaQR(id) {
   const p = porId(S.pruebas, id);
   if (sesionQR && sesionQR.pruebaId !== id && !(await confirmar('Hay otra prueba abierta en los celulares. ¿Terminarla y abrir esta?', { boton: 'Abrir esta', peligro: false }))) return;
   asegurarPines(p.grupoId);
-  const op = ui.qrOp;
+  const op = ui.qrOp || (ui.qrOp={pin:true,barajar:true});
+  let interactiva;
+  if (p.interactiva) {
+    try { interactiva=datosSesionAula(p,op); }
+    catch (e) { return aviso(e.message,'error'); }
+    ui.itemProyectado=0;
+  }
   const cerradas = preguntasCerradas(p);
   // si ya había respuestas de esta prueba (por ejemplo, se reinició la app), se retoman
   const previas = {};
@@ -489,7 +517,7 @@ async function abrirPruebaQR(id) {
     Object.assign(resp, (p.abiertasTexto || {})[aid] || {});
     previas[aid] = { respuestas: resp, salidas: p.qr[aid].salidas || 0, entregado: p.qr[aid].entregado || 0 };
   }
-  const r = await api.qrIniciar({
+  const r = await api.qrIniciar(interactiva || {
     prueba: { titulo: p.titulo, instrucciones: p.instrucciones, preguntas: p.preguntas.map((q) => ({ id: q.id, tipo: q.tipo, contexto: q.contexto, enunciado: q.enunciado, opciones: q.opciones, correcta: q.correcta })) },
     alumnos: alumnosDe(p.grupoId).map((a) => ({ id: a.id, nombre: tipoTitulo(`${a.nombres} ${a.apellidos}`), pin: a.pin })),
     grupo: nombreGrupoId(p.grupoId), requierePin: op.pin, barajar: op.barajar, mostrarNota: op.nota, minutos: op.tiempo ? +p.tiempo || 0 : 0, previas,

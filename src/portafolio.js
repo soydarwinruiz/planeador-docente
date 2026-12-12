@@ -66,8 +66,8 @@ function evidenciasAutomaticas(desde, hasta) {
   add('evaluacion', S.planillas.length, `Programación evaluativa en ${plural(S.planillas.length, 'planilla', 'planillas')} con ${actividades.length} actividades y ${notasReg} valoraciones registradas.`);
   const conRubrica = actividades.filter((a) => a.rubricaId).length;
   add('evaluacion', S.rubricas.length, `${S.rubricas.length} instrumentos de evaluación (rúbricas, escalas y listas de cotejo)${conRubrica ? `, usados en ${conRubrica} actividades` : ''}.`);
-  const pruebasAplicadas = S.pruebas.filter((p) => Object.keys(p.respuestas || {}).length).length;
-  add('evaluacion', S.pruebas.length, `${plural(S.pruebas.length, 'prueba o taller', 'pruebas y talleres')} tipo Saber${pruebasAplicadas ? ` (${pruebasAplicadas} aplicadas y calificadas)` : ''}.`);
+  const pruebasAplicadas = S.pruebas.filter((p) => p.interactiva ? resultadosActividad(p).length : Object.keys(p.respuestas || {}).length).length;
+  add('evaluacion', S.pruebas.length, `${plural(S.pruebas.length, 'prueba o taller', 'pruebas y talleres')}${pruebasAplicadas ? ` (${pruebasAplicadas} aplicadas)` : ''}.`);
   const retro = Object.values(S.retro || {}).reduce((s, x) => s + Object.keys(x || {}).length, 0);
   add('evaluacion', retro, `${plural(retro, 'retroalimentación escrita', 'retroalimentaciones escritas')} a trabajos de los estudiantes.`);
   add('evaluacion', S.planesApoyo.length, `${plural(S.planesApoyo.length, 'plan de apoyo', 'planes de apoyo')} para estudiantes con desempeño bajo (Decreto 1290).`);

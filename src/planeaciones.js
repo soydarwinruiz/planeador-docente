@@ -271,6 +271,7 @@ RENDERS.editor = ({ id }) => {
     <button class="btn" onclick="ir('planeaciones')">← Volver</button>
     <button class="btn ia" onclick="dialogoIA('${p.id}')">✨ Sugerir con IA</button>
     <button class="btn" title="Proyectar objetivo, pregunta y consignas para estudiantes" onclick="aula.proy={tipo:'plan',id:'${p.id}',i:0,mostrar:false};abrirAula('${p.grupoId}','${p.areaId}','proyector')">📽️ Proyectar</button>
+    <button class="btn" onclick="actividadDesdePlan('${p.id}')">Actividad interactiva</button>
     <button class="btn" title="Guía, sopa de letras, crucigrama… a partir de esta clase" onclick="ui.ficha=nuevaFicha('guia');aplicarPlaneacionFicha('${p.id}');ir('fichas')">🧩 Ficha</button>
     <button class="btn" onclick="dialogoOtrosGrupos('${p.id}')">👥 Otros grupos${p.vinculadas?.length ? ` (${p.vinculadas.length})` : ''}</button>
     <button class="btn" onclick="dialogoReutilizar('${p.id}')">📑 Duplicar</button>
@@ -293,6 +294,7 @@ RENDERS.editor = ({ id }) => {
     </details>`).join('')}
     ${permiteEditarFormato(p) ? `<button class="btn" onclick="editarEstructuraLibrePlan('${p.id}')">Personalizar formato</button>` : ''}` : ''}
   ${avisoPendienteEnPlan(p)}
+  ${(S.pruebas || []).filter(a => a.planeacionId===p.id).map(a=>`<button class="btn pequeno" onclick="abrirActividad('${a.id}')">📋 ${esc(a.titulo||'Actividad vinculada')}</button>`).join('')}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
   ${incluyeSeccionBase(p,'pei') && S.config.peiOrientaciones?.trim() ? `${encabezadoSeccionPlan(p,'pei','Orientaciones del PEI')}<p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
 
@@ -367,6 +369,7 @@ RENDERS.editor = ({ id }) => {
       <div class="cab">
         <div>${i > 0 ? `<button class="icono" title="Subir" onclick="moverSesion('${p.id}',${i},-1)">⬆️</button>` : ''}${i < p.sesiones.length - 1 ? `<button class="icono" title="Bajar" onclick="moverSesion('${p.id}',${i},1)">⬇️</button>` : ''}
         ${pzBotonSesion(p.id, s.id)}
+        <button class="btn pequeno" onclick="actividadDesdePlan('${p.id}','${s.id}')">Actividad interactiva</button>
         <button class="btn pequeno" title="Guía, quiz de salida o rúbrica para esta sesión, con IA" onclick="dialogoMaterialSesion('${p.id}','${s.id}')">✨ Material</button>
         <button class="icono" title="Duplicar sesión" onclick="duplicarSesion('${p.id}',${i})">📑</button>
         ${p.sesiones.length > 1 ? `<button class="icono" title="Eliminar sesión" onclick="eliminarSesion('${p.id}',${i})">🗑️</button>` : ''}</div></div>

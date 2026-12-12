@@ -102,6 +102,8 @@ function abrirCierreClase() {
   const c = ui.mc;
   const d = cierreDelBloque(c);
   abrirModal(`<h2>Cerrar clase</h2><p>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))} · ${esc(fechaCorta(c.fecha))} ${esc(c.bloque?.inicio || '')}</p>
+    ${S.pruebas.filter(p=>p.interactiva && p.grupoId===c.grupoId && p.areaId===c.areaId && resultadosActividad(p).length)
+      .map(p=>`<button class="btn pequeno" onclick="incorporarActividad('${p.id}')">＋ Incluir resultados · ${esc(p.titulo)}</button>`).join('')}
     <div class="campo"><label for="mc-recuento">¿Hasta dónde llegó el grupo?</label><textarea id="mc-recuento" rows="3">${esc(d?.logrado || '')}</textarea></div>
     <div class="campo"><label for="mc-retomar">¿Por dónde empezar la próxima clase?</label><textarea id="mc-retomar" rows="2">${esc(d?.pendiente || '')}</textarea></div>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">Guardar cierre</button></div>`);

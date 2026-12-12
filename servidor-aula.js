@@ -1,5 +1,6 @@
 // Servidor local para aplicar pruebas en los celulares de los estudiantes (red WiFi del salón, sin internet)
 const http = require('http');
+const { recorridoActividad, respuestaCompleta, valorActividadValido } = require('./src/actividad-motor');
 const os = require('os');
 const crypto = require('crypto');
 const { ipcMain, powerSaveBlocker, shell } = require('electron');
@@ -56,8 +57,20 @@ function ordenPara(alumnoId) {
   for (const q of qs) if (q.tipo !== 'abierta') { const idx = q.opciones.map((_, i) => i); perm[q.id] = sesion.barajar ? mezclar(idx, rnd) : idx; }
   return { orden, perm };
 }
+function estadoInteractivo(paso) {
+  if (!sesion.vivo) return {};
+  const i = sesion.paso;
+  return { vivo: true, paso: i, cantidad: sesion.prueba.preguntas.length,
+    ...(paso === i ? {} : { pregunta: sesion.prueba.preguntas[i] }) };
+}
 function resumenAlumno(id) {
   const e = sesion.estados[id];
+  if (sesion.interactiva) {
+    const valores = e?.respuestas || {};
+    const ruta = recorridoActividad(sesion.prueba.preguntas, valores);
+    return { alumnoId: id, ingreso: !!e, respondidas: ruta.filter(q => respuestaCompleta(q, valores[q.id])).length,
+      total: ruta.length, salidas: e?.salidas || 0, fuera: !!e?.fuera, entregado: !!e?.entregado, valores };
+  }
   const cerradas = sesion.prueba.preguntas.filter((q) => q.tipo !== 'abierta');
   return { alumnoId: id, ingreso: !!e, respondidas: e ? Object.keys(e.respuestas).length : 0, total: sesion.prueba.preguntas.length, salidas: e?.salidas || 0, fuera: !!e?.fuera,
     entregado: !!e?.entregado, ultimo: e?.ultimo || 0,
@@ -65,7 +78,7 @@ function resumenAlumno(id) {
     textos: e ? Object.fromEntries(sesion.prueba.preguntas.filter((q) => q.tipo === 'abierta' && e.respuestas[q.id]).map((q) => [q.id, e.respuestas[q.id]])) : {} };
 }
 function avisar(tipo, alumnoId) {
-  if (ventana && !ventana.isDestroyed()) ventana.webContents.send('qr:evento', { tipo, ...(alumnoId ? resumenAlumno(alumnoId) : {}), abierta: sesion?.abierta });
+  if (ventana && !ventana.isDestroyed()) ventana.webContents.send('qr:evento', { codigo: sesion?.codigo, tipo, ...(alumnoId ? resumenAlumno(alumnoId) : {}), abierta: sesion?.abierta });
 }
 function preguntasPara(e) {
   const porId = Object.fromEntries(sesion.prueba.preguntas.map((q) => [q.id, q]));
@@ -138,6 +151,11 @@ async function atender(req, res) {
       else e.token = crypto.randomBytes(16).toString('hex'); // otro celular: el anterior deja de funcionar
       e.ultimo = Date.now(); e.fuera = false;
       avisar('ingreso', al.id);
+      if (sesion.interactiva) {
+        const preguntas = sesion.vivo ? [sesion.prueba.preguntas[sesion.paso]] : sesion.prueba.preguntas;
+        return json(res, 200, { token:e.token, nombre:al.nombre, titulo:sesion.prueba.titulo, instrucciones:sesion.prueba.instrucciones,
+          interactiva:true, par:al.par, preguntas, respuestas:e.respuestas, fin:sesion.fin, ahora:Date.now(), ...estadoInteractivo() });
+      }
       const mostradas = Object.fromEntries(Object.entries(e.respuestas).map(([qid, v]) => [qid, sesion.prueba.preguntas.find((q) => q.id === qid)?.tipo === 'abierta' ? v : aMostrada(e, qid, v)]));
       return json(res, 200, { token: e.token, nombre: al.nombre, titulo: sesion.prueba.titulo, instrucciones: sesion.prueba.instrucciones, preguntas: preguntasPara(e), respuestas: mostradas, fin: sesion.fin, ahora: Date.now() });
     }
@@ -145,7 +163,7 @@ async function atender(req, res) {
     if (!par) return json(res, 401, { error: 'Tu sesión terminó. Vuelve a ingresar con tu nombre y PIN.' });
     const [alumnoId, e] = par;
     e.ultimo = Date.now();
-    if (url.pathname === '/api/estado') return json(res, 200, { abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
+    if (url.pathname === '/api/estado') return json(res, 200, { ...estadoInteractivo(b.paso), abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
     if (url.pathname === '/api/evento') {
       if (b.tipo === 'salio' && !e.fuera) { e.salidas++; e.fuera = true; }
       if (b.tipo === 'volvio') e.fuera = false;
@@ -157,12 +175,28 @@ async function atender(req, res) {
       if (!sesion.abierta || cerradaPorTiempo()) return json(res, 403, { error: 'La prueba está cerrada.' });
       const q = sesion.prueba.preguntas.find((x) => x.id === b.qid);
       if (!q) return json(res, 404, { error: 'Pregunta no encontrada' });
+      if (sesion.interactiva) {
+        const ruta = recorridoActividad(sesion.prueba.preguntas, e.respuestas);
+        if (!ruta.includes(q) || (sesion.vivo && q !== sesion.prueba.preguntas[sesion.paso])) {
+          return json(res, 409, { error: 'Esta pregunta ya no está activa.' });
+        }
+        if (!valorActividadValido(q,b.valor)) return json(res, 400, { error: 'Revisa el formato de la respuesta.' });
+        if (b.valor === '') delete e.respuestas[q.id]; else e.respuestas[q.id] = b.valor;
+        if (q.tipo === 'decision') {
+          const visibles = new Set(recorridoActividad(sesion.prueba.preguntas,e.respuestas).map(x => x.id));
+          for (const k of Object.keys(e.respuestas)) if (!visibles.has(k)) delete e.respuestas[k];
+        }
+        avisar('respuesta', alumnoId);
+        return json(res, 200, { ok: true });
+      }
       const v = q.tipo === 'abierta' ? String(b.valor || '').slice(0, 3000) : aOriginal(e, q.id, String(b.valor || ''));
       if (v) e.respuestas[q.id] = v; else delete e.respuestas[q.id];
       avisar('respuesta', alumnoId);
       return json(res, 200, { ok: true });
     }
     if (url.pathname === '/api/entregar') {
+      if (sesion.vivo && sesion.abierta && !cerradaPorTiempo() && sesion.paso < sesion.prueba.preguntas.length - 1)
+        return json(res, 409, { error:'Espera a que termine la actividad.' });
       e.entregado = Date.now();
       avisar('entrego', alumnoId);
       let resultado = null;
@@ -225,6 +259,14 @@ function iniciarAplicacionMovil(v) {
         clave: Object.fromEntries(d.prueba.preguntas.filter((q) => q.tipo !== 'abierta').map((q) => [q.id, q.correcta])),
         alumnos: d.alumnos, estados: {}, intentos: {}, fin: d.minutos ? Date.now() + d.minutos * 60000 : 0,
       };
+      if (d.interactiva) {
+        // Solo se reciben los campos públicos que preparó el editor. Las claves permanecen en el equipo docente.
+        sesion.interactiva = true;
+        sesion.prueba.preguntas = d.prueba.preguntas;
+        sesion.mostrarNota = false;
+        sesion.vivo = !!d.vivo;
+        sesion.paso = Math.max(0, Math.min(d.paso || 0, d.prueba.preguntas.length - 1));
+      }
       // Retomar respuestas que ya estaban guardadas (por ejemplo, si se reinició la app)
       for (const [id, r] of Object.entries(d.previas || {})) {
         sesion.estados[id] = { token: crypto.randomBytes(16).toString('hex'), respuestas: r.respuestas || {}, salidas: r.salidas || 0, entregado: r.entregado || 0, ...ordenPara(id) };
@@ -239,7 +281,23 @@ function iniciarAplicacionMovil(v) {
     if (modo === 'prueba' && sesion) return {codigo:sesion.codigo, ...await infoConexion('/?c=' + sesion.codigo)};
     return null;
   });
-  ipcMain.handle('qr:cerrar', () => { if (sesion) { sesion.abierta = false; avisar('cerrada'); } return true; });
+  ipcMain.handle('qr:paso', (_e, codigo, paso) => {
+    if (!sesion?.vivo || !sesion.abierta || sesion.codigo !== codigo || !Number.isInteger(paso) || !sesion.prueba.preguntas[paso]) return false;
+    sesion.paso = paso;
+    return true;
+  });
+  ipcMain.handle('qr:cerrar', () => {
+    if (sesion) {
+      sesion.abierta = false;
+      if (sesion.interactiva) {
+        for (const [id, e] of Object.entries(sesion.estados)) {
+          if (!e.entregado) { e.entregado = Date.now(); avisar('entrego', id); }
+        }
+      }
+      avisar('cerrada');
+    }
+    return true;
+  });
   ipcMain.handle('qr:reabrir', (_e, minutosExtra) => { if (sesion) { sesion.abierta = true; if (minutosExtra) sesion.fin = Math.max(sesion.fin || Date.now(), Date.now()) + minutosExtra * 60000; avisar('reabierta'); } return { fin: sesion?.fin }; });
   ipcMain.handle('qr:detener', () => { detener(); return true; });
   ipcMain.handle('qr:estado', () => (sesion ? { activa: true, codigo: sesion.codigo, abierta: sesion.abierta, fin: sesion.fin, alumnos: sesion.alumnos.map((a) => resumenAlumno(a.id)) } : { activa: false }));

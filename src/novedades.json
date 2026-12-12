@@ -54,5 +54,12 @@
     "La retroalimentación con IA se vincula al estudiante y a la actividad. Puedes ajustar criterios sin perder los comentarios que escribiste.",
     "Al restaurar una nota se recuperan los criterios de la rúbrica cuando son compatibles. Si solo se puede recuperar la cifra, Tiza te avisa.",
     "Al copiar una planeación a otro grupo se conserva tu formato. Al importar un paquete se mantienen los enlaces con las rúbricas y fichas incluidas."
+  ],
+  "2.6.0": [
+    "En Pruebas y talleres puedes crear actividades para celulares, tabletas y computadores. Comparte el QR o el enlace en la red del aula.",
+    "Combina preguntas con imágenes, secuencias, parejas, espacios, decisiones, respuestas escritas y más. Agrega encuestas y valoraciones sin nota.",
+    "Aplica la actividad al ritmo de cada estudiante, dirige las preguntas en vivo o registra una entrega por equipo.",
+    "Revisa respuestas abiertas con instrumentos e IA opcional. Envía notas completas a la planilla y exporta informes a Word.",
+    "Crea actividades desde la planeación e incorpora los resultados y los temas por reforzar al cierre de clase."
   ]
 }

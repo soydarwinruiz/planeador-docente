@@ -204,7 +204,7 @@ function aulaProyector() {
   const sel = `<select onchange="const [t,id]=this.value.split('|');aula.proy={tipo:t,id,i:0,mostrar:false};pintarAula()" style="width:auto;max-width:520px">
     <option value="|">Elige qué proyectar…</option>
     <optgroup label="Planeaciones">${planes.map((p) => `<option value="plan|${p.id}" ${pr.tipo === 'plan' && pr.id === p.id ? 'selected' : ''}>${esc(p.titulo || 'Sin título')} · ${esc(nombreGrupoId(p.grupoId))} · ${esc(fechaCorta(p.fechaInicio))}</option>`).join('')}</optgroup>
-    <optgroup label="Pruebas y talleres">${S.pruebas.map((p) => `<option value="prueba|${p.id}" ${pr.tipo === 'prueba' && pr.id === p.id ? 'selected' : ''}>${esc(p.titulo || 'Sin título')}</option>`).join('')}</optgroup></select>`;
+    <optgroup label="Pruebas y talleres">${S.pruebas.filter(p=>!p.interactiva).map((p) => `<option value="prueba|${p.id}" ${pr.tipo === 'prueba' && pr.id === p.id ? 'selected' : ''}>${esc(p.titulo || 'Sin título')}</option>`).join('')}</optgroup></select>`;
   const d = diapositivasProyector();
   if (!d.length) return `<div class="fila aula-controles">${sel}</div><p class="aula-vacio">Elige una planeación (se muestran sus momentos de clase) o una prueba (una pregunta por pantalla).</p>`;
   pr.i = Math.max(0, Math.min(d.length - 1, pr.i));

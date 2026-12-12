@@ -1,7 +1,9 @@
 // Página que abren los estudiantes en el celular (se sirve desde el computador del docente)
+const participar = require('./src/participar');
+const { recorridoActividad, respuestaCompleta } = require('./src/actividad-motor');
 function paginaMovil() {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prueba</title>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f2f5fa;color:#16202c;font-size:17px;-webkit-tap-highlight-color:transparent}
@@ -29,11 +31,19 @@ button{font-family:inherit;font-size:17px;border:none;border-radius:12px;padding
 .aviso{position:fixed;left:12px;right:12px;bottom:12px;background:#333;color:#fff;padding:12px 14px;border-radius:10px;font-size:15px;z-index:10;display:none}
 .error{color:#c62828;font-size:15px;margin-top:8px} .grande{font-size:56px;text-align:center}
 @media (prefers-color-scheme:dark){body{background:#11161d;color:#e6ebf2}.tarjeta,.lista button,.op{background:#19202a;border-color:#2a3442;color:#e6ebf2}.contexto{background:#1d3350}.sec,.puntos button{background:#253246;color:#cfe0f5}input,textarea{background:#11161d;color:#e6ebf2;border-color:#2a3442}h1{color:#8fc1ff}}
+select{width:100%;margin:6px 0 16px;padding:12px;font:inherit;border:1px solid #9bacbc;border-radius:8px}
+.op,.tarjeta{overflow-wrap:anywhere}.ilustracion{display:block;max-width:100%;max-height:48vh;margin:auto}
+.mapa{position:relative;width:fit-content;max-width:100%;margin:auto;cursor:crosshair}
+.mapa i,.punto{position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border:3px solid white;border-radius:50%;background:#d7352c;box-shadow:0 0 4px black;pointer-events:none}
+.hueco{width:9em;max-width:100%;margin:4px}.nav button{padding:12px 8px}
 </style></head><body>
 <header><b id="titulo">Prueba</b><span id="reloj" hidden></span></header>
 <main id="app"><div class="tarjeta">Cargando…</div></main>
 <div class="aviso" id="aviso"></div>
 <script>
+${recorridoActividad.toString()}
+${respuestaCompleta.toString()}
+const actividad = (${participar.toString()})();
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let codigo = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
@@ -83,6 +93,7 @@ async function ingresar(silencioso) {
     guardarLocal();
     $('#titulo').textContent = datos.titulo || 'Prueba';
     actual = 0;
+    if (datos.interactiva) return actividad.iniciar();
     if (Object.keys(datos.respuestas).length) { actual = datos.preguntas.findIndex((q) => !datos.respuestas[q.id]); if (actual < 0) actual = datos.preguntas.length - 1; pintar(); }
     else pantallaInstrucciones();
     setInterval(revisarEstado, 5000); setInterval(reloj, 500); setInterval(reenviar, 4000);
@@ -98,6 +109,7 @@ function pantallaInstrucciones() {
 }
 function respondidas() { return datos.preguntas.filter((q) => datos.respuestas[q.id]).length; }
 function pintar() {
+  if (datos.interactiva) return actividad.mostrar();
   const q = datos.preguntas[actual];
   const r = datos.respuestas[q.id] || '';
   $('#app').innerHTML = '<div class="tarjeta"><div class="ayuda" style="margin-bottom:8px">Pregunta ' + (actual + 1) + ' de ' + datos.preguntas.length + ' · respondidas ' + respondidas() + '</div>' +
@@ -139,8 +151,8 @@ async function entregar(automatico) {
   if (entregando) return; entregando = true;
   clearTimeout(tEsc);
   const q = datos.preguntas[actual];
-  if (q && q.tipo === 'abierta' && $('#txt')) pendientes[q.id] = $('#txt').value;
-  for (const [qid, v] of Object.entries(pendientes)) { try { await api('/api/responder', { token: datos.token, qid, valor: v }); delete pendientes[qid]; } catch (e) {} }
+  if (!datos.interactiva && q && q.tipo === 'abierta' && $('#txt')) pendientes[q.id] = $('#txt').value;
+  if (!datos.interactiva) for (const [qid, v] of Object.entries(pendientes)) { try { await api('/api/responder', { token: datos.token, qid, valor: v }); delete pendientes[qid]; } catch (e) {} }
   try {
     const r = await api('/api/entregar', { token: datos.token });
     try { localStorage.removeItem('prueba-' + codigo); } catch (e) {}
@@ -151,14 +163,14 @@ async function entregar(automatico) {
       '<p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>';
   } catch (e) {
     entregando = false;
-    if (e.codigo === 409) { entregando = true; try { localStorage.removeItem('prueba-' + codigo); } catch (x) {} $('#reloj').hidden = true; $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Prueba entregada</h1><p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>'; return; }
+    if (e.codigo === 409 && e.message.includes('Ya entregaste')) { entregando = true; try { localStorage.removeItem('prueba-' + codigo); } catch (x) {} $('#reloj').hidden = true; $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Prueba entregada</h1><p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>'; return; }
     aviso('No se pudo entregar: ' + e.message + '. Intenta de nuevo.', 5000);
   }
 }
 function cerrada() { if (!entregando) entregar('El docente cerró la prueba: se enviaron las respuestas que tenías.'); }
 async function revisarEstado() {
   if (!datos || entregando) return;
-  try { const e = await api('/api/estado', { token: datos.token }); datos.fin = e.fin; desfase = e.ahora - Date.now(); if (e.entregado) return entregar('Ya estaba entregada.'); if (!e.abierta) cerrada(); }
+  try { const e = await api('/api/estado', { token: datos.token, paso:datos.paso }); if (datos.vivo && e.abierta && !e.entregado) actividad.avanzar(e); datos.fin = e.fin; desfase = e.ahora - Date.now(); if (e.entregado) return entregar('Ya estaba entregada.'); if (!e.abierta) cerrada(); }
   catch (e) { if (e.codigo === 401) aviso(e.message, 0); }
 }
 function reloj() {
@@ -166,7 +178,7 @@ function reloj() {
   const s = Math.max(0, Math.round((datos.fin - (Date.now() + desfase)) / 1000));
   const r = $('#reloj'); r.hidden = false; r.textContent = '⏱ ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   r.className = s <= 60 ? 'poco' : '';
-  if (s <= 0) entregar('Se acabó el tiempo: se enviaron tus respuestas.');
+  if (s <= 0 && datos.interactiva && !datos.vivo) actividad.finalizar(); else if (s <= 0 && !datos.vivo) entregar('Se acabó el tiempo: se enviaron tus respuestas.');
 }
 document.addEventListener('visibilitychange', () => { if (datos && !entregando) api('/api/evento', { token: datos.token, tipo: document.hidden ? 'salio' : 'volvio' }).catch(() => {}); });
 inicio();
