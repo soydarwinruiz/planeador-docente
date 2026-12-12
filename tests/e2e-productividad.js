@@ -245,7 +245,10 @@ if (require.main === module) (async () => {
     try {
       await sembrar(w);
       const archivo = path.join(dir,'formato-libre.docx');
-      await app.evaluate(({dialog},ruta) => { dialog.showSaveDialog = async () => ({filePath:ruta}); },archivo);
+      await app.evaluate(({ dialog, shell }, ruta) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: ruta });
+        shell.openPath = async () => '';
+      }, archivo);
       await w.evaluate(async () => {
         cerrarModal(); ir('plantillas');
         const boton = (contenedor,texto) => [...contenedor.querySelectorAll('button')].find(b => b.textContent.trim() === texto).click();
@@ -291,7 +294,10 @@ if (require.main === module) (async () => {
     try {
       await sembrar(w);
       const archivo = path.join(dir,'mixto.docx');
-      await app.evaluate(({dialog},ruta) => { dialog.showSaveDialog = async () => ({filePath:ruta}); },archivo);
+      await app.evaluate(({ dialog, shell }, ruta) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: ruta });
+        shell.openPath = async () => '';
+      }, archivo);
       const resultado = await w.evaluate(async () => {
         ir('configuracion');
         document.querySelector('[onclick="editarBaseConfigurada()"]').click();
