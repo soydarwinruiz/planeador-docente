@@ -65,17 +65,21 @@ function estadoInteractivo(paso) {
 }
 function resumenAlumno(id) {
   const e = sesion.estados[id];
+  const estadoEnvio = {
+    cierreDocente: !!e?.cierreDocente,
+    confirmado: !!e?.entregado || !!(sesion.pausa && e?.confirmado===sesion.pausa),
+  };
   if (sesion.interactiva) {
     const valores = e?.respuestas || {};
     const ruta = recorridoActividad(sesion.prueba.preguntas, valores);
     return { alumnoId: id, ingreso: !!e, ultimo:e?.ultimo || 0,
-      confirmado: !!e?.entregado || !!(sesion.pausa && e?.confirmado === sesion.pausa),
+      ...estadoEnvio,
       respondidas: ruta.filter(q => respuestaCompleta(q, valores[q.id])).length,
       total: ruta.length, salidas: e?.salidas || 0, fuera: !!e?.fuera, entregado: !!e?.entregado, valores };
   }
   const cerradas = sesion.prueba.preguntas.filter((q) => q.tipo !== 'abierta');
   return { alumnoId: id, ingreso: !!e, respondidas: e ? Object.keys(e.respuestas).length : 0, total: sesion.prueba.preguntas.length, salidas: e?.salidas || 0, fuera: !!e?.fuera,
-    entregado: !!e?.entregado, ultimo: e?.ultimo || 0,
+    ...estadoEnvio, entregado: !!e?.entregado, ultimo: e?.ultimo || 0,
     letras: e ? cerradas.map((q) => e.respuestas[q.id] || '-').join('').replace(/-+$/, '') : '',
     textos: e ? Object.fromEntries(sesion.prueba.preguntas.filter((q) => q.tipo === 'abierta' && e.respuestas[q.id]).map((q) => [q.id, e.respuestas[q.id]])) : {} };
 }
@@ -166,7 +170,7 @@ async function atender(req, res) {
           interactiva:true, reanudada:previo?.[0]===al.id, pausa:sesion.pausa, par:al.par, preguntas, respuestas:e.respuestas, fin:sesion.fin, ahora:Date.now(), ...estadoInteractivo() });
       }
       const mostradas = Object.fromEntries(Object.entries(e.respuestas).map(([qid, v]) => [qid, sesion.prueba.preguntas.find((q) => q.id === qid)?.tipo === 'abierta' ? v : aMostrada(e, qid, v)]));
-      return json(res, 200, { token: e.token, nombre: al.nombre, titulo: sesion.prueba.titulo, instrucciones: sesion.prueba.instrucciones, preguntas: preguntasPara(e), respuestas: mostradas, fin: sesion.fin, ahora: Date.now() });
+      return json(res, 200, { token: e.token, reanudada:previo?.[0]===al.id, pausa:sesion.pausa, nombre: al.nombre, titulo: sesion.prueba.titulo, instrucciones: sesion.prueba.instrucciones, preguntas: preguntasPara(e), respuestas: mostradas, fin: sesion.fin, ahora: Date.now() });
     }
     const par = porToken(b.token);
     if (!par) return json(res, 401, { error: 'Tu sesión terminó. Vuelve a ingresar con tu nombre y PIN.' });
@@ -177,7 +181,7 @@ async function atender(req, res) {
       e.confirmado = b.pausa;
       return json(res,200,{ok:true});
     }
-    if (url.pathname === '/api/estado') return json(res, 200, { pausa:sesion.pausa, ...estadoInteractivo(b.paso), abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
+    if (url.pathname === '/api/estado') return json(res, 200, { pausa:sesion.pausa, ...estadoInteractivo(b.paso), cierreDocente:!!e.cierreDocente, abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
     if (url.pathname === '/api/evento') {
       if (b.tipo === 'salio' && !e.fuera) { e.salidas++; e.fuera = true; }
       if (b.tipo === 'volvio') e.fuera = false;
@@ -189,8 +193,8 @@ async function atender(req, res) {
       if (!sesion.abierta || cerradaPorTiempo()) return json(res, 403, { error: 'La prueba está cerrada.' });
       const q = sesion.prueba.preguntas.find((x) => x.id === b.qid);
       if (!q) return json(res, 404, { error: 'Pregunta no encontrada' });
+      if (sesion.pausa && e.confirmado === sesion.pausa) return json(res,409,{error:'Sesión en pausa.'});
       if (sesion.interactiva) {
-        if (sesion.pausa && e.confirmado === sesion.pausa) return json(res,409,{error:'Sesión en pausa.'});
         const ruta = recorridoActividad(sesion.prueba.preguntas, e.respuestas);
         if (!ruta.includes(q) || (sesion.vivo && q !== sesion.prueba.preguntas[sesion.paso])) {
           return json(res, 409, { error: 'Esta pregunta ya no está activa.' });
@@ -301,7 +305,7 @@ function iniciarAplicacionMovil(v) {
   ipcMain.handle('qr:previa', (_e, ejemplo) => paginaMovil(ejemplo));
   // Dos fases. Los móviles bloquean la edición, vacían la cola y confirman esta pausa.
   ipcMain.handle('qr:pausa', (_e,codigo,activar) => {
-    if (!sesion?.interactiva || !sesion.abierta || sesion.codigo !== codigo) return null;
+    if (!sesion?.abierta || sesion.codigo !== codigo) return null;
     if (activar && !sesion.pausa) {
       sesion.pausa = crypto.randomUUID();
       sesion.pausadaDesde = Date.now();
@@ -318,17 +322,35 @@ function iniciarAplicacionMovil(v) {
   });
   ipcMain.handle('qr:cerrar', () => {
     if (sesion) {
-      sesion.abierta = false; sesion.pausa=null;
-      if (sesion.interactiva) {
-        for (const [id, e] of Object.entries(sesion.estados)) {
-          if (!e.entregado) { e.entregado = Date.now(); avisar('entrego', id); }
-        }
+      sesion.abierta = false;
+      sesion.pausa = null;
+      for (const [id, e] of Object.entries(sesion.estados)) {
+        if (e.entregado) continue;
+        e.entregado = Date.now();
+        e.cierreDocente = true;
+        avisar('cierreDocente', id);
       }
       avisar('cerrada');
     }
     return true;
   });
-  ipcMain.handle('qr:reabrir', (_e, minutosExtra) => { if (sesion) { sesion.abierta = true; if (minutosExtra) sesion.fin = Math.max(sesion.fin || Date.now(), Date.now()) + minutosExtra * 60000; avisar('reabierta'); } return { fin: sesion?.fin }; });
+  ipcMain.handle('qr:reabrir', (_e, minutosExtra, protegidos = []) => {
+    if (!sesion || sesion.abierta) return null;
+    sesion.abierta = true;
+    sesion.fin = Date.now() + minutosExtra * 60000;
+    let reanudados = 0;
+    for (const [id, e] of Object.entries(sesion.estados)) {
+      // Nunca reabrir las entregas voluntarias ni las que ya tienen valoración docente.
+      if (!e.cierreDocente || protegidos.includes(id)) continue;
+      e.entregado = 0;
+      e.cierreDocente = false;
+      e.confirmado = null;
+      reanudados++;
+      avisar('reanudado', id);
+    }
+    avisar('reabierta');
+    return { fin: sesion.fin, reanudados };
+  });
   ipcMain.handle('qr:detener', () => { detener(); return true; });
   ipcMain.handle('qr:estado', () => (sesion ? { activa: true, pausa:sesion.pausa, codigo: sesion.codigo, abierta: sesion.abierta, fin: sesion.fin, alumnos: sesion.alumnos.map((a) => resumenAlumno(a.id)) } : { activa: false }));
   ipcMain.handle('cel:activar', async (_e, activo) => {

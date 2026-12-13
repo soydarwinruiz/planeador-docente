@@ -318,5 +318,78 @@ function escenario(nombre,fn) {
     assert.strictEqual(await m.locator('textarea').inputValue(),'Mi borrador');
     assert.strictEqual(await w.evaluate(()=>Object.values(S.pruebas[0].registros)[0].valores[S.pruebas[0].preguntas[0].id]),'Mi borrador');
   });
+  await escenario('La prueba tradicional conserva dos textos rápidos y espera la conexión para entregar',async(w,app)=>{
+    await w.evaluate(async()=>{
+      const p=S.pruebas[0]; p.interactiva=false;
+      p.preguntas=['Primera','Segunda'].map(enunciado=>({...nuevaPregunta('abierta'),enunciado}));
+      abrirActividad(p.id,'celulares'); await abrirPruebaQR(p.id);
+    });
+    const m=await conectar(app,w,375);
+    await m.getByText('Comenzar').click();
+    await m.route('**/api/responder',route=>route.abort());
+    const orden=await m.evaluate(()=>datos.preguntas.map(q=>q.id));
+    await m.locator('#txt').fill('Respuesta uno');
+    await m.getByText(/Siguiente/).click();
+    await m.locator('#txt').fill('Respuesta dos');
+    await m.getByText('Revisar y entregar').click();
+    await m.getByText('Entregar',{exact:true}).click();
+    await m.getByText(/Faltan respuestas por guardar/).waitFor();
+    assert.strictEqual(await m.evaluate(()=>Object.keys(leerLocal().pendientes).length),2);
+    await m.reload();
+    await m.locator('#txt').waitFor();
+    assert.strictEqual(await m.locator('#txt').inputValue(),'Respuesta dos');
+    await m.unroute('**/api/responder');
+    await m.getByText('Revisar y entregar').click();
+    await m.getByText('Entregar',{exact:true}).click();
+    await m.getByText('¡Prueba entregada!').waitFor();
+    await w.waitForFunction(()=>Object.values(S.pruebas[0].qr||{}).some(e=>e.entregado));
+    const recibidas=await w.evaluate(()=>Object.values(S.pruebas[0].abiertasTexto)[0]);
+    assert.deepStrictEqual(orden.map(id=>recibidas[id]),['Respuesta uno','Respuesta dos']);
+  });
+  await escenario('Reabrir recupera un borrador desconectado y conserva las entregas voluntarias',async(w,app)=>{
+    const red=await w.evaluate(async()=>{
+      const p=S.pruebas[0]; p.preguntas=[{...preguntaAula('abierta'),enunciado:'Explica'}];
+      abrirActividad(p.id,'celulares'); await abrirPruebaQR(p.id);
+      return api.conexionAula('prueba');
+    });
+    const base='http://127.0.0.1:'+red.puerto+'/api/';
+    const post=async (ruta,cuerpo)=>fetch(base+ruta,{method:'POST',body:JSON.stringify(cuerpo)});
+    const lista=await (await fetch(base+'info?c='+red.codigo)).json();
+    const ajeno={c:red.codigo,alumnoId:lista.alumnos[1].id};
+    const otro=await (await post('ingresar',ajeno)).json();
+    assert.strictEqual((await post('entregar',{token:otro.token})).status,200);
+    const m=await conectar(app,w,390);
+    await m.getByText('Comenzar').click();
+    await m.route('**/api/responder',route=>route.abort());
+    await m.locator('textarea').fill('Antes del cierre');
+    await w.evaluate(()=>api.qrCerrar());
+    await m.locator('#suspendida').waitFor();
+    assert.ok((await m.locator('#suspendida').innerText()).includes('cambios sin enviar'));
+    await m.unroute('**/api/responder');
+    await w.evaluate(()=>reabrirPruebaQR(5));
+    await m.getByText('Guardado',{exact:true}).waitFor();
+    assert.strictEqual((await post('ingresar',ajeno)).status,409);
+    assert.strictEqual(await w.evaluate(()=>Object.values(S.pruebas[0].registros).find(r=>!r.entregado).valores[S.pruebas[0].preguntas[0].id]),'Antes del cierre');
+    const otra=await conectar(app,w,375);
+    await otra.locator('textarea').waitFor();
+    await m.getByText(/Esta pestaña ya no está conectada/).waitFor();
+    assert.strictEqual(await m.locator('#app').evaluate(x=>x.inert),true);
+    assert.strictEqual(await otra.locator('textarea').inputValue(),'Antes del cierre');
+  });
+  await escenario('Los PIN permanecen ocultos y al proyectar se vuelve al modo privado',async w=>{
+    const datos=await w.evaluate(async()=>{
+      const p=S.pruebas[0]; ui.qrOp.pin=true;p.preguntas=[preguntaAula('auto')];
+      abrirActividad(p.id,'celulares'); await abrirPruebaQR(p.id);
+      const visible=()=>[...document.querySelectorAll('table code')].some(x=>/^[0-9]{4}$/.test(x.textContent));
+      const antes=visible();
+      respuestasRecibidas(p.id,p.preguntas[0].id);
+      if (!document.querySelector('#modal table td')?.textContent.includes('Apellido')) throw Error('Falta el listado privado');
+      cerrarModal();
+      [...document.querySelectorAll('button')].find(b=>b.textContent==='Ver PIN').click();
+      const durante=visible();proyectarActividad();
+      return [antes,durante,visible(),document.getElementById('act-proyector').innerText.includes('Apellido'),getComputedStyle(document.getElementById('avisos')).visibility];
+    });
+    assert.deepStrictEqual(datos,[false,true,false,false,'hidden']);
+  });
   terminar();
 })();

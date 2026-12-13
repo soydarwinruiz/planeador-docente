@@ -83,6 +83,7 @@ async function inicio() {
   catch (e) { return pantallaCodigo(e.message); }
   $('#titulo').textContent = info.titulo || 'Prueba';
   const prev = leerLocal();
+  if (!info.abierta) return pantallaNombre();
   if (prev && prev.token) { alumnoId = prev.alumnoId; return ingresar(true); }
   pantallaNombre();
 }
@@ -92,7 +93,7 @@ function pantallaCodigo(error = '') {
     (error ? '<div class="error">' + esc(error) + '</div>' : '') + '<p></p><button class="primario" onclick="codigo=$(\\'#cod\\').value.trim().toUpperCase();inicio()">Continuar</button></div>';
 }
 function pantallaNombre(error = '') {
-  if (!info.abierta) { $('#app').innerHTML = '<div class="tarjeta"><div class="grande">⏳</div><h1 style="text-align:center">La prueba aún no está abierta</h1></div>'; return; }
+  if (!info.abierta) { $('#app').innerHTML = '<div class="tarjeta"><div class="grande">⏳</div><h1 style="text-align:center">La prueba está cerrada</h1><p>Si tu docente la reabre, comprueba el acceso sin cerrar esta pestaña.</p><button class="primario" onclick="inicio()">Comprobar acceso</button></div>'; return; }
   if (info.anonima) {
     $('#app').innerHTML = '<div class="tarjeta"><h1>Encuesta anónima</h1><p>Responde sin escribir tu nombre ni datos que te identifiquen. Usa la misma pestaña hasta terminar.</p><div class="error">'+esc(error)+'</div><button class="primario" id="entrar" onclick="entrar()">Participar</button></div>';
     return;
@@ -113,15 +114,12 @@ async function ingresar(silencioso) {
     const prev = leerLocal();
     datos = await api('/api/ingresar', { c: codigo, alumnoId, pin: window._pin || '', reanudar:silencioso && prev && prev.token });
     window._pin = '';
-    if (datos.interactiva && datos.reanudada && prev) pendientes=prev.pendientes || {};
+    if (datos.reanudada && prev) pendientes=prev.pendientes || {};
     desfase = datos.ahora - Date.now();
     guardarLocal();
     $('#titulo').textContent = datos.titulo || 'Prueba';
     actual = 0;
-    if (datos.interactiva) return actividad.iniciar();
-    if (Object.keys(datos.respuestas).length) { actual = datos.preguntas.findIndex((q) => !datos.respuestas[q.id]); if (actual < 0) actual = datos.preguntas.length - 1; pintar(); }
-    else pantallaInstrucciones();
-    setInterval(revisarEstado, 5000); setInterval(reloj, 500); setInterval(reenviar, 4000);
+    actividad.iniciar();
   } catch (e) {
     if (e.codigo === 409) { olvidarLocal(); $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Ya entregaste esta prueba</h1></div>'; return; }
     if (silencioso && !e.codigo) return pantallaCodigo('No hay conexión. Vuelve a intentarlo para recuperar tu sesión.');
@@ -138,7 +136,7 @@ function pintar() {
   if (datos.interactiva) return actividad.mostrar();
   const q = datos.preguntas[actual];
   const r = datos.respuestas[q.id] || '';
-  $('#app').innerHTML = '<div class="tarjeta"><div class="ayuda" style="margin-bottom:8px">Pregunta ' + (actual + 1) + ' de ' + datos.preguntas.length + ' · respondidas ' + respondidas() + '</div>' +
+  $('#app').innerHTML = '<div class="tarjeta"><div class="ayuda" style="margin-bottom:8px">Pregunta ' + (actual + 1) + ' de ' + datos.preguntas.length + ' · respondidas ' + respondidas() + ' · <span role="status" id="guardado">' + actividad.estadoEnvio() + '</span></div>' +
     (q.contexto ? '<div class="contexto">' + esc(q.contexto) + '</div>' : '') + '<div class="enunciado">' + esc(q.enunciado) + '</div>' +
     (q.tipo === 'abierta' ? '<textarea id="txt" rows="6" placeholder="Escribe tu respuesta" oninput="escribir(this.value)">' + esc(r) + '</textarea>'
       : q.opciones.map((o, i) => '<button class="op ' + (r === LETRAS[i] ? 'sel' : '') + '" onclick="elegir(\\'' + LETRAS[i] + '\\')"><span class="l">' + LETRAS[i] + '</span><span>' + esc(o) + '</span></button>').join('')) +
@@ -148,30 +146,23 @@ function pintar() {
   window.scrollTo(0, 0);
 }
 function ir(i) { if (i >= 0 && i < datos.preguntas.length) { actual = i; pintar(); } }
-function enviar(qid, valor) {
-  pendientes[qid] = valor;
-  api('/api/responder', { token: datos.token, qid, valor }).then(() => { if (pendientes[qid] === valor) delete pendientes[qid]; $('#aviso').style.display = 'none'; })
-    .catch((e) => { if (e.codigo === 403) cerrada(); else if (e.codigo === 401) aviso(e.message, 0); else aviso('Sin conexión: tu respuesta se enviará cuando vuelva la señal…', 0); });
-}
-function reenviar() { for (const [qid, v] of Object.entries(pendientes)) enviar(qid, v); }
 function elegir(l) {
   const q = datos.preguntas[actual];
   const v = datos.respuestas[q.id] === l ? '' : l;
-  if (v) datos.respuestas[q.id] = v; else delete datos.respuestas[q.id];
-  enviar(q.id, v); pintar();
-  if (v && actual < datos.preguntas.length - 1) setTimeout(() => ir(actual + 1), 350);
+  actividad.guardar(v,false);
+  pintar();
+  const origen=actual;
+  clearTimeout(elegir.timer);
+  if (v && actual < datos.preguntas.length-1) elegir.timer=setTimeout(()=>{
+    if (actual===origen && !datos.pausa && !entregando && !datos.suspendida) ir(origen+1);
+  },350);
 }
-let tEsc = null;
-function escribir(v) {
-  const q = datos.preguntas[actual];
-  if (v.trim()) datos.respuestas[q.id] = v; else delete datos.respuestas[q.id];
-  clearTimeout(tEsc); tEsc = setTimeout(() => enviar(q.id, v), 700);
-}
+function escribir(v) { actividad.guardar(v,false); }
 function revisar() {
   const faltan = datos.preguntas.map((q, i) => (datos.respuestas[q.id] ? null : i + 1)).filter(Boolean);
   $('#app').innerHTML = '<div class="tarjeta"><h1>¿Entregar la prueba?</h1>' +
     (faltan.length ? '<p>⚠️ Te faltan ' + faltan.length + ' pregunta(s): <b>' + faltan.join(', ') + '</b></p>' : '<p>✅ Respondiste todas las preguntas.</p>') +
-    '<p class="ayuda">Después de entregar ya no podrás cambiar tus respuestas.</p><button class="primario" onclick="entregar()">Entregar</button><p></p><button class="sec" style="width:100%" onclick="ir(' + (faltan.length ? faltan[0] - 1 : 0) + ')">Volver a revisar</button></div>';
+    '<p class="ayuda">Después de entregar ya no podrás cambiar tus respuestas.</p><button class="primario" onclick="actividad.finalizar()">Entregar</button><p></p><button class="sec" style="width:100%" onclick="ir(' + (faltan.length ? faltan[0] - 1 : 0) + ')">Volver a revisar</button></div>';
 }
 async function entregar(automatico) {
   if (entregando) return;
@@ -179,15 +170,13 @@ async function entregar(automatico) {
   const cartel=$('#pausa');
   if (cartel) cartel.remove();
   $('#app').inert=false;
-  if (datos.interactiva && Object.keys(pendientes).length) {
+  if (Object.keys(pendientes).length) {
     aviso('Quedan respuestas sin confirmar. Mantén la pestaña abierta y avisa a tu docente.',0);
     return;
   }
   entregando = true;
-  clearTimeout(tEsc);
-  const q = datos.preguntas[actual];
-  if (!datos.interactiva && q && q.tipo === 'abierta' && $('#txt')) pendientes[q.id] = $('#txt').value;
-  if (!datos.interactiva) for (const [qid, v] of Object.entries(pendientes)) { try { await api('/api/responder', { token: datos.token, qid, valor: v }); delete pendientes[qid]; } catch (e) {} }
+  clearTimeout(elegir.timer);
+  $('#app').inert=true;
   try {
     const r = await api('/api/entregar', { token: datos.token });
     olvidarLocal();
@@ -198,30 +187,58 @@ async function entregar(automatico) {
       '<p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>';
   } catch (e) {
     entregando = false;
+    $('#app').inert=false;
     if (e.codigo === 409 && e.message.includes('Ya entregaste')) { entregando = true; olvidarLocal(); $('#reloj').hidden = true; $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Prueba entregada</h1><p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>'; return; }
     aviso('No se pudo entregar: ' + e.message + '. Intenta de nuevo.', 5000);
   }
 }
-function cerrada() { if (!entregando) entregar('El docente cerró la prueba: se enviaron las respuestas que tenías.'); }
+// El cierre del docente es distinto de una entrega voluntaria. Conservamos los
+// borradores hasta que la actividad se reanude o el estudiante cierre la pestaña.
+function suspender(mensaje) {
+  datos.suspendida=true;
+  $('#app').inert=true;
+  const pausa=$('#pausa');
+  if (pausa) pausa.remove();
+  let panel=$('#suspendida');
+  if (!panel) {
+    panel=document.createElement('div');
+    panel.id='suspendida'; panel.className='tarjeta'; panel.setAttribute('role','alert');
+    $('#app').before(panel);
+  }
+  panel.textContent=mensaje+(Object.keys(pendientes).length?' Hay cambios sin enviar. Conserva esta pestaña y avisa a tu docente.':'');
+  $('#reloj').hidden=true;
+}
 async function revisarEstado() {
-  if (!datos || entregando || revisarEstado.ocupado || previa) return;
+  if (!datos || entregando || revisarEstado.ocupado || previa || datos.desplazada) return;
   revisarEstado.ocupado=true;
   try {
     const e = await api('/api/estado', { token: datos.token, paso:datos.paso });
-    if (datos.interactiva && e.abierta && !e.entregado) await actividad.avanzar(e);
+    if (entregando) return;
     datos.fin = e.fin; desfase = e.ahora - Date.now();
+    if (e.cierreDocente) {
+      return suspender(e.abierta ? 'Tu entrega permanece cerrada.' : 'El docente cerró la prueba. Si la reabre, podrás continuar aquí.');
+    }
     if (e.entregado) return entregar('Ya estaba entregada.');
-    if (!e.abierta) cerrada();
-  }
-  catch (e) { if (e.codigo === 401) aviso(e.message, 0); else if (!e.codigo) aviso('Sin conexión. Intentando reconectar…'); }
-  finally { revisarEstado.ocupado=false; }
+    if (!e.abierta) return suspender('Se acabó el tiempo de la prueba.');
+    if (datos.suspendida) {
+      datos.suspendida=false;
+      $('#suspendida').remove();
+      aviso('Puedes continuar. Revisa las respuestas antes de entregar.');
+    }
+    await actividad.avanzar(e);
+  } catch (e) {
+    if (e.codigo === 401) {
+      datos.desplazada=true;
+      suspender('Esta pestaña ya no está conectada. Si entraste en otro dispositivo, continúa allí.');
+    } else if (!e.codigo) aviso('Sin conexión. Intentando reconectar…');
+  } finally { revisarEstado.ocupado=false; }
 }
 function reloj() {
-  if (!datos || datos.pausa || !datos.fin || entregando) return;
+  if (!datos || datos.pausa || datos.suspendida || !datos.fin || entregando) return;
   const s = Math.max(0, Math.round((datos.fin - (Date.now() + desfase)) / 1000));
   const r = $('#reloj'); r.hidden = false; r.textContent = '⏱ ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   r.className = s <= 60 ? 'poco' : '';
-  if (s <= 0 && datos.interactiva && !datos.vivo) actividad.finalizar(); else if (s <= 0 && !datos.vivo) entregar('Se acabó el tiempo: se enviaron tus respuestas.');
+  if (s <= 0 && !datos.vivo) actividad.finalizar('Se acabó el tiempo.');
 }
 document.addEventListener('visibilitychange', () => { if (datos && !entregando) api('/api/evento', { token: datos.token, tipo: document.hidden ? 'salio' : 'volvio' }).catch(() => {}); });
 inicio();

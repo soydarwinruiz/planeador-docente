@@ -253,11 +253,29 @@ function panelEnVivo(p,proyectado=false) {
       <button class="btn" ${!sesionQR.abierta||sesionQR.transicion?'disabled':''} onclick="alternarPausaAula()">${sesionQR.pausa?'Reanudar':'Pausar'}</button>
       <button class="btn" ${i && !sesionQR.transicion && (!vivo||sesionQR.abierta)?'':'disabled'} onclick="pasarActividad(-1)">Anterior</button>
       <button class="btn primario" ${i+1<p.preguntas.length && !sesionQR.transicion && (!vivo||sesionQR.abierta)?'':'disabled'} onclick="pasarActividad(1)">Siguiente</button>
+      ${proyectado || p.anonima ? '' : `<button class="btn" onclick="respuestasRecibidas('${p.id}','${q.id}')">Ver respuestas</button>`}
       <button class="btn" onclick="${proyectado?'cerrarModal()':'proyectarActividad()'}">${proyectado?'Salir de la proyección':'Proyectar recuento'}</button></div></div>
       <div class="act-conexion">${estadoGrupoAula(p,q,proyectado)}</div>
       <h2>${esc(q.enunciado)}</h2>${distribucionAula(p,q,true)}</div>`;
 }
+function respuestasRecibidas(id,qid) {
+  const p=porId(S.pruebas,id);
+  if (sesionQR?.pruebaId!==id || p.anonima || document.getElementById('act-proyector')) return;
+  const q=porId(p.preguntas,qid);
+  const filas=participantesAula(p).map(a=>{
+    const e=sesionQR.alumnos[a.id], v=e?.valores?.[qid];
+    const respuesta=respuestaCompleta(q,v)?etiquetaRespuesta(p,a,q,v):
+      !e?.ingreso?'Sin entrar':v==null?'Sin respuesta':'En curso';
+    return `<tr><td>${esc(nombreParticipante(a))}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(respuesta)}</td></tr>`;
+  });
+  abrirModal(`<h2>Respuestas recibidas</h2><p>${esc(q.enunciado)}</p>
+    <p class="ayuda">Vista del docente. Las respuestas pueden cambiar hasta la entrega.</p>
+    <table class="tabla"><thead><tr><th>Participante</th><th>Respuesta</th></tr></thead><tbody>${filas.join('')}</tbody></table>
+    <div class="botones"><button class="btn" onclick="respuestasRecibidas('${id}','${qid}')">Actualizar</button>
+    <button class="btn primario" onclick="cerrarModal();render()">Cerrar</button></div>`);
+}
 function proyectarActividad() {
+  ocultarPinesQR();
   const p=porId(S.pruebas,sesionQR.pruebaId);
   abrirModal(`<section id="act-proyector">${panelEnVivo(p,true)}</section>`,{ancho:true});
   document.getElementById('modal').classList.add('act-proyectando');
@@ -302,11 +320,12 @@ async function alternarPausaAula() {
   if (!ses?.abierta || ses.transicion) return;
   if (await pausaAula(ses,!ses.pausa)) { render(); refrescarPanelAula(porId(S.pruebas,ses.pruebaId)); }
 }
-function confirmarTransicion(texto,boton) {
+function confirmarTransicion(texto,boton,proyectada) {
   return new Promise(resolve=>{
     abrirModal(`<h2>Revisar envíos</h2><p>${esc(texto)}</p>
       <div class="botones"><button class="btn" onclick="cerrarModal()">Seguir esperando</button>
       <button id="act-continuar" class="btn peligro">${esc(boton)}</button></div>`,{alCerrar:()=>resolve(false)});
+    if (proyectada) document.getElementById('modal').classList.add('act-proyectando');
     document.getElementById('act-continuar').onclick=()=>{ resolve(true); cerrarModal(); };
   });
 }
@@ -331,8 +350,8 @@ async function transicionAula(p,siguiente) {
     const faltan=alumnos.filter(x=>x.ingreso&&!x.entregado && (cierre || !respuestaCompleta(q,x.valores?.[q.id])));
     const ausentes=alumnos.filter(x=>!x.ingreso).length;
     if (cierre || sinConfirmar.length || faltan.length || ausentes) {
-      const texto=`${sinConfirmar.length} dispositivos sin confirmar · ${ausentes} sin entrar · ${faltan.length} ${cierre?'sin entregar':'sin responder'}. ${cierre?'Se entregará lo recibido hasta ahora. ':''}Los cambios pendientes podrían quedar fuera.`;
-      if (!await confirmarTransicion(texto,cierre?'Cerrar prueba':'Cambiar de pregunta') || ses!==sesionQR) return false;
+      const texto=`${sinConfirmar.length} ${sinConfirmar.length===1?'dispositivo':'dispositivos'} sin confirmar · ${ausentes} sin entrar · ${faltan.length} ${cierre?'sin entregar':'sin responder'}. ${cierre?'Se entregará lo recibido hasta ahora. ':''}Los cambios pendientes podrían quedar fuera.`;
+      if (!await confirmarTransicion(texto,cierre?'Cerrar prueba':'Cambiar de pregunta',proyectada) || ses!==sesionQR) return false;
     }
     if (cierre) {
       await api.qrCerrar(); ses.abierta=false; ses.pausa=null;

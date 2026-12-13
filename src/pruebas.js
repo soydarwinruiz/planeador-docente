@@ -406,7 +406,7 @@ api.alEventoQR((d) => {
   if (!sesionQR || (d.codigo && d.codigo!==sesionQR.codigo)) return;
   if ('abierta' in d && d.abierta !== undefined) sesionQR.abierta = d.abierta;
   if (d.alumnoId) { sesionQR.alumnos[d.alumnoId] = d; aplicarResultadoQR(d); }
-  if (d.tipo === 'entrego' && !document.getElementById('act-proyector')) { const a = porId(S.alumnos, d.alumnoId); if (a) aviso(`✔ ${primerNombre(a)} entregó`); }
+  if (d.tipo === 'entrego' && !document.querySelector('.qr-pantalla, #act-proyector, #act-continuar')) { const a = porId(S.alumnos, d.alumnoId); if (a) aviso(`✔ ${primerNombre(a)} entregó`); }
   clearTimeout(refrescoQR);
   refrescoQR = setTimeout(() => { if (ui.vista === 'pruebaEditor' && ui.pruebaPest === 'celulares' && !document.querySelector('#modal-fondo:not(.oculto)')) render(); }, 250);
 });
@@ -479,10 +479,10 @@ function vistaCelulares(p) {
     <div class="tarjeta" style="padding:0;overflow:auto">
       <div class="fila" style="padding:12px 16px;justify-content:space-between"><b>${entregaron} entregaron · ${dentro} respondiendo · ${al.length - entregaron - dentro} sin entrar</b>
         <button class="btn pequeno" onclick="ui.pruebaPest='resultados';render()">📈 Ver resultados</button></div>
-      <table class="tabla"><thead><tr><th>Estudiante</th><th class="num">PIN</th><th>Estado</th><th>Avance</th><th class="num" title="Veces que salió de la página">Salidas</th><th class="num">Nota</th></tr></thead><tbody>
+      <table class="tabla"><thead><tr><th>Estudiante</th><th class="num">${op.pin && !p.anonima ? `<button class="btn pequeno" onclick="sesionQR.mostrarPines=!sesionQR.mostrarPines;render()">${sesionQR.mostrarPines?'Ocultar':'Ver'} PIN</button>`:'PIN'}</th><th>Estado</th><th>Avance</th><th class="num" title="Veces que salió de la página">Salidas</th><th class="num">Nota</th></tr></thead><tbody>
       ${al.map((a) => { const e = est(a); const r = resultadoAlumno(p, a.id); const pct = Math.round(((e.respondidas || 0) / (e.total || 1)) * 100); return `<tr>
-        <td>${esc(nombreParticipante(a))}</td><td class="num"><code>${esc(op.pin && !p.anonima ? pinParticipante(a) || '' : '—')}</code></td>
-        <td>${e.entregado ? '<span class="chip terminada">✔ Entregó</span>' : e.ingreso ? (e.fuera ? '<span class="chip Bajo">⚠ Fuera de la página</span>' : '<span class="chip sesion">✏️ Respondiendo</span>') : '<span class="chip">Sin entrar</span>'}</td>
+        <td>${esc(nombreParticipante(a))}</td><td class="num"><code>${esc(op.pin && !p.anonima && sesionQR.mostrarPines ? pinParticipante(a) || '' : '—')}</code></td>
+        <td>${e.cierreDocente ? '<span class="chip">Cierre docente</span>' : e.entregado ? '<span class="chip terminada">✔ Entregó</span>' : e.ingreso ? (e.fuera ? '<span class="chip Bajo">⚠ Fuera de la página</span>' : '<span class="chip sesion">✏️ Respondiendo</span>') : '<span class="chip">Sin entrar</span>'}</td>
         <td><div class="gam-progreso" style="width:120px;display:inline-block;vertical-align:middle"><div style="width:${pct}%"></div></div> <span class="ayuda">${e.respondidas || 0}/${e.total || p.preguntas.length}</span></td>
         <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? (p.interactiva && !r?.max?'Sin nota':estadoNotaPrueba(r)) : '—'}</b></td></tr>`; }).join('')}
       </tbody></table></div></div>`;
@@ -531,7 +531,11 @@ async function actualizarRedPrueba() {
   Object.assign(actual,r,{red,qr:r.codigosQR[red] || ''});
   render();
 }
+function ocultarPinesQR() {
+  if (sesionQR?.mostrarPines) { sesionQR.mostrarPines=false; render(); }
+}
 function qrGrande() {
+  ocultarPinesQR();
   const d = document.createElement('div');
   d.className = 'qr-pantalla';
   d.innerHTML = `<div class="qr-caja grande">${sesionQR.qr}</div><div><div class="qr-paso">1. Conéctate al WiFi del salón</div><div class="qr-paso">2. Escanea el código con la cámara</div>
@@ -542,15 +546,26 @@ function qrGrande() {
 }
 async function cerrarPruebaQR() {
   const p=porId(S.pruebas,sesionQR.pruebaId);
-  if (p.interactiva) return transicionAula(p,null);
-  if (!(await confirmar('Al cerrar, los celulares envían lo que tengan respondido y ya no se puede responder. ¿Cerrar la prueba?', { boton: 'Cerrar prueba' }))) return;
-  await api.qrCerrar(); sesionQR.abierta = false; render();
+  return transicionAula(p,null);
 }
-async function reabrirPruebaQR(min) { const r = await api.qrReabrir(min); sesionQR.abierta = true; if (r?.fin) sesionQR.fin = r.fin; render(); }
+async function reabrirPruebaQR(min) {
+  const ses=sesionQR;
+  if (!ses || ses.abierta) return;
+  const p=porId(S.pruebas,ses.pruebaId);
+  const participantes=p.interactiva?participantesAula(p):alumnosDe(p.grupoId);
+  const protegidos=participantes.filter(a=>
+    (p.actividadId && (a.miembros||[a]).some(m=>nota(p.actividadId,m.id)!=null)) ||
+    Object.keys(p.registros?.[a.id]?.revision || {}).length ||
+    Object.keys(p.abiertas?.[a.id] || {}).length).map(a=>a.id);
+  const r=await api.qrReabrir(min,protegidos);
+  if (!r || ses!==sesionQR) return;
+  ses.abierta=true; ses.fin=r.fin;
+  await leerEstadoAula(ses);
+  render();
+  aviso(`Se reabrió por ${min} min. Participantes que pueden continuar: ${r.reanudados}. Las entregas voluntarias y las evaluadas siguen cerradas.`);
+}
 async function terminarQR() {
-  const p=porId(S.pruebas,sesionQR?.pruebaId);
-  if (sesionQR?.abierta && p?.interactiva && !await transicionAula(p,null)) return;
-  if (sesionQR?.abierta && !(await confirmar('La prueba sigue abierta. Si terminas, los estudiantes que no han entregado ya no podrán enviar sus respuestas. ¿Terminar?', { boton: 'Terminar' }))) return;
+  if (sesionQR?.abierta && !await cerrarPruebaQR()) return;
   await api.qrDetener(); sesionQR = null; render();
 }
 function imprimirPines(grupoId) {

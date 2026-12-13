@@ -68,5 +68,11 @@
     "Antes de enviar notas a la planilla, revisa los cambios. Por defecto se completan las casillas vacías. Los equipos conservan su entrega aunque cambie el grupo.",
     "Prueba las actividades como estudiante, activa el puntaje parcial por pregunta o crea una encuesta anónima sin PIN.",
     "Desde Resultados puedes llevar los aprendizajes por reforzar a una planeación nueva o existente. La IA local procesa instrucciones más breves y avisa si deja de responder."
+  ],
+  "2.6.2": [
+    "Las pruebas tradicionales ahora recuperan borradores al recargar la misma pestaña y esperan la confirmación del computador antes de entregar.",
+    "Al reabrir una sesión por cinco minutos pueden continuar quienes quedaron a mitad de la prueba. Las entregas voluntarias y las ya valoradas permanecen cerradas.",
+    "En el panel de dispositivos puedes revisar las respuestas de la pregunta actual. Los PIN están ocultos al comenzar y vuelven a ocultarse al proyectar.",
+    "Si continúas desde otro dispositivo, la pestaña anterior te avisa y deja de admitir cambios."
   ]
 }

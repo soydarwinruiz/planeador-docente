@@ -14,7 +14,7 @@ function participar() {
     return datos.respuestas[datos.preguntas[actual].id] != null ? 'Guardado' : 'Sin responder';
   }
   function guardar(v, repintar) {
-    if (datos.pausa || entregando) return;
+    if (datos.pausa || datos.suspendida || entregando) return;
     const q = datos.preguntas[actual];
     if (v === '') delete datos.respuestas[q.id]; else datos.respuestas[q.id] = v;
     if (q.tipo === 'decision') {
@@ -31,12 +31,14 @@ function participar() {
   }
   function sincronizar() {
     cola = cola.then(async () => {
+      if (entregando || datos.suspendida) return;
       for (const [qid, valor] of Object.entries(pendientes)) {
         if (pendientes[qid] !== valor || (datos.vivo && qid!==datos.pregunta.id)) continue;
         try {
           await api('/api/responder', { token: datos.token, qid, valor });
           if (pendientes[qid] === valor) { delete pendientes[qid]; guardarLocal(); }
         } catch (e) {
+          if (e.codigo===401 || e.codigo===403) { revisarEstado(); break; }
           if (e.codigo === 409) aviso(e.message+' Hay una respuesta sin confirmar.');
           else { aviso(e.codigo ? e.message : 'Sin conexión. Reintentando guardar…'); break; }
         }
@@ -45,15 +47,15 @@ function participar() {
     });
     return cola;
   }
-  async function finalizar() {
-    if (cerrando || datos.pausa || entregando) return;
+  async function finalizar(automatico) {
+    if (cerrando || datos.pausa || datos.suspendida || entregando) return;
     cerrando = true;
     await sincronizar();
     if (Object.keys(pendientes).length) {
       cerrando = false;
       return aviso('Faltan respuestas por guardar. Revisa tu conexión y vuelve a entregar.');
     }
-    await entregar();
+    if (!datos.pausa && !datos.suspendida) await entregar(automatico);
     cerrando = false;
   }
   function control(q, v) {
@@ -107,11 +109,15 @@ function participar() {
       for (const [id,v] of Object.entries(pendientes)) {
         if (v==='') delete datos.respuestas[id]; else datos.respuestas[id]=v;
       }
-      ruta();
-      if (datos.vivo || Object.keys(datos.respuestas).length) mostrar();
+      if (datos.interactiva) ruta();
+      else {
+        const primera=datos.preguntas.findIndex(q=>!datos.respuestas[q.id]);
+        actual=primera<0?datos.preguntas.length-1:primera;
+      }
+      if (datos.vivo || Object.keys(datos.respuestas).length) pintar();
       else pantallaInstrucciones();
       if (previa) return;
-      if (datos.pausa) this.avanzar(datos);
+      if (datos.pausa) revisarEstado();
       else if (Object.keys(pendientes).length) sincronizar();
       setInterval(revisarEstado, datos.vivo ? 900 : 1600);
       setInterval(reloj,500);
@@ -143,7 +149,7 @@ function participar() {
         cartel.textContent='En pausa · El computador recibió tus respuestas.';
       } else if (!e.pausa && Object.keys(pendientes).length) sincronizar();
     },
-    guardar, mostrar, finalizar, revisar:revisarActividad,
+    guardar, mostrar, estadoEnvio, finalizar, revisar:revisarActividad,
     ir(d) { sincronizar(); actual = Math.max(0, Math.min(datos.preguntas.length-1, actual + d)); mostrar(); window.scrollTo(0,0); },
     parte(i,x) {
       const q = datos.preguntas[actual];
