@@ -55,7 +55,7 @@ const MODELO = 'Qwen3-0.6B-Q8_0.gguf';
     assert.notStrictEqual(fin.proveedor, 'local');
     assert.ok(!fs.existsSync(path.join(dir, 'ia-local')), 'no se borró la carpeta de la IA local');
     assert.deepStrictEqual(errores, []);
-  });
+  }, 300); // Incluye copia y verificación de 639 MB, arranque e inferencia real.
 
   await prueba('IA local: un archivo alterado (mismo tamaño, contenido distinto) se rechaza y se borra', async () => {
     const dir = nuevaCarpeta();

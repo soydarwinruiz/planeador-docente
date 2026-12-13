@@ -59,7 +59,7 @@ function pruebaSinResultados(p) {
   const { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
     planeacionId, tema, referentesIA, creada, modificada } = p;
   return { id, titulo, tipo, grupoId, grado, areaId, periodoId, instrucciones, tiempo,
-    ...(p.interactiva ? {interactiva:true,formato:p.formato,modalidad:p.modalidad} : {}),
+    ...(p.interactiva ? {interactiva:true,formato:p.formato,modalidad:p.modalidad,anonima:!!p.anonima} : {}),
     planeacionId, tema, referentesIA, creada, modificada, preguntas: structuredClone(p.preguntas || []),
     respuestas: {}, abiertas: {}, actividadId: '' };
 }
@@ -342,22 +342,13 @@ function tarjetaEnviarPlanilla(p) {
   return `<div class="tarjeta"><h3 style="margin-top:0">📤 Enviar las notas a la planilla</h3>
     ${acts.length ? `<div class="fila"><select id="pr-act" style="max-width:420px">${acts.map((a) => `<option value="${a.id}" ${a.id === sug ? 'selected' : ''}>${esc(a.comp)} › ${esc(a.nombre)}</option>`).join('')}</select>
       <button class="btn primario" onclick="enviarNotasPrueba('${p.id}','${per}')">Enviar notas</button></div>
-      <p class="ayuda">${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))} · ${esc(nombrePeriodo(per))}. Solo se envían los estudiantes calificados; reemplaza la nota que tuvieran en esa actividad.</p>`
+      <p class="ayuda">${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))} · ${esc(nombrePeriodo(per))}. Solo se envían los estudiantes calificados; podrás revisar los cambios antes de aplicarlos.</p>`
       : `<p class="ayuda">Aún no hay programación evaluativa para ${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))} · ${esc(nombrePeriodo(per))}. <a href="#" onclick="ui.cal={grupoId:'${p.grupoId}',areaId:'${p.areaId}',periodoId:'${per}',pestana:'programacion'};ir('calificaciones');return false">Crearla</a></p>`}</div>`;
 }
 function enviarNotasPrueba(pid, perId) {
   const p = porId(S.pruebas, pid);
   const act = document.getElementById('pr-act').value;
-  if (p.interactiva) return enviarActividad(p,act);
-  let n = 0, pendientes = 0;
-  for (const a of alumnosDe(p.grupoId)) {
-    const r = resultadoAlumno(p, a.id);
-    if (!r) continue;
-    if (r.nota == null) { pendientes++; continue; }
-    registrarNota(act, a.id, r.nota); n++;
-  }
-  p.actividadId = act; tocarPrueba(p); render();
-  aviso(`Se enviaron ${n} nota(s) a la planilla de ${nombrePeriodo(perId)}.` + (pendientes ? ` Pendientes de entrega o revisión: ${pendientes}.` : ''), 'ok');
+  enviarActividad(p,act);
 }
 
 // ---------- Resultados ----------
@@ -452,10 +443,10 @@ function vistaCelulares(p) {
     <div class="rejilla r2" style="align-items:start">
       <div class="tarjeta"><h3 style="margin-top:0">📱 Aplicar en dispositivos de ${esc(nombreGrupoId(p.grupoId))}</h3>
         <p class="ayuda">Tu computador comparte la prueba por el WiFi del salón. Escanea el QR o abre el enlace desde un celular, tableta o computador: <b>no instalan nada y no se necesita internet</b>. La clave nunca sale de tu computador.</p>
-        ${[['pin', 'Pedir PIN a cada estudiante (evita que alguien responda por otro)'], ['barajar', 'Orden distinto de preguntas y opciones para cada estudiante'], ['nota', 'Mostrar al estudiante cuántas acertó al entregar']].filter(([k])=>!p.interactiva || k==='pin').map(([k, t]) => `<label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op[k] ? 'checked' : ''} onchange="ui.qrOp.${k}=this.checked"> ${t}</label>`).join('')}
+        ${[['pin', 'Pedir PIN a cada estudiante (evita que alguien responda por otro)'], ['barajar', 'Orden distinto de preguntas y opciones para cada estudiante'], ['nota', 'Mostrar al estudiante cuántas acertó al entregar']].filter(([k])=>!p.anonima && (!p.interactiva || k==='pin')).map(([k, t]) => `<label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op[k] ? 'checked' : ''} onchange="ui.qrOp.${k}=this.checked"> ${t}</label>`).join('')}
         <label style="font-weight:normal;color:inherit;display:block;margin:6px 0"><input type="checkbox" ${op.tiempo ? 'checked' : ''} onchange="ui.qrOp.tiempo=this.checked"> Límite de tiempo: <input type="number" min="1" max="240" value="${esc(p.tiempo || 45)}" style="width:70px;display:inline-block" onchange="cambiarPrueba('${p.id}','tiempo',this.value)"> minutos</label>
         <div class="fila" style="margin-top:12px"><button class="btn primario" onclick="abrirPruebaQR('${p.id}')">▶ Abrir sesión con QR</button>
-          <button class="btn" onclick="imprimirPines('${p.grupoId}')">🖨️ Imprimir PIN</button></div></div>
+          ${p.anonima?'<b>Encuesta anónima · sin nombres ni PIN</b>':`<button class="btn" onclick="imprimirPines('${p.grupoId}')">🖨️ Imprimir PIN</button>`}</div></div>
       <div class="tarjeta"><h3 style="margin-top:0">📶 ¿Qué red usar?</h3>
         <ol class="ayuda" style="line-height:1.6;padding-left:18px">
           <li><b>Punto de acceso del celular del docente:</b> activa "Compartir internet / Hotspot", conecta el portátil y los celulares de los estudiantes a esa red. No gasta datos (todo queda dentro del salón). Ideal para 10–15 estudiantes.</li>
@@ -490,7 +481,7 @@ function vistaCelulares(p) {
         <button class="btn pequeno" onclick="ui.pruebaPest='resultados';render()">📈 Ver resultados</button></div>
       <table class="tabla"><thead><tr><th>Estudiante</th><th class="num">PIN</th><th>Estado</th><th>Avance</th><th class="num" title="Veces que salió de la página">Salidas</th><th class="num">Nota</th></tr></thead><tbody>
       ${al.map((a) => { const e = est(a); const r = resultadoAlumno(p, a.id); const pct = Math.round(((e.respondidas || 0) / (e.total || 1)) * 100); return `<tr>
-        <td>${esc(nombreParticipante(a))}</td><td class="num"><code>${esc(op.pin ? a.pin || '' : '—')}</code></td>
+        <td>${esc(nombreParticipante(a))}</td><td class="num"><code>${esc(op.pin && !p.anonima ? pinParticipante(a) || '' : '—')}</code></td>
         <td>${e.entregado ? '<span class="chip terminada">✔ Entregó</span>' : e.ingreso ? (e.fuera ? '<span class="chip Bajo">⚠ Fuera de la página</span>' : '<span class="chip sesion">✏️ Respondiendo</span>') : '<span class="chip">Sin entrar</span>'}</td>
         <td><div class="gam-progreso" style="width:120px;display:inline-block;vertical-align:middle"><div style="width:${pct}%"></div></div> <span class="ayuda">${e.respondidas || 0}/${e.total || p.preguntas.length}</span></td>
         <td class="num ${e.salidas ? 'bajo' : ''}">${e.salidas || ''}</td><td class="num ${claseNota(r?.nota)}"><b>${e.entregado ? (p.interactiva && !r?.max?'Sin nota':estadoNotaPrueba(r)) : '—'}</b></td></tr>`; }).join('')}
@@ -498,8 +489,11 @@ function vistaCelulares(p) {
 }
 async function abrirPruebaQR(id) {
   const p = porId(S.pruebas, id);
-  if (sesionQR && sesionQR.pruebaId !== id && !(await confirmar('Hay otra prueba abierta en los celulares. ¿Terminarla y abrir esta?', { boton: 'Abrir esta', peligro: false }))) return;
-  asegurarPines(p.grupoId);
+  if (sesionQR && sesionQR.pruebaId !== id) {
+    await terminarQR();
+    if (sesionQR) return;
+  }
+  if (!p.anonima) asegurarPines(p.grupoId);
   const op = ui.qrOp || (ui.qrOp={pin:true,barajar:true});
   let interactiva;
   if (p.interactiva) {
@@ -523,6 +517,7 @@ async function abrirPruebaQR(id) {
     grupo: nombreGrupoId(p.grupoId), requierePin: op.pin, barajar: op.barajar, mostrarNota: op.nota, minutos: op.tiempo ? +p.tiempo || 0 : 0, previas,
   });
   if (!r.ok) return aviso('No se pudo abrir: ' + r.error, 'error');
+  if (p.listadoAula) tocarPrueba(p);
   const est = await api.qrEstado();
   sesionQR = { pruebaId: id, codigo: r.codigo, urls: r.urls, ips:r.ips, red:0, codigosQR:r.codigosQR, qr: r.qr, fin: r.fin, abierta: true, alumnos: Object.fromEntries((est.alumnos || []).map((x) => [x.alumnoId, x])) };
   render();
@@ -546,11 +541,15 @@ function qrGrande() {
   d.requestFullscreen?.().catch(() => {});
 }
 async function cerrarPruebaQR() {
+  const p=porId(S.pruebas,sesionQR.pruebaId);
+  if (p.interactiva) return transicionAula(p,null);
   if (!(await confirmar('Al cerrar, los celulares envían lo que tengan respondido y ya no se puede responder. ¿Cerrar la prueba?', { boton: 'Cerrar prueba' }))) return;
   await api.qrCerrar(); sesionQR.abierta = false; render();
 }
 async function reabrirPruebaQR(min) { const r = await api.qrReabrir(min); sesionQR.abierta = true; if (r?.fin) sesionQR.fin = r.fin; render(); }
 async function terminarQR() {
+  const p=porId(S.pruebas,sesionQR?.pruebaId);
+  if (sesionQR?.abierta && p?.interactiva && !await transicionAula(p,null)) return;
   if (sesionQR?.abierta && !(await confirmar('La prueba sigue abierta. Si terminas, los estudiantes que no han entregado ya no podrán enviar sus respuestas. ¿Terminar?', { boton: 'Terminar' }))) return;
   await api.qrDetener(); sesionQR = null; render();
 }

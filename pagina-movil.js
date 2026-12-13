@@ -1,7 +1,8 @@
 // Página que abren los estudiantes en el celular (se sirve desde el computador del docente)
 const participar = require('./src/participar');
 const { recorridoActividad, respuestaCompleta } = require('./src/actividad-motor');
-function paginaMovil() {
+function paginaMovil(ejemplo = null) {
+  const previa = JSON.stringify(ejemplo).replaceAll('<', '\\u003c');
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prueba</title>
@@ -43,6 +44,7 @@ select{width:100%;margin:6px 0 16px;padding:12px;font:inherit;border:1px solid #
 <script>
 ${recorridoActividad.toString()}
 ${respuestaCompleta.toString()}
+const previa = ${previa};
 const actividad = (${participar.toString()})();
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,21 +53,37 @@ let info = null, datos = null, actual = 0, alumnoId = '', desfase = 0, pendiente
 const LETRAS = ['A','B','C','D','E','F'];
 function aviso(t, ms = 3000) { const a = $('#aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); if (ms) aviso.t = setTimeout(() => { a.style.display = 'none'; }, ms); }
 async function api(ruta, cuerpo) {
-  const r = await fetch(ruta, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : {});
+  if (previa) return {ok:true,abierta:true,ahora:Date.now()};
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+  const r = await fetch(ruta, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal:ctl.signal } : {signal:ctl.signal});
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || 'Error de conexión'), { codigo: r.status });
   return d;
+  } finally { clearTimeout(t); }
 }
-function guardarLocal() { try { localStorage.setItem('prueba-' + codigo, JSON.stringify({ alumnoId, pin: window._pin || '' })); } catch (e) {} }
-function leerLocal() { try { return JSON.parse(localStorage.getItem('prueba-' + codigo) || 'null'); } catch (e) { return null; } }
+// El borrador dura solo en esta pestaña. Nunca se conserva el PIN.
+function guardarLocal() {
+  if (previa || !datos || entregando) return;
+  try { sessionStorage.setItem('prueba-'+codigo,JSON.stringify({alumnoId,token:datos.token,pendientes})); } catch (e) {}
+}
+function leerLocal() { try { return JSON.parse(sessionStorage.getItem('prueba-'+codigo)); } catch (e) { return null; } }
+function olvidarLocal() { try { sessionStorage.removeItem('prueba-'+codigo); } catch (e) {} }
 
 async function inicio() {
+  if (previa) {
+    datos=previa;
+    $('#titulo').textContent=datos.titulo;
+    return actividad.iniciar();
+  }
   if (!codigo) return pantallaCodigo();
+  try { localStorage.removeItem('prueba-'+codigo); } catch (e) {}
   try { info = await api('/api/info?c=' + encodeURIComponent(codigo)); }
   catch (e) { return pantallaCodigo(e.message); }
   $('#titulo').textContent = info.titulo || 'Prueba';
   const prev = leerLocal();
-  if (prev && prev.alumnoId) { alumnoId = prev.alumnoId; window._pin = prev.pin; return ingresar(true); }
+  if (prev && prev.token) { alumnoId = prev.alumnoId; return ingresar(true); }
   pantallaNombre();
 }
 function pantallaCodigo(error = '') {
@@ -75,6 +93,10 @@ function pantallaCodigo(error = '') {
 }
 function pantallaNombre(error = '') {
   if (!info.abierta) { $('#app').innerHTML = '<div class="tarjeta"><div class="grande">⏳</div><h1 style="text-align:center">La prueba aún no está abierta</h1></div>'; return; }
+  if (info.anonima) {
+    $('#app').innerHTML = '<div class="tarjeta"><h1>Encuesta anónima</h1><p>Responde sin escribir tu nombre ni datos que te identifiquen. Usa la misma pestaña hasta terminar.</p><div class="error">'+esc(error)+'</div><button class="primario" id="entrar" onclick="entrar()">Participar</button></div>';
+    return;
+  }
   $('#app').innerHTML = '<div class="tarjeta"><h1>¿Quién eres?</h1><input id="buscar" placeholder="Escribe tu nombre para buscar" oninput="filtrar()"><p></p><div class="lista" id="lista"></div>' +
     (info.requierePin ? '<p class="ayuda">Tu PIN es el número de 4 cifras que te dio tu docente.</p><input id="pin" inputmode="numeric" maxlength="6" placeholder="PIN" style="text-align:center;letter-spacing:8px;font-size:24px">' : '') +
     '<div class="error" id="err">' + esc(error) + '</div><p></p><button class="primario" id="entrar" onclick="entrar()" disabled>Entrar</button></div>';
@@ -88,7 +110,10 @@ function filtrar() {
 async function entrar() { window._pin = $('#pin') ? $('#pin').value.trim() : ''; ingresar(false); }
 async function ingresar(silencioso) {
   try {
-    datos = await api('/api/ingresar', { c: codigo, alumnoId, pin: window._pin || '' });
+    const prev = leerLocal();
+    datos = await api('/api/ingresar', { c: codigo, alumnoId, pin: window._pin || '', reanudar:silencioso && prev && prev.token });
+    window._pin = '';
+    if (datos.interactiva && datos.reanudada && prev) pendientes=prev.pendientes || {};
     desfase = datos.ahora - Date.now();
     guardarLocal();
     $('#titulo').textContent = datos.titulo || 'Prueba';
@@ -98,8 +123,9 @@ async function ingresar(silencioso) {
     else pantallaInstrucciones();
     setInterval(revisarEstado, 5000); setInterval(reloj, 500); setInterval(reenviar, 4000);
   } catch (e) {
-    if (e.codigo === 409) { try { localStorage.removeItem('prueba-' + codigo); } catch (x) {} $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Ya entregaste esta prueba</h1></div>'; return; }
-    if (silencioso) { try { localStorage.removeItem('prueba-' + codigo); } catch (x) {} alumnoId = ''; return pantallaNombre(); }
+    if (e.codigo === 409) { olvidarLocal(); $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Ya entregaste esta prueba</h1></div>'; return; }
+    if (silencioso && !e.codigo) return pantallaCodigo('No hay conexión. Vuelve a intentarlo para recuperar tu sesión.');
+    if (silencioso && e.codigo === 401) { olvidarLocal(); alumnoId = ''; return pantallaNombre(); }
     pantallaNombre(e.message);
   }
 }
@@ -148,14 +174,23 @@ function revisar() {
     '<p class="ayuda">Después de entregar ya no podrás cambiar tus respuestas.</p><button class="primario" onclick="entregar()">Entregar</button><p></p><button class="sec" style="width:100%" onclick="ir(' + (faltan.length ? faltan[0] - 1 : 0) + ')">Volver a revisar</button></div>';
 }
 async function entregar(automatico) {
-  if (entregando) return; entregando = true;
+  if (entregando) return;
+  if (previa) { $('#app').innerHTML='<div class="tarjeta"><h1>Fin de la vista previa</h1><p>Sin registros ni notas.</p></div>'; return; }
+  const cartel=$('#pausa');
+  if (cartel) cartel.remove();
+  $('#app').inert=false;
+  if (datos.interactiva && Object.keys(pendientes).length) {
+    aviso('Quedan respuestas sin confirmar. Mantén la pestaña abierta y avisa a tu docente.',0);
+    return;
+  }
+  entregando = true;
   clearTimeout(tEsc);
   const q = datos.preguntas[actual];
   if (!datos.interactiva && q && q.tipo === 'abierta' && $('#txt')) pendientes[q.id] = $('#txt').value;
   if (!datos.interactiva) for (const [qid, v] of Object.entries(pendientes)) { try { await api('/api/responder', { token: datos.token, qid, valor: v }); delete pendientes[qid]; } catch (e) {} }
   try {
     const r = await api('/api/entregar', { token: datos.token });
-    try { localStorage.removeItem('prueba-' + codigo); } catch (e) {}
+    olvidarLocal();
     const res = r.resultado;
     $('#reloj').hidden = true;
     $('#app').innerHTML = '<div class="tarjeta"><div class="grande">🎉</div><h1 style="text-align:center">¡Prueba entregada!</h1>' + (automatico ? '<p class="ayuda" style="text-align:center">' + esc(automatico) + '</p>' : '') +
@@ -163,18 +198,26 @@ async function entregar(automatico) {
       '<p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>';
   } catch (e) {
     entregando = false;
-    if (e.codigo === 409 && e.message.includes('Ya entregaste')) { entregando = true; try { localStorage.removeItem('prueba-' + codigo); } catch (x) {} $('#reloj').hidden = true; $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Prueba entregada</h1><p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>'; return; }
+    if (e.codigo === 409 && e.message.includes('Ya entregaste')) { entregando = true; olvidarLocal(); $('#reloj').hidden = true; $('#app').innerHTML = '<div class="tarjeta"><div class="grande">✅</div><h1 style="text-align:center">Prueba entregada</h1><p class="ayuda" style="text-align:center">Ya puedes cerrar esta página.</p></div>'; return; }
     aviso('No se pudo entregar: ' + e.message + '. Intenta de nuevo.', 5000);
   }
 }
 function cerrada() { if (!entregando) entregar('El docente cerró la prueba: se enviaron las respuestas que tenías.'); }
 async function revisarEstado() {
-  if (!datos || entregando) return;
-  try { const e = await api('/api/estado', { token: datos.token, paso:datos.paso }); if (datos.vivo && e.abierta && !e.entregado) actividad.avanzar(e); datos.fin = e.fin; desfase = e.ahora - Date.now(); if (e.entregado) return entregar('Ya estaba entregada.'); if (!e.abierta) cerrada(); }
-  catch (e) { if (e.codigo === 401) aviso(e.message, 0); }
+  if (!datos || entregando || revisarEstado.ocupado || previa) return;
+  revisarEstado.ocupado=true;
+  try {
+    const e = await api('/api/estado', { token: datos.token, paso:datos.paso });
+    if (datos.interactiva && e.abierta && !e.entregado) await actividad.avanzar(e);
+    datos.fin = e.fin; desfase = e.ahora - Date.now();
+    if (e.entregado) return entregar('Ya estaba entregada.');
+    if (!e.abierta) cerrada();
+  }
+  catch (e) { if (e.codigo === 401) aviso(e.message, 0); else if (!e.codigo) aviso('Sin conexión. Intentando reconectar…'); }
+  finally { revisarEstado.ocupado=false; }
 }
 function reloj() {
-  if (!datos || !datos.fin || entregando) return;
+  if (!datos || datos.pausa || !datos.fin || entregando) return;
   const s = Math.max(0, Math.round((datos.fin - (Date.now() + desfase)) / 1000));
   const r = $('#reloj'); r.hidden = false; r.textContent = '⏱ ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   r.className = s <= 60 ? 'poco' : '';

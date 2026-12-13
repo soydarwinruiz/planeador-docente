@@ -66,7 +66,11 @@ function editorActividad(p) {
     <button class="btn" onclick="azarActividad('${p.id}')">Pregunta aleatoria</button>
     <button class="btn ia" onclick="dialogoIAPrueba('${p.id}')">Sugerir con IA</button></div></fieldset>
     ${bloqueada ? `<div class="tarjeta fila">Actividad protegida para conservar las respuestas. <button class="btn" onclick="duplicarPrueba('${p.id}',true)">Crear copia editable</button></div>` : ''}
-    ${p.formato === 'encuesta' ? '<p class="ayuda">Encuesta identificada. Todas las preguntas se recogen sin nota.</p>' : ''}
+    <div class="fila">
+      <button class="btn" ${p.preguntas.length?'':'disabled'} onclick="previaActividad('${p.id}')">Vista previa como estudiante</button>
+      ${p.formato==='encuesta'?`<label><input type="checkbox" ${bloqueada?'disabled':''} ${p.anonima?'checked':''} onchange="anonimatoEncuesta('${p.id}',this.checked)"> Encuesta anónima</label>
+        <p class="ayuda">${p.anonima?'Sin nombres ni PIN. Un cupo por pestaña, hasta completar el tamaño del grupo. Evita pedir datos personales.':'Encuesta identificada.'} Sin calificaciones.</p>`:''}
+    </div>
     ${p.preguntas.map((q,i) => `<div class="tarjeta act-fila"><div><span class="chip">${esc(TIPOS_AULA[q.tipo])}</span> <small>${puntosAula(p,q) ? puntosAula(p,q)+' pt' : 'Sin nota'}</small>
       <h3>${i+1}. ${esc(q.enunciado)}</h3><small>${esc([q.competencia,q.dba,q.evidencia].filter(Boolean).join(' · '))}</small></div>
       ${bloqueada ? '' : `<div class="fila"><button class="btn pequeno" onclick="editarItemAula('${p.id}','${q.tipo}',${i})">Editar</button>
@@ -108,7 +112,7 @@ function editarItemAula(pid,tipo,i=-1,original=null) {
   const plan = porId(S.planeaciones,p.planeacionId);
   const instrucciones = {orden:'Escribe los elementos en el orden correcto. Se mostrarán mezclados.',secuencia:'Escribe los pasos en el orden correcto. Se mostrarán mezclados.',
     pares:'Escribe cada concepto con su pareja. Las opciones aparecerán mezcladas.',decision:'Selecciona a dónde lleva cada respuesta. Para crear saltos, agrega primero las preguntas de destino.',
-    varias:'Marca todas las respuestas correctas. Se requiere el conjunto exacto.', zona:'Sube una imagen y toca el centro de la zona correcta.',
+    varias:'Marca todas las respuestas correctas. Por defecto se requiere el conjunto exacto.', zona:'Sube una imagen y toca el centro de la zona correcta.',
     co:'Cada participante valora al siguiente en el listado del grupo. El último valora al primero.',
     huecos:'Usa tres guiones bajos (___) por espacio, por ejemplo «El agua se congela a ___ grados». Escribe una línea de respuestas por espacio. Separa alternativas con |.'};
   abrirModal(`<h2>${esc(TIPOS_AULA[tipo])}</h2><div class="act-form">
@@ -121,6 +125,8 @@ function editarItemAula(pid,tipo,i=-1,original=null) {
     ${['huecos','corta','abierta'].includes(tipo) ? `<label>${tipo==='abierta'?'Respuesta esperada o criterios':tipo==='corta'?'Respuestas aceptadas, separadas por |. Vacío para revisión manual':'Soluciones'}<textarea id="it-respuesta" rows="2">${esc(q.respuesta)}</textarea></label>` : ''}
     ${!informativa && ['abierta','corta'].includes(tipo) ? `<label>Instrumento para la revisión<select id="it-rubricaId">${opcionesInstrumentos(q.rubricaId || plan?.rubricaIds?.[0],'Solo puntaje')}</select></label>` : ''}
     ${informativa ? '<p class="ayuda">Esta pregunta no genera nota.</p>' : entrada('puntos','Puntos · 0 para recoger información sin calificar','',true)}
+    ${!informativa && ['pares','huecos','orden','secuencia','varias'].includes(tipo) ? `<label><input type="checkbox" id="it-parcial" ${q.parcial?'checked':''}> Dar puntaje parcial</label>
+      <small>${tipo==='varias'?'Cada error resta un acierto. El mínimo es cero.':'Se cuenta cada espacio o posición correcta.'}</small>` : ''}
     <details><summary>Contexto y referentes curriculares</summary>
       ${entrada('contexto','Contexto o lectura')}${entrada('competencia','Competencia',plan?.competencias)}${entrada('dba','DBA',plan?.dba)}${entrada('evidencia','Evidencia',plan?.evidencias)}
       ${plan ? `<button class="btn pequeno" id="it-plan">Traer referentes de la planeación</button>` : ''}</details>
@@ -134,7 +140,7 @@ function editarItemAula(pid,tipo,i=-1,original=null) {
   document.getElementById('it-guardar').onclick = () => {
     if (q.cargando) return aviso('Espera a que termine de cargar la imagen.');
     for (const el of document.querySelectorAll('#modal .act-form [id^="it-"]')) {
-      if (['INPUT','SELECT','TEXTAREA'].includes(el.tagName)) q[el.id.slice(3)] = el.type==='number' ? (el.value===''?NaN:+el.value) : el.value.trim();
+      if (['INPUT','SELECT','TEXTAREA'].includes(el.tagName)) q[el.id.slice(3)] = el.type==='checkbox' ? el.checked : el.type==='number' ? (el.value===''?NaN:+el.value) : el.value.trim();
     }
     if (informativa) q.puntos = 0;
     const error = validarItemAula(p,q,i<0?p.preguntas.length:i);
@@ -233,15 +239,45 @@ function publicaActividad(q) {
     opciones:['orden','secuencia'].includes(tipo)?desordenar(q.opciones):q.opciones,
     pares:tipo==='pares'?desordenar(q.pares):undefined };
 }
+async function previaActividad(id) {
+  const p=porId(S.pruebas,id);
+  const html=await api.qrPrevia({titulo:p.titulo,instrucciones:p.instrucciones,interactiva:true,
+    nombre:'Estudiante',par:'Compañero de ejemplo',respuestas:{},preguntas:p.preguntas.map(publicaActividad)});
+  abrirModal(`<h2>Vista previa como estudiante</h2>
+    <p class="ayuda">Recorre la actividad a tu ritmo. No se guardan respuestas.</p>
+    <iframe title="Vista previa" sandbox="allow-scripts" style="width:100%;height:58vh;border:0"></iframe>
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`);
+  document.querySelector('#modal iframe').srcdoc=html;
+}
+function anonimatoEncuesta(id,activo) {
+  const p=porId(S.pruebas,id);
+  if (!puedeEditarPreguntas(p) || p.formato!=='encuesta') return;
+  p.anonima=activo;
+  if (activo && p.modalidad==='equipos') p.modalidad='individual';
+  if (activo) { delete p.equipos; delete p.paresActividad; }
+  delete p.listadoAula;
+  tocarPrueba(p); render();
+}
+// La identidad de la entrega se conserva aunque cambie la matrícula o el orden de la lista.
 function participantesAula(p) {
+  if ((p.anonima || p.modalidad==='equipos') && p.listadoAula && pruebaProtegida(p)) return p.listadoAula;
   const grupo=alumnosDe(p.grupoId);
+  if (p.anonima) return grupo.map((_,i)=>({id:uid(),nombres:'Participante',apellidos:'',anonimo:true}));
   if (p.modalidad!=='equipos') return grupo;
   return (p.equipos||[]).map((ids,i)=>{
-    const miembros=ids.map(id=>porId(grupo,id)).filter(Boolean);
+    const historico=!!p.registros && Object.keys(p.registros).length>0;
+    const miembros=ids.map(id=>porId(historico?S.alumnos:grupo,id) ||
+      (historico?{id,nombres:'Retirado',apellidos:''}:null)).filter(Boolean);
     if (!miembros.length) return null;
-    return {...miembros[0],equipo:`Equipo ${i+1}`, miembros};
+    const id=ids.find(id=>p.registros?.[id]) || miembros[0].id;
+    return {id,equipo:`Equipo ${i+1}`, miembros};
   }).filter(Boolean);
 }
+function listadoSesionAula(p,lista) {
+  const identidad=({id,nombres,apellidos})=>({id,nombres,apellidos});
+  return lista.map(a=>a.equipo ? {id:a.id,equipo:a.equipo,miembros:a.miembros.map(identidad)} : identidad(a));
+}
+function pinParticipante(a) { return porId(S.alumnos,a.miembros?.[0]?.id || a.id)?.pin; }
 function nombreParticipante(a) { return a.equipo || nombreAlumno(a); }
 function asignarEquipos(pid) {
   const p=porId(S.pruebas,pid);
@@ -261,7 +297,7 @@ function asignarEquipos(pid) {
 function opcionesSesionAula(p) {
   const equipos=p.modalidad==='equipos';
   return `<div class="tarjeta"><label>Modalidad<select ${pruebaProtegida(p)?'disabled':''} onchange="cambiarPrueba('${p.id}','modalidad',this.value);render()">
-    ${opcionesAula({individual:'Individual · a su ritmo',vivo:'En vivo · el docente dirige',equipos:'Por equipos · una entrega compartida'},p.modalidad)}</select></label>
+    ${opcionesAula({individual:'Individual · a su ritmo',vivo:'En vivo · el docente dirige',...(!p.anonima?{equipos:'Por equipos · una entrega compartida'}:{})},p.modalidad)}</select></label>
     ${equipos ? `<button class="btn" ${pruebaProtegida(p)?'disabled':''} onclick="asignarEquipos('${p.id}')">Organizar equipos</button>
       ${participantesAula(p).map(a=>`<p><b>${a.equipo}</b> · ${esc(a.miembros.map(nombreAlumno).join(', '))}</p>`).join('')}`:''}
     ${p.modalidad==='vivo'?'<p>Avanza las preguntas desde el computador. Puedes proyectar los recuentos sin mostrar los nombres.</p>':''}
@@ -269,11 +305,12 @@ function opcionesSesionAula(p) {
 }
 function datosSesionAula(p,op) {
   const al=participantesAula(p), vivo=p.modalidad==='vivo';
-  if (p.modalidad==='equipos' && al.flatMap(a=>a.miembros).length!==alumnosDe(p.grupoId).length)
+  if (p.modalidad==='equipos' && !pruebaProtegida(p) && al.flatMap(a=>a.miembros).length!==alumnosDe(p.grupoId).length)
     throw Error('Organiza los equipos para incluir a todos los estudiantes del grupo.');
   if (!p.preguntas.length) throw Error('Primero agrega preguntas.');
   const co=p.preguntas.some(q=>q.tipo==='co');
   if (!al.length) throw Error('Asigna participantes antes de abrir la actividad.');
+  if (p.anonima && (co || p.modalidad==='equipos' || p.formato!=='encuesta')) throw Error('La encuesta anónima requiere participación sin equipos ni coevaluación.');
   if (co && (p.modalidad==='equipos' || al.length<2)) throw Error('Para coevaluar se necesitan dos o más participantes individuales.');
   if (vivo && p.preguntas.some(q=>q.tipo==='decision')) throw Error('Los caminos individuales requieren modalidad individual o por equipos.');
   const preguntas=p.preguntas.map((q,i)=>{
@@ -286,8 +323,12 @@ function datosSesionAula(p,op) {
     const r=p.registros?.[a.id];
     if (r) previas[a.id]={respuestas:r.valores,entregado:r.entregado,salidas:r.salidas};
     if (co) (p.paresActividad ||= {})[a.id] ||= al[(i+1)%al.length].id;
-    return {id:a.id,nombre:nombreParticipante(a),pin:a.pin,par:co?nombreAlumno(porId(S.alumnos,p.paresActividad[a.id]) || al[(i+1)%al.length]):''};
+    const pin=p.anonima?undefined:pinParticipante(a);
+    if (!p.anonima && op.pin && !pin && !r?.entregado) throw Error('Falta el PIN de un participante. Revisa la matrícula antes de reanudar.');
+    return {id:a.id,nombre:nombreParticipante(a),pin,par:co?nombreAlumno(porId(S.alumnos,p.paresActividad[a.id]) || al[(i+1)%al.length]):''};
   });
-  return { interactiva:true, vivo, paso:p.pasoVivo||0, prueba:{titulo:p.titulo,instrucciones:p.instrucciones,preguntas},
-    alumnos,grupo:nombreGrupoId(p.grupoId),requierePin:op.pin,barajar:false,minutos:op.tiempo ? +p.tiempo||45:0,previas };
+  if (p.modalidad==='equipos' || p.anonima) p.listadoAula=listadoSesionAula(p,al);
+  else delete p.listadoAula;
+  return { interactiva:true, anonima:!!p.anonima, vivo, paso:p.pasoVivo||0, prueba:{titulo:p.titulo,instrucciones:p.instrucciones,preguntas},
+    alumnos,grupo:nombreGrupoId(p.grupoId),requierePin:!p.anonima && op.pin,barajar:false,minutos:op.tiempo ? +p.tiempo||45:0,previas };
 }

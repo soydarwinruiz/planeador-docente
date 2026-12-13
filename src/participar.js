@@ -6,7 +6,15 @@ function participar() {
     datos.preguntas = datos.vivo ? [datos.pregunta] : recorridoActividad(todas, datos.respuestas);
     actual = Math.min(actual, datos.preguntas.length - 1);
   }
+  function estadoEnvio() {
+    if (previa) return 'Vista previa';
+    if (datos.vivo && Object.keys(pendientes).some(id=>id!==datos.pregunta.id))
+      return 'Falta enviar una respuesta anterior. Pide al docente que regrese a esa pregunta.';
+    if (Object.keys(pendientes).length) return 'Pendiente de confirmación…';
+    return datos.respuestas[datos.preguntas[actual].id] != null ? 'Guardado' : 'Sin responder';
+  }
   function guardar(v, repintar) {
+    if (datos.pausa || entregando) return;
     const q = datos.preguntas[actual];
     if (v === '') delete datos.respuestas[q.id]; else datos.respuestas[q.id] = v;
     if (q.tipo === 'decision') {
@@ -15,7 +23,7 @@ function participar() {
         if (!datos.preguntas.some(x => x.id === k)) { delete datos.respuestas[k]; delete pendientes[k]; }
       }
     }
-    pendientes[q.id] = v;
+    pendientes[q.id] = v; guardarLocal();
     if ($('#guardado')) $('#guardado').textContent = 'Guardando…';
     clearTimeout(guardar.temporizador);
     if (repintar) { sincronizar(); mostrar(); }
@@ -24,21 +32,21 @@ function participar() {
   function sincronizar() {
     cola = cola.then(async () => {
       for (const [qid, valor] of Object.entries(pendientes)) {
-        if (pendientes[qid] !== valor) continue;
+        if (pendientes[qid] !== valor || (datos.vivo && qid!==datos.pregunta.id)) continue;
         try {
           await api('/api/responder', { token: datos.token, qid, valor });
-          if (pendientes[qid] === valor) delete pendientes[qid];
+          if (pendientes[qid] === valor) { delete pendientes[qid]; guardarLocal(); }
         } catch (e) {
-          if (e.codigo === 409) { delete pendientes[qid]; aviso(e.message); }
+          if (e.codigo === 409) aviso(e.message+' Hay una respuesta sin confirmar.');
           else { aviso(e.codigo ? e.message : 'Sin conexión. Reintentando guardar…'); break; }
         }
       }
-      if ($('#guardado')) $('#guardado').textContent = Object.keys(pendientes).length ? 'Guardando…' : 'Guardado';
+      if ($('#guardado')) $('#guardado').textContent = estadoEnvio();
     });
     return cola;
   }
   async function finalizar() {
-    if (cerrando) return;
+    if (cerrando || datos.pausa || entregando) return;
     cerrando = true;
     await sincronizar();
     if (Object.keys(pendientes).length) {
@@ -77,7 +85,7 @@ function participar() {
     const v = datos.respuestas[q.id];
     const n = datos.vivo ? datos.paso : actual;
     const fin = n === (datos.vivo ? datos.cantidad : datos.preguntas.length)-1;
-    $('#app').innerHTML = `<div class="tarjeta"><div class="ayuda">${datos.vivo ? 'En vivo · ' : ''}Pregunta ${n+1} · <span id="guardado" role="status">${Object.keys(pendientes).length ? 'Guardando…' : 'Guardado'}</span></div>
+    $('#app').innerHTML = `<div class="tarjeta"><div class="ayuda">${datos.vivo ? 'En vivo · ' : ''}Pregunta ${n+1} · <span id="guardado" role="status">${estadoEnvio()}</span></div>
       ${q.contexto ? `<p class="contexto">${esc(q.contexto)}</p>` : ''}
       ${q.tipo === 'co' ? `<p>Valora a <b>${esc(datos.par)}</b></p>` : ''}
       <p class="enunciado">${q.tipo === 'huecos' ? 'Completa los espacios' : esc(q.enunciado)}</p>
@@ -96,19 +104,44 @@ function participar() {
   return {
     iniciar() {
       todas = datos.preguntas;
+      for (const [id,v] of Object.entries(pendientes)) {
+        if (v==='') delete datos.respuestas[id]; else datos.respuestas[id]=v;
+      }
       ruta();
       if (datos.vivo || Object.keys(datos.respuestas).length) mostrar();
       else pantallaInstrucciones();
-      setInterval(revisarEstado, datos.vivo ? 1500 : 5000);
+      if (previa) return;
+      if (datos.pausa) this.avanzar(datos);
+      else if (Object.keys(pendientes).length) sincronizar();
+      setInterval(revisarEstado, datos.vivo ? 900 : 1600);
       setInterval(reloj,500);
       setInterval(() => { if (!entregando && Object.keys(pendientes).length) sincronizar(); },3000);
     },
-    avanzar(e) {
+    async avanzar(e) {
+      datos.pausa=e.pausa;
+      $('#app').inert=!!e.pausa;
+      let cartel=$('#pausa');
+      if (e.pausa && !cartel) {
+        cartel=document.createElement('div');
+        cartel.id='pausa'; cartel.className='tarjeta'; cartel.setAttribute('role','status');
+        cartel.style.cssText='position:sticky;top:0;z-index:10';
+        cartel.textContent='En pausa · Confirmando tus respuestas…';
+        $('#app').before(cartel);
+      } else if (!e.pausa && cartel) cartel.remove();
       if (e.pregunta && e.paso !== datos.paso) {
-        sincronizar();
         datos.paso = e.paso; datos.pregunta = e.pregunta;
         ruta(); mostrar(); window.scrollTo(0,0);
       }
+      if (e.pausa && datos.confirmada!==e.pausa) {
+        await sincronizar();
+        if (Object.keys(pendientes).length) {
+          cartel.textContent=estadoEnvio();
+          return;
+        }
+        await api('/api/confirmar',{token:datos.token,pausa:e.pausa});
+        datos.confirmada=e.pausa;
+        cartel.textContent='En pausa · El computador recibió tus respuestas.';
+      } else if (!e.pausa && Object.keys(pendientes).length) sincronizar();
     },
     guardar, mostrar, finalizar, revisar:revisarActividad,
     ir(d) { sincronizar(); actual = Math.max(0, Math.min(datos.preguntas.length-1, actual + d)); mostrar(); window.scrollTo(0,0); },

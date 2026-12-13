@@ -61,5 +61,12 @@
     "Aplica la actividad al ritmo de cada estudiante, dirige las preguntas en vivo o registra una entrega por equipo.",
     "Revisa respuestas abiertas con instrumentos e IA opcional. Envía notas completas a la planilla y exporta informes a Word.",
     "Crea actividades desde la planeación e incorpora los resultados y los temas por reforzar al cierre de clase."
+  ],
+  "2.6.1": [
+    "En vivo puedes pausar la actividad y ver la participación. Al avanzar o cerrar, Tiza espera la confirmación de los dispositivos y te avisa si falta alguien.",
+    "Si se corta la conexión, mantén abierta la pestaña del estudiante. La actividad interactiva reintenta enviar las respuestas y recupera los borradores al recargar.",
+    "Antes de enviar notas a la planilla, revisa los cambios. Por defecto se completan las casillas vacías. Los equipos conservan su entrega aunque cambie el grupo.",
+    "Prueba las actividades como estudiante, activa el puntaje parcial por pregunta o crea una encuesta anónima sin PIN.",
+    "Desde Resultados puedes llevar los aprendizajes por reforzar a una planeación nueva o existente. La IA local procesa instrucciones más breves y avisa si deja de responder."
   ]
 }

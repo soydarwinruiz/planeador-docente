@@ -48,10 +48,10 @@ const registroDe = (dir) => leerBD(dir).registro;
 // Con tildes, ñ y espacios, como la carpeta de un usuario de Windows llamado "José Muñoz"
 const nuevaCarpeta = () => fs.mkdtempSync(path.join(os.tmpdir(), 'Tiza prueba José Muñoz-'));
 
-async function prueba(nombre, fn) {
+async function prueba(nombre, fn, segundos = 120) {
   const t0 = Date.now();
   let reloj;
-  try { await Promise.race([fn(), new Promise((_, mal) => reloj = setTimeout(() => mal(new Error('La prueba tardó más de 120 s')), 120000))]); console.log(`✓ ${nombre} (${Date.now() - t0} ms)`); } catch (e) { estado.fallas++; if (process.env.GITHUB_ACTIONS) console.error('::error::' + nombre + ' — ' + String(e.message).split('\n').slice(0,5).join(' ')); console.error(`✗ ${nombre}\n  ${e.stack || e}`); } finally { clearTimeout(reloj); }
+  try { await Promise.race([fn(), new Promise((_, mal) => reloj = setTimeout(() => mal(new Error(`La prueba tardó más de ${segundos} s`)), segundos*1000))]); console.log(`✓ ${nombre} (${Date.now() - t0} ms)`); } catch (e) { estado.fallas++; if (process.env.GITHUB_ACTIONS) console.error('::error::' + nombre + ' — ' + String(e.message).split('\n').slice(0,5).join(' ')); console.error(`✗ ${nombre}\n  ${e.stack || e}`); } finally { clearTimeout(reloj); }
 }
 
 async function sembrar(w) {

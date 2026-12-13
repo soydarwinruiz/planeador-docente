@@ -53,6 +53,10 @@ function caso(nombre, comprobar) {
       const antes = [nota('act1','al0'), resultadoAlumno(p, 'al0').pendientes, analisisPrueba(p).res.length];
       ponerPuntosAbierta(p.id, 'al0', 'texto', '0');
       enviarNotasPrueba(p.id, p.periodoId);
+      const btn=document.getElementById('act-aplicar');
+      if (!btn.disabled || nota('act1','al0')!==3) throw Error('El reemplazo debe ser explícito');
+      document.getElementById('act-reemplazar').click();
+      btn.click();
       return [...antes, nota('act1','al0'), analisisPrueba(p).res.length];
     });
     assert.deepStrictEqual(r, [3, 1, 0, 2.5, 1]);

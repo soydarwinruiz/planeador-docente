@@ -214,11 +214,21 @@ async function llamarGemini({ clave, modelo }, sistema, prompt, imagenes = []) {
 // llama.cpp envía eventos SSE. Solo se muestra el avance del texto de respuesta.
 async function generarLocal(url, sistema, prompt, signal, informar) {
   const limite = AbortSignal.timeout(900000);
-  const cancelar = signal ? AbortSignal.any([signal, limite]) : limite;
+  // El límite de inactividad se renueva solo cuando llega texto útil.
+  const inactivo = new AbortController();
+  const cancelar = AbortSignal.any([signal,limite,inactivo.signal].filter(Boolean));
+  const inicio = Date.now();
+  let ultimoTexto = 0;
+  const vigilar = setInterval(() => {
+    const segundos = Math.floor((Date.now()-(ultimoTexto || inicio))/1000);
+    if (segundos >= (ultimoTexto ? 90 : 150)) inactivo.abort();
+    else if (segundos >= 15) informar(ultimoTexto ? `Sin texto nuevo durante ${segundos} s · esperando al modelo` :
+      `Procesando la solicitud · ${segundos} s sin recibir el primer texto. Si tarda demasiado, prueba con menos campos.`);
+  }, 3000);
   try {
     const respuesta = await fetch(url + '/chat/completions', {
       method: 'POST', signal: cancelar, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'local', stream: true, response_format: { type: 'json_object' },
+      body: JSON.stringify({ model: 'local', stream: true, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}, temperature:0.3, response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }] }),
     });
     if (!respuesta.ok) throw new ErrorIA('El motor local rechazó la solicitud (HTTP ' + respuesta.status + '). ' + (await respuesta.text()).slice(0, 400));
@@ -243,6 +253,7 @@ async function generarLocal(url, sistema, prompt, signal, informar) {
           const eleccion = evento.choices?.[0];
           if (eleccion?.finish_reason === 'length') throw new ErrorIA(RESPUESTA_LARGA);
           if (eleccion?.delta?.content) {
+            ultimoTexto=Date.now();
             texto += eleccion.delta.content;
             if (Date.now() - ultimoAviso >= 500) {
               informar('Generando la respuesta · ' + texto.length + ' caracteres');
@@ -255,10 +266,11 @@ async function generarLocal(url, sistema, prompt, signal, informar) {
     } finally { await lector.cancel().catch(() => {}); }
   } catch (e) {
     if (signal?.aborted) throw new ErrorIA('Solicitud cancelada.');
+    if (inactivo.signal.aborted) throw new ErrorIA((ultimoTexto ? 'El modelo dejó de generar texto durante 90 segundos.' : 'El motor cargó, pero no produjo texto en 150 segundos.') + ' Prueba con menos campos o con el modelo ligero. Puedes volver a intentarlo.');
     if (limite.aborted) throw new ErrorIA('El motor local agotó el tiempo de respuesta. Prueba con menos campos o con el modelo ligero.');
     if (e instanceof ErrorIA) throw e;
     throw new ErrorIA('No se pudo leer la respuesta del motor local: ' + e.message);
-  }
+  } finally { clearInterval(vigilar); }
 }
 
 async function llamarModelo(ia, sistema, prompt, imagenes = [], { signal, informar = () => {} } = {}) {
@@ -281,12 +293,12 @@ async function llamarModelo(ia, sistema, prompt, imagenes = [], { signal, inform
   return llamarCompatibleOpenAI(cfg, sistema, prompt, imagenes);
 }
 
-function promptClase(contexto, campos, numSesiones) {
+function promptClase(contexto, campos, numSesiones, local) {
   const sesionesTxt = numSesiones > 0
     ? `- "sesiones": un arreglo de exactamente ${numSesiones} objetos, cada uno con "titulo" y los momentos "exploracion", "estructuracion", "practica", "transferencia", "valoracion" (acciones concretas con tiempos aproximados y preguntas orientadoras) y sus mediaciones "exploracionMed", "estructuracionMed", "practicaMed", "transferenciaMed", "valoracionMed" (recursos o materiales didácticos de cada momento).`
     : '';
   const otros = campos.filter((c) => c !== 'criterios');
-  return `Datos de la planeación:
+  const base = `Datos de la planeación:
 ${contexto}
 
 Genera un borrador para estos campos: ${[...otros, ...(campos.includes('criterios') ? ['criterios'] : []), ...(numSesiones ? ['sesiones'] : [])].join(', ')}.
@@ -306,6 +318,12 @@ Devuelve un JSON con solo esas claves (los valores de texto pueden usar saltos d
 - "bibliografia": bibliografía o cibergrafía (solo fuentes que existan con certeza).
 - "criterios": arreglo de 3 a 4 objetos con "criterio", "superior", "alto", "basico", "bajo" (descriptor observable de cada nivel de desempeño).
 ${sesionesTxt}`;
+  if (!local) return base;
+  // Compactar las instrucciones de salida sin recortar lo escrito por el docente.
+  const desde=base.lastIndexOf('\n- "componentes":');
+  const claves=numSesiones?[...campos,'sesiones']:campos;
+  return base.slice(0,desde)+'\n'+base.slice(desde).split('\n')
+    .filter(linea=>claves.some(c=>linea.split(':')[0].includes('"'+c+'"'))).join('\n');
 }
 
 async function sugerirConIA({ ia, contexto, campos = [], numSesiones = 0, tarea = 'clase', numItems = 3, imagenes = [] }, opciones) {
@@ -353,9 +371,10 @@ ${contexto}
 Cada pregunta de selección múltiple con única respuesta debe tener: un "contexto" (situación, texto corto, tabla descrita en texto o caso; puede repetirse exactamente igual en varias preguntas si comparten el mismo contexto), un "enunciado" claro, 4 "opciones" plausibles sin "todas/ninguna de las anteriores", la letra "correcta" (A, B, C o D, variando la posición), la "competencia" o evidencia que evalúa y una "explicacion" breve de por qué es correcta y por qué fallan los distractores.
 Las preguntas abiertas tienen "contexto", "enunciado" y "respuesta" (respuesta esperada o criterios de calificación).
 Devuelve un JSON: {"instrucciones": "instrucciones para el estudiante", "preguntas": [{"tipo": "multiple" o "abierta", "contexto": "", "enunciado": "", "opciones": ["", "", "", ""], "correcta": "A", "competencia": "", "explicacion": "", "respuesta": ""}]}`
-    : promptClase(contexto, campos, numSesiones);
+    : promptClase(contexto, campos, numSesiones, ia.proveedor==='local');
   try {
-    const texto = await llamarModelo(ia, SISTEMA, prompt, imagenes, opciones);
+    const sistema=ia.proveedor==='local' && tarea==='prueba' ? 'Devuelve solo JSON.' : SISTEMA;
+    const texto = await llamarModelo(ia, sistema, prompt, imagenes, opciones);
     return { ok: true, datos: extraerJSON(texto) };
   } catch (e) {
     if (e instanceof ErrorIA) return { ok: false, error: e.message };

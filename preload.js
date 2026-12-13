@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld('api', {
   adjuntarRecursoClase: (datos) => ipcRenderer.invoke('recursos:adjuntar', datos),
   abrirRecursoClase: (r) => ipcRenderer.invoke('recursos:abrir', r),
   qrIniciar: (d) => ipcRenderer.invoke('qr:iniciar', d),
+  qrPrevia: ejemplo => ipcRenderer.invoke('qr:previa', ejemplo),
+  qrPausa: (codigo,activar) => ipcRenderer.invoke('qr:pausa', codigo, activar),
   qrPaso: (codigo, paso) => ipcRenderer.invoke('qr:paso', codigo, paso),
   qrCerrar: () => ipcRenderer.invoke('qr:cerrar'),
   qrReabrir: (min) => ipcRenderer.invoke('qr:reabrir', min),

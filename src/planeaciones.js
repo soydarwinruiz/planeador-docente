@@ -195,6 +195,8 @@ function crearPlaneacion() {
   CAMPOS_TEXTO.forEach((c) => { p[c.k] = ''; });
   p.criterios = [];
   aplicarPlantilla(p, porId(S.plantillas, document.getElementById('m-plantilla').value) || S.config.plantillaBase);
+  const refuerzo=document.getElementById('m-titulo').dataset.refuerzo;
+  if (refuerzo) p.refuerzoActividad=refuerzo;
   S.planeaciones.push(p);
   const otros = [...document.querySelectorAll('.m-otro:checked')].map((x) => x.value);
   p.vinculadas = otros.length ? [] : undefined;
@@ -294,6 +296,8 @@ RENDERS.editor = ({ id }) => {
     </details>`).join('')}
     ${permiteEditarFormato(p) ? `<button class="btn" onclick="editarEstructuraLibrePlan('${p.id}')">Personalizar formato</button>` : ''}` : ''}
   ${avisoPendienteEnPlan(p)}
+  ${p.refuerzoActividad!=null?`<div class="tarjeta"><label>Aprendizajes por reforzar
+    <textarea rows="3" oninput="cambiarPlan('${p.id}','refuerzoActividad',this.value)">${esc(p.refuerzoActividad)}</textarea></label></div>`:''}
   ${(S.pruebas || []).filter(a => a.planeacionId===p.id).map(a=>`<button class="btn pequeno" onclick="abrirActividad('${a.id}')">📋 ${esc(a.titulo||'Actividad vinculada')}</button>`).join('')}
   ${(S.fichas || []).filter(f => f.planeacionId === p.id).map(f => `<button class="btn pequeno" onclick="abrirFicha('${f.id}');ir('fichas')">🧩 ${esc(f.titulo || 'Ficha vinculada')}</button>`).join('')}
   ${incluyeSeccionBase(p,'pei') && S.config.peiOrientaciones?.trim() ? `${encabezadoSeccionPlan(p,'pei','Orientaciones del PEI')}<p style="white-space:pre-wrap">${esc(S.config.peiOrientaciones)}</p></details>` : ''}
@@ -679,6 +683,7 @@ async function ejecutarIA(id) {
   const g = porId(S.grupos, p.grupoId);
   const contexto = [
     contextoAulaIA(p),
+    p.refuerzoActividad ? 'Aprendizajes por reforzar según la evaluación anterior: '+p.refuerzoActividad : '',
     ...(p.seccionesLibres || []).flatMap(s => s.campos.filter(c => c.valor).map(c => s.nombre + ' · ' + c.nombre + ': ' + c.valor)),
     ...(p.camposPropios || []).filter(c => c.valor).map(c => c.nombre + ': ' + c.valor),
     contextoBancoIA(p.areaId, g?.grado || p.gradoOrigen, [p.titulo, p.objetivo, ...p.sesiones.map((s) => s.titulo)].join(' ')),

@@ -208,7 +208,7 @@ async function asegurar(signal, informar = () => {}) {
   signal?.throwIfAborted();
   informar('Iniciando el motor y cargando ' + MODELOS[e.modelo].nombre);
   const exe = rutaEjecutable();
-  const proc = spawn(exe, ['-m', path.join(ARCHIVOS(), MODELOS[e.modelo].archivo), '--host', '127.0.0.1', '--port', String(puerto), '-c', '8192', '--jinja', '--reasoning-budget', '0'],
+  const proc = spawn(exe, ['-m', path.join(ARCHIVOS(), MODELOS[e.modelo].archivo), '--host', '127.0.0.1', '--port', String(puerto), '-c', '8192', '--parallel', '1', '--jinja', '--reasoning-budget', '0'],
     { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, LD_LIBRARY_PATH: path.dirname(exe) } });
   const s = { proc, url: `http://127.0.0.1:${puerto}/v1`, modelo: e.modelo, terminado: false, salida: '' };
   servidor = s;
@@ -230,7 +230,7 @@ async function asegurar(signal, informar = () => {}) {
       await new Promise((ok) => setTimeout(ok, 500));
     }
     await detener();
-    throw new Error('La IA local tardó demasiado en arrancar.');
+    throw new Error('La IA local no terminó de cargar el modelo en 4 minutos. Cierra otros programas o cambia al modelo ligero en Configuración.');
   })();
   try { await s.listo; } catch (err) { if (servidor === s) servidor = null; throw err; }
   return s.url;

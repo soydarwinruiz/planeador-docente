@@ -68,7 +68,9 @@ function resumenAlumno(id) {
   if (sesion.interactiva) {
     const valores = e?.respuestas || {};
     const ruta = recorridoActividad(sesion.prueba.preguntas, valores);
-    return { alumnoId: id, ingreso: !!e, respondidas: ruta.filter(q => respuestaCompleta(q, valores[q.id])).length,
+    return { alumnoId: id, ingreso: !!e, ultimo:e?.ultimo || 0,
+      confirmado: !!e?.entregado || !!(sesion.pausa && e?.confirmado === sesion.pausa),
+      respondidas: ruta.filter(q => respuestaCompleta(q, valores[q.id])).length,
       total: ruta.length, salidas: e?.salidas || 0, fuera: !!e?.fuera, entregado: !!e?.entregado, valores };
   }
   const cerradas = sesion.prueba.preguntas.filter((q) => q.tipo !== 'abierta');
@@ -103,7 +105,7 @@ function json(res, codigo, datos) {
   res.end(JSON.stringify(datos));
 }
 function porToken(t) { return Object.entries(sesion?.estados || {}).find(([, e]) => e.token === t); }
-function cerradaPorTiempo() { return sesion.fin && Date.now() > sesion.fin + 15000; }
+function cerradaPorTiempo() { return sesion.fin && (sesion.pausa ? sesion.pausadaDesde : Date.now()) > sesion.fin + 15000; }
 
 async function atender(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -129,18 +131,25 @@ async function atender(req, res) {
     if (url.pathname === '/api/info') {
       if ((url.searchParams.get('c') || '').toUpperCase() !== sesion.codigo) return json(res, 404, { error: 'Código incorrecto. Revisa el código que aparece en el tablero.' });
       return json(res, 200, { titulo: sesion.prueba.titulo, grupo: sesion.grupo, abierta: sesion.abierta, requierePin: sesion.requierePin,
-        alumnos: sesion.alumnos.map((a) => ({ id: a.id, nombre: a.nombre, entregado: !!sesion.estados[a.id]?.entregado })) });
+        anonima: sesion.anonima, alumnos: sesion.anonima ? [] : sesion.alumnos.map((a) => ({ id: a.id, nombre: a.nombre, entregado: !!sesion.estados[a.id]?.entregado })) });
     }
     if (req.method !== 'POST') return json(res, 404, { error: 'No encontrado' });
     const b = await leerCuerpo(req);
     if (url.pathname === '/api/ingresar') {
       if (String(b.c || '').toUpperCase() !== sesion.codigo) return json(res, 404, { error: 'Código incorrecto.' });
       if (!sesion.abierta) return json(res, 403, { error: 'La prueba está cerrada.' });
-      const al = sesion.alumnos.find((a) => a.id === b.alumnoId);
+      // Una encuesta anónima reserva un cupo aleatorio sin pedir la identidad.
+      const previo = b.reanudar && porToken(b.reanudar);
+      if (b.reanudar && !previo) return json(res,401,{error:'Vuelve a ingresar.'});
+      const al = sesion.anonima
+        ? (previo ? sesion.alumnos.find(a=>a.id===previo[0]) : sesion.alumnos.find(a=>!sesion.estados[a.id]))
+        : sesion.alumnos.find((a) => a.id === b.alumnoId);
+      if (sesion.anonima && !al) return json(res,403,{error:'Ya se ocuparon los cupos de la encuesta.'});
+      if (sesion.pausa && !previo) return json(res,403,{error:'Sesión en pausa. Intenta de nuevo en unos segundos.'});
       if (!al) return json(res, 404, { error: 'Elige tu nombre de la lista.' });
       const intentos = (sesion.intentos[al.id] ||= { n: 0, hasta: 0 });
       if (intentos.hasta > Date.now()) return json(res, 429, { error: 'Demasiados intentos. Espera un minuto o pide ayuda al docente.' });
-      if (sesion.requierePin && String(b.pin || '').trim() !== String(al.pin)) {
+      if (sesion.requierePin && previo?.[0] !== al.id && String(b.pin || '').trim() !== String(al.pin)) {
         if (++intentos.n >= 5) { intentos.hasta = Date.now() + 60000; intentos.n = 0; }
         return json(res, 401, { error: 'PIN incorrecto.' });
       }
@@ -148,13 +157,13 @@ async function atender(req, res) {
       let e = sesion.estados[al.id];
       if (e?.entregado) return json(res, 409, { error: 'Ya entregaste esta prueba.' });
       if (!e) e = sesion.estados[al.id] = { token: crypto.randomBytes(16).toString('hex'), respuestas: {}, salidas: 0, inicio: Date.now(), ...ordenPara(al.id) };
-      else e.token = crypto.randomBytes(16).toString('hex'); // otro celular: el anterior deja de funcionar
-      e.ultimo = Date.now(); e.fuera = false;
+      else if (!previo || previo[0]!==al.id) e.token = crypto.randomBytes(16).toString('hex'); // otro celular: el anterior deja de funcionar
+      e.ultimo = Date.now(); e.fuera = false; e.confirmado = null;
       avisar('ingreso', al.id);
       if (sesion.interactiva) {
         const preguntas = sesion.vivo ? [sesion.prueba.preguntas[sesion.paso]] : sesion.prueba.preguntas;
         return json(res, 200, { token:e.token, nombre:al.nombre, titulo:sesion.prueba.titulo, instrucciones:sesion.prueba.instrucciones,
-          interactiva:true, par:al.par, preguntas, respuestas:e.respuestas, fin:sesion.fin, ahora:Date.now(), ...estadoInteractivo() });
+          interactiva:true, reanudada:previo?.[0]===al.id, pausa:sesion.pausa, par:al.par, preguntas, respuestas:e.respuestas, fin:sesion.fin, ahora:Date.now(), ...estadoInteractivo() });
       }
       const mostradas = Object.fromEntries(Object.entries(e.respuestas).map(([qid, v]) => [qid, sesion.prueba.preguntas.find((q) => q.id === qid)?.tipo === 'abierta' ? v : aMostrada(e, qid, v)]));
       return json(res, 200, { token: e.token, nombre: al.nombre, titulo: sesion.prueba.titulo, instrucciones: sesion.prueba.instrucciones, preguntas: preguntasPara(e), respuestas: mostradas, fin: sesion.fin, ahora: Date.now() });
@@ -163,7 +172,12 @@ async function atender(req, res) {
     if (!par) return json(res, 401, { error: 'Tu sesión terminó. Vuelve a ingresar con tu nombre y PIN.' });
     const [alumnoId, e] = par;
     e.ultimo = Date.now();
-    if (url.pathname === '/api/estado') return json(res, 200, { ...estadoInteractivo(b.paso), abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
+    if (url.pathname === '/api/confirmar') {
+      if (!sesion.pausa || sesion.pausa !== b.pausa) return json(res,409,{error:'Terminó la pausa.'});
+      e.confirmado = b.pausa;
+      return json(res,200,{ok:true});
+    }
+    if (url.pathname === '/api/estado') return json(res, 200, { pausa:sesion.pausa, ...estadoInteractivo(b.paso), abierta: sesion.abierta && !cerradaPorTiempo(), fin: sesion.fin, ahora: Date.now(), entregado: !!e.entregado });
     if (url.pathname === '/api/evento') {
       if (b.tipo === 'salio' && !e.fuera) { e.salidas++; e.fuera = true; }
       if (b.tipo === 'volvio') e.fuera = false;
@@ -176,6 +190,7 @@ async function atender(req, res) {
       const q = sesion.prueba.preguntas.find((x) => x.id === b.qid);
       if (!q) return json(res, 404, { error: 'Pregunta no encontrada' });
       if (sesion.interactiva) {
+        if (sesion.pausa && e.confirmado === sesion.pausa) return json(res,409,{error:'Sesión en pausa.'});
         const ruta = recorridoActividad(sesion.prueba.preguntas, e.respuestas);
         if (!ruta.includes(q) || (sesion.vivo && q !== sesion.prueba.preguntas[sesion.paso])) {
           return json(res, 409, { error: 'Esta pregunta ya no está activa.' });
@@ -262,6 +277,8 @@ function iniciarAplicacionMovil(v) {
       if (d.interactiva) {
         // Solo se reciben los campos públicos que preparó el editor. Las claves permanecen en el equipo docente.
         sesion.interactiva = true;
+        sesion.anonima = !!d.anonima;
+        if (sesion.anonima) sesion.alumnos=mezclar(sesion.alumnos,Math.random);
         sesion.prueba.preguntas = d.prueba.preguntas;
         sesion.mostrarNota = false;
         sesion.vivo = !!d.vivo;
@@ -281,6 +298,19 @@ function iniciarAplicacionMovil(v) {
     if (modo === 'prueba' && sesion) return {codigo:sesion.codigo, ...await infoConexion('/?c=' + sesion.codigo)};
     return null;
   });
+  ipcMain.handle('qr:previa', (_e, ejemplo) => paginaMovil(ejemplo));
+  // Dos fases. Los móviles bloquean la edición, vacían la cola y confirman esta pausa.
+  ipcMain.handle('qr:pausa', (_e,codigo,activar) => {
+    if (!sesion?.interactiva || !sesion.abierta || sesion.codigo !== codigo) return null;
+    if (activar && !sesion.pausa) {
+      sesion.pausa = crypto.randomUUID();
+      sesion.pausadaDesde = Date.now();
+    } else if (!activar && sesion.pausa) {
+      if (sesion.fin) sesion.fin += Date.now() - sesion.pausadaDesde;
+      sesion.pausa = null;
+    }
+    return {pausa:sesion.pausa,fin:sesion.fin};
+  });
   ipcMain.handle('qr:paso', (_e, codigo, paso) => {
     if (!sesion?.vivo || !sesion.abierta || sesion.codigo !== codigo || !Number.isInteger(paso) || !sesion.prueba.preguntas[paso]) return false;
     sesion.paso = paso;
@@ -288,7 +318,7 @@ function iniciarAplicacionMovil(v) {
   });
   ipcMain.handle('qr:cerrar', () => {
     if (sesion) {
-      sesion.abierta = false;
+      sesion.abierta = false; sesion.pausa=null;
       if (sesion.interactiva) {
         for (const [id, e] of Object.entries(sesion.estados)) {
           if (!e.entregado) { e.entregado = Date.now(); avisar('entrego', id); }
@@ -300,7 +330,7 @@ function iniciarAplicacionMovil(v) {
   });
   ipcMain.handle('qr:reabrir', (_e, minutosExtra) => { if (sesion) { sesion.abierta = true; if (minutosExtra) sesion.fin = Math.max(sesion.fin || Date.now(), Date.now()) + minutosExtra * 60000; avisar('reabierta'); } return { fin: sesion?.fin }; });
   ipcMain.handle('qr:detener', () => { detener(); return true; });
-  ipcMain.handle('qr:estado', () => (sesion ? { activa: true, codigo: sesion.codigo, abierta: sesion.abierta, fin: sesion.fin, alumnos: sesion.alumnos.map((a) => resumenAlumno(a.id)) } : { activa: false }));
+  ipcMain.handle('qr:estado', () => (sesion ? { activa: true, pausa:sesion.pausa, codigo: sesion.codigo, abierta: sesion.abierta, fin: sesion.fin, alumnos: sesion.alumnos.map((a) => resumenAlumno(a.id)) } : { activa: false }));
   ipcMain.handle('cel:activar', async (_e, activo) => {
     try {
       if (!activo) { celularActivo = false; if (!sesion) cerrarServidor(); return { ok: true, activo: false }; }

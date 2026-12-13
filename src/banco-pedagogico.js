@@ -84,9 +84,10 @@ function contextoBancoIA(areaId, grados, tema = '') {
     if (elegidas.length === 3) break;
   }
   if (!elegidas.length) return '';
+  const local=S.config.ia?.proveedor==='local';
   return ['Banco pedagógico del docente. Adapta las propuestas pertinentes al objetivo, al grado y a los recursos disponibles.',
-    ...elegidas.map((x) => [String(x.nombre).slice(0, 90), (x.ejemplo || x.pasos || x.descripcion || '').slice(0, 780),
-      x.actividadesUnadm?.slice(0, 500),
+    ...elegidas.map((x) => [String(x.nombre).slice(0, 90), (x.ejemplo || x.pasos || x.descripcion || '').slice(0, local ? 240 : 780),
+      x.actividadesUnadm?.slice(0, local ? 100 : 500),
       x.recursos ? 'Recursos sugeridos: ' + x.recursos.slice(0, 140) : ''].filter(Boolean).join(' — '))].join('\n');
 }
 
