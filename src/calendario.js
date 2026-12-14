@@ -79,7 +79,7 @@ RENDERS.calendario = () => {
       <span class="n">${d.getDate()}</span>
       ${perIni.map((p) => `<div class="item periodo">▶ Inicia ${esc(p.nombre)}</div>`).join('')}
       ${perFin.map((p) => `<div class="item periodo">■ Termina ${esc(p.nombre)}</div>`).join('')}
-      ${evs.map((e) => `<div class="item ${esc(e.tipo)}" title="${esc(e.titulo)}">${esc(horaAgenda(e))} ${esc(e.titulo)}</div>`).join('')}
+      ${evs.map((e) => `<div class="item ${esc(e.tipo)}" title="${esc(e.titulo)}">${suspendeClases(e) ? 'Sin clases · ' : ''}${esc(horaAgenda(e))} ${esc(e.titulo)}</div>`).join('')}
       ${pendientes.map((p) => `<div class="item otro">${p.hecho ? '☑' : '☐'} ${esc(horaAgenda(p))} ${esc(p.texto)}</div>`).join('')}
       ${franjas.filter(({c}) => !ses.some(({p}) => p.grupoId === c.grupoId && p.areaId === c.areaId)).map(({b,c}) => `<div class="item plan">${esc(b.inicio)} ${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</div>`).join('')}
       ${ses.slice(0, 4).map(({ p, s }) => `<div class="item plan" title="${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))}: ${esc(s.titulo || p.titulo)}" onclick="event.stopPropagation();editarPlaneacion('${p.id}')">${esc(porId(S.grupos, p.grupoId)?.nombre || '')} ${esc(s.titulo || p.titulo || 'Clase')}</div>`).join('')}
@@ -114,7 +114,7 @@ function dialogoDia(iso) {
   abrirModal(`<h2 style="text-transform:capitalize">${esc(fechaLarga(iso))}</h2>
     ${ses.length ? `<h3>Clases planeadas</h3><ul class="lista-simple">${ses.map(({ p, s, i }) => `<li><div><b>${esc(nombreGrupoId(p.grupoId))}</b> · ${esc(nombreArea(p.areaId))}<br><span class="ayuda">Sesión ${i + 1}: ${esc(s.titulo || p.titulo || '')}</span></div><button class="btn pequeno" onclick="cerrarModal();editarPlaneacion('${p.id}')">Abrir</button></li>`).join('')}</ul>` : ''}
     ${franjas.length ? `<h3>Clases según tu horario</h3><ul class="lista-simple">${franjas.map(({ b, c }) => `<li><span><b>${esc(b.inicio)}</b> · ${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</span><button class="btn pequeno" onclick="cerrarModal();planearClaseDe('${c.grupoId}','${c.areaId}','${iso}')">＋ Planear</button></li>`).join('')}</ul>` : ''}
-    ${evs.length ? `<h3>Eventos</h3><ul class="lista-simple">${evs.map((e) => `<li><div><span class="item ${esc(e.tipo)}" style="display:inline-block">${esc(nombreTipoAgenda(e.tipo))}</span> ${esc(horaAgenda(e))} ${esc(e.titulo)}</div><button class="icono" title="Editar evento" onclick="editarEventoAgenda('${e.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarEvento('${e.id}','${iso}')">🗑️</button></li>`).join('')}</ul>` : ''}
+    ${evs.length ? `<h3>Eventos</h3><ul class="lista-simple">${evs.map((e) => `<li><div><span class="item ${esc(e.tipo)}" style="display:inline-block">${esc(nombreTipoAgenda(e.tipo))}</span> ${suspendeClases(e) ? 'Sin clases · ' : ''}${esc(horaAgenda(e))} ${esc(e.titulo)}</div><button class="icono" title="Editar evento" onclick="editarEventoAgenda('${e.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarEvento('${e.id}','${iso}')">🗑️</button></li>`).join('')}</ul>` : ''}
     ${pendientes.length ? '<h3>Mis pendientes</h3>' + pendientes.map((p) => `<p>${p.hecho ? '☑' : '☐'} ${esc(horaAgenda(p))} ${esc(p.texto)}</p>`).join('') : ''}
     ${evals.length ? '<h3>Evaluaciones</h3>' + evals.map(({a,pl}) => `<p>${esc(nombreGrupoId(pl.grupoId))} · ${esc(a.nombre)}</p>`).join('') : ''}
     <h3>Agregar evento</h3>${formularioEvento(iso)}
@@ -122,10 +122,14 @@ function dialogoDia(iso) {
       <button class="btn" onclick="cerrarModal()">Cerrar</button><button class="btn primario" ${tiposAgenda().some(t => t.visible) ? '' : 'disabled title="Activa un tipo en Configuración"'} onclick="guardarEvento('${iso}')">Agregar evento</button></div>`);
 }
 function formularioEvento(iso, e = {}) {
+  const tipos = tiposAgenda().filter(t => t.visible || t.id === e.tipo);
+  const tipo = e.tipo || tipos.find(t => t.id === 'otro')?.id || tipos.find(t => !suspendeClases({tipo:t.id}))?.id || '';
+
   return `<div class="rejilla r2">
       <div class="campo" style="grid-column: span 2"><label>Descripción</label><input id="m-tit" value="${esc(e.titulo || '')}" placeholder="Ej.: Día E, Semana de receso, Entrega de informes…"></div>
-      <div class="campo"><label>Tipo</label><select id="m-tipo">${tiposAgenda().filter(t => t.visible || t.id === e.tipo).map(t => `<option value="${esc(t.id)}" ${e.tipo === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div>
+      <div class="campo"><label>Tipo</label><select id="m-tipo" onchange="document.getElementById('evento-suspende').checked=suspendeClases({tipo:this.value})">${tipo ? '' : '<option value="">Selecciona un tipo</option>'}${tipos.map(t => `<option value="${esc(t.id)}" ${tipo === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div>
       <div class="campo"><label>Hasta (opcional)</label><input type="date" id="m-fin" value="${esc(e.fechaFin || '')}" min="${iso}"></div>${camposHorasAgenda('evento',e)}
+      <label style="grid-column:1/-1"><input type="checkbox" id="evento-suspende" ${suspendeClases({...e,tipo})?'checked':''}> Suspender clases durante todo el día o rango de fechas</label>
     </div>`;
 }
 function editarEventoAgenda(id) {
@@ -140,7 +144,8 @@ function guardarEvento(iso,id) {
   const fin = document.getElementById('m-fin').value;
   const horas = leerHorasAgenda('evento', iso, fin);
   if (!horas) return;
-  const datos = { ...horas, fecha: iso, fechaFin: fin && fin > iso ? fin : '', titulo, tipo: document.getElementById('m-tipo').value };
+  if (!document.getElementById('m-tipo').value) return aviso('Selecciona el tipo de evento.', 'error');
+  const datos = { ...horas, suspendeClases: document.getElementById('evento-suspende').checked, fecha: iso, fechaFin: fin && fin > iso ? fin : '', titulo, tipo: document.getElementById('m-tipo').value };
   if (id) Object.assign(porId(S.eventos,id), datos); else S.eventos.push({id:uid(), ...datos});
   guardar(); cerrarModal(); render();
 }

@@ -700,5 +700,53 @@ if (require.main === module) (async () => {
     assert.deepStrictEqual(errores, []);
   });
 
+  await prueba('El asistente elige módulos y conserva el orden, los menús personales y los datos al reiniciar', async () => {
+    const dir = nuevaCarpeta();
+    const {app,w,errores} = await abrir(dir);
+    try {
+      await w.locator('#modal .editor-jornadas').waitFor();
+      const paso = texto => w.locator('#modal .pestanas').getByText(texto).click();
+      const panel = w.locator('#selector-modulos');
+      await paso('Mi menú');
+      await panel.getByText('Uso diario').click();
+      assert.ok(await panel.locator('[value=asistencia]').isChecked());
+      assert.ok(!await panel.locator('[value=gamificacion]').isChecked());
+      await panel.getByText('Solo los fijos').click();
+      assert.deepStrictEqual(await w.evaluate(()=>vistasMenu().map(v=>v.id)),['inicio','configuracion']);
+      await paso('Listo');
+      await w.getByText('Ir a Inicio',{exact:true}).click();
+      await sembrar(w);
+      await w.evaluate(()=>{
+        S.config.menusDocente=[{id:'personal1',nombre:'Mi curso',modulos:['grupos']}];
+        S.config.menu.orden=['inicio','personal-personal1','asistencia'];
+        abrirAsistente();
+      });
+      await paso('Mi menú');
+      await panel.getByText('Mostrar todos').click();
+      assert.strictEqual(await panel.locator('input:not(:checked)').count(),0);
+      await paso('Periodos');
+      await paso('Mi menú');
+      await panel.getByText('Recuperar mi selección inicial').click();
+      assert.strictEqual(await panel.locator('input:checked').count(),1);
+      await panel.getByRole('button',{name:'Marcar grupo · Gestionar grupos',exact:true}).click();
+      await panel.locator('[value=grupos]').uncheck();
+      await w.getByText('Terminar después').click();
+      await esperarGuardado(w);
+      assert.deepStrictEqual(errores,[]);
+    } finally { await app.close(); }
+    const segunda = await abrir(dir);
+    try {
+      const v = segunda.w;
+      const estado = await v.evaluate(()=>[vistasMenu().map(x=>x.id),S.alumnos.length]);
+      assert.deepStrictEqual(estado,[['inicio','personal-personal1','asistencia','diario','comunicados','configuracion'],25]);
+      await v.evaluate(()=>irAConfig('apariencia'));
+      await v.getByText('Elegir módulos por grupo').click();
+      await v.locator('#selector-modulos [value=grupos]').check();
+      await v.locator('#modal').getByText('Listo',{exact:true}).click();
+      assert.ok(await v.evaluate(()=>vistaVisible('grupos') && S.alumnos.length===25));
+      assert.deepStrictEqual(segunda.errores,[]);
+    } finally { await segunda.app.close(); }
+  });
+
   terminar();
 })();

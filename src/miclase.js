@@ -17,12 +17,12 @@ function resumenClaseAhora() {
     }
   }
   if (!cl) return `<div class="tarjeta"><div class="cabecera"><div><h2>Próxima clase</h2><p class="ayuda">Sin clases programadas para los próximos 30 días.</p></div>
-    <div class="acciones"><button class="btn" onclick="ir('horario')">Ver horario</button><button class="btn" onclick="abrirMiClase()">Elegir clase</button></div></div></div>`;
+    <div class="acciones">${vistaVisible('horario') ? `<button class="btn" onclick="ir('horario')">Ver horario</button>` : ''}<button class="btn" onclick="abrirMiClase()">Elegir clase</button></div></div></div>`;
   const { b, c } = cl;
   const enCurso = fecha === hoy && new Date().toTimeString().slice(0,5) >= b.inicio;
   const plan = planDeClase(c.grupoId,c.areaId,fecha);
   return `<div class="tarjeta"><div class="cabecera"><div><p class="ayuda">${enCurso ? 'Clase en curso' : 'Próxima clase'} · ${fecha === hoy ? 'Hoy' : esc(fechaLarga(fecha))} · ${esc(b.inicio)}–${esc(b.fin)}</p>
-    <h2>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h2>${esc(plan?.titulo || 'Sin planeación para esta clase')}</div>
+    <h2>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</h2>${vistaVisible('planeaciones') ? esc(plan?.titulo || 'Sin planeación para esta clase') : ''}</div>
     <button class="btn primario" onclick="abrirBloqueClase('${b.id}','${fecha}')">Abrir mi clase</button></div></div>`;
 }
 function abrirMiClase() { ui.mc = null; ir('miClase'); }
@@ -134,19 +134,14 @@ function abrirBloqueClase(id, fecha = hoyISO()) {
 }
 function difMinutos(a, b) { const m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5); return m(b) - m(a); }
 function mcAsistencia(alumnoId) {
-  const c = ui.mc;
-  const dia = (((S.asistencia[`${c.grupoId}|${c.areaId}`] ||= {})[c.fecha]) ||= {});
-  const orden = ['', 'P', 'A', 'T', 'E'];
-  const sig = orden[(orden.indexOf(dia[alumnoId] || '') + 1) % orden.length];
-  if (sig) dia[alumnoId] = sig; else delete dia[alumnoId];
-  guardar(); render();
+  cambiarAsistencia(ui.mc, dia => {
+    const orden = ['', 'P', 'A', 'T', 'E'];
+    const sig = orden[(orden.indexOf(dia[alumnoId] || '') + 1) % orden.length];
+    if (sig) dia[alumnoId] = sig; else delete dia[alumnoId];
+  });
+  render();
 }
-function mcTodosPresentes() {
-  const c = ui.mc;
-  const dia = (((S.asistencia[`${c.grupoId}|${c.areaId}`] ||= {})[c.fecha]) ||= {});
-  alumnosDe(c.grupoId).forEach((a) => { if (!dia[a.id]) dia[a.id] = 'P'; });
-  guardar(); render();
-}
+function mcTodosPresentes() { completarAsistencia(ui.mc); render(); }
 function mcMomento(planId, sesId, k, hecho) {
   const s = porId(S.planeaciones, planId)?.sesiones.find((x) => x.id === sesId);
   if (!s) return;

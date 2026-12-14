@@ -5,11 +5,15 @@ function umbralFaltas() { return +(S.config.alertas?.faltas) || 3; }
 function calcularAlertas() {
   const r = [];
   const hoy = hoyISO();
-  const add = (clave, nivel, icono, texto, accion, etiqueta = 'Ver') => r.push({ clave, nivel, icono, texto, accion, etiqueta });
+  const destinos = { asis: 'asistencia', faltas: 'comunicados', sinplan: 'horario', ev: 'calendario' };
+  const add = (clave, nivel, icono, texto, accion, etiqueta = 'Ver') => {
+    const destino = destinos[clave.split('|')[0]] || 'calificaciones';
+    if (vistaVisible(destino) && (destino !== 'horario' || vistaVisible('planeaciones'))) r.push({ clave, nivel, icono, texto, accion, etiqueta });
+  };
   const per = periodoDeFecha(hoy);
 
   // 1. Cierre de periodo
-  if (per?.fin) {
+  if (vistaVisible('calificaciones') && per?.fin) {
     const dias = difDias(hoy, per.fin);
     if (dias >= 0 && dias <= 10) {
       // observaciones del boletín sin redactar
@@ -28,7 +32,7 @@ function calcularAlertas() {
 
   // 2. Actividades con fecha cumplida (últimos 45 días) sin calificar
   const desde = sumarDias(hoy, -45);
-  for (const pl of S.planillas) {
+  if (vistaVisible('calificaciones')) for (const pl of S.planillas) {
     const al = alumnosDe(pl.grupoId); if (!al.length) continue;
     for (const cr of pl.criterios) for (const a of cr.actividades) {
       if (!a.fecha || a.fecha > hoy || a.fecha < desde) continue;
@@ -60,7 +64,7 @@ function calcularAlertas() {
   }
 
   // 4b. Estudiantes en riesgo alto (semáforo rojo) en el periodo actual
-  if (per) for (const pl of S.planillas.filter((p) => p.periodoId === per.id)) {
+  if (per && vistaVisible('calificaciones')) for (const pl of S.planillas.filter((p) => p.periodoId === per.id)) {
     const rojos = alumnosDe(pl.grupoId).filter((a) => riesgoAlumno(pl.grupoId, pl.areaId, per.id, a.id).estado === 'rojo');
     if (rojos.length) add(`riesgo|${pl.id}|${rojos.map((a) => a.id).join(',')}`, 'urgente', '🔴', `<b>${esc(nombreGrupoId(pl.grupoId))} · ${esc(nombreArea(pl.areaId))}:</b> ${rojos.length} estudiante(s) en riesgo alto de perder el periodo (${rojos.slice(0, 3).map((a) => esc(primerNombre(a))).join(', ')}${rojos.length > 3 ? '…' : ''}).`,
       `ui.cal={grupoId:'${pl.grupoId}',areaId:'${pl.areaId}',periodoId:'${per.id}',pestana:'riesgo'};ir('calificaciones')`, 'Ver semáforo');
@@ -105,6 +109,8 @@ function agregarPendiente() {
     return;
   }
   S.pendientes.push({ id: uid(), texto: t.value.trim(), fecha: f.value || '', ...horas, hecho: false, creado: hoyISO() });
+  t.form.reset();
+  t.form.querySelector('details').open = false;
   guardar(); render();
   setTimeout(() => document.getElementById('pend-texto')?.focus(), 30);
 }
@@ -118,7 +124,24 @@ function tarjetaAlertas(alertas) {
       ${alertas.length ? `<ul class="lista-simple alertas">${alertas.slice(0, max).map((a) => `<li class="alerta-${a.nivel}"><span>${a.icono} ${a.texto}</span>
         <span class="fila" style="flex-wrap:nowrap"><button class="btn pequeno" onclick="${esc(a.accion)}">${esc(a.etiqueta)}</button><button class="icono" title="Ocultar" onclick="ocultarAlerta('${esc(a.clave)}')">✕</button></span></li>`).join('')}</ul>
         ${alertas.length > max ? `<a href="#" class="ayuda" onclick="ui.alertasTodas=true;render();return false">Ver ${alertas.length - max} más…</a>` : ''}`
-        : '<p class="ayuda">✔ Todo al día. Aquí verás notas por registrar, cierres de periodo, faltas, planes de apoyo vencidos y clases sin planear.</p>'}</div>`;
+        : '<p class="ayuda">✔ Todo al día en tus módulos visibles.</p>'}</div>`;
+}
+// Conserva el borrador solo en esta sesión y en el mismo año lectivo.
+function capturarPendiente() {
+  const form = document.querySelector('.pend-form');
+  if (form && ui.estadoPendiente === S) ui.borradorPendiente = {
+    abierto: form.querySelector('details').open,
+    valores: [...form.querySelectorAll('input')].map(el => [el.id, el.value]),
+  };
+}
+function recuperarPendiente() {
+  const form = document.querySelector('.pend-form');
+  if (!form) return;
+  if (ui.estadoPendiente !== S) delete ui.borradorPendiente;
+  ui.estadoPendiente = S;
+  if (!ui.borradorPendiente) return;
+  form.querySelector('details').open = ui.borradorPendiente.abierto;
+  for (const [id, valor] of ui.borradorPendiente.valores) document.getElementById(id).value = valor;
 }
 function tarjetaMisPendientes() {
   const hoy = hoyISO();

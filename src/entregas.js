@@ -43,13 +43,20 @@ function registrarEntrega(actId, alumnoId, estado, dia = hoyISO()) {
   guardarDatoEntrega(S.entregas ||= {}, actId, alumnoId, estado);
   guardarDatoEntrega(S.fechasEntregas ||= {}, actId, alumnoId, recibida ? fecha : '');
 }
+function cambioDeEntregas(actId, aplicar) {
+  cambioReversible('Entregas actualizadas',
+    () => [S.entregas[actId], S.fechasEntregas[actId], !!buscarActividad(actId)], aplicar, ([estados, fechas]) => {
+      if (estados) S.entregas[actId] = estados; else delete S.entregas[actId];
+      if (fechas) S.fechasEntregas[actId] = fechas; else delete S.fechasEntregas[actId];
+    });
+}
 function corregirFechaEntrega(actId, alumnoId, fecha) {
   if (!['E', 'T'].includes(entrega(actId, alumnoId))) return;
-  guardarDatoEntrega(S.fechasEntregas ||= {}, actId, alumnoId, fecha);
+  cambioDeEntregas(actId, () => guardarDatoEntrega(S.fechasEntregas, actId, alumnoId, fecha));
   guardar();
 }
 function marcarEntrega(actId, alumnoId, estado) {
-  registrarEntrega(actId, alumnoId, entrega(actId, alumnoId) === estado ? '' : estado);
+  cambioDeEntregas(actId, () => registrarEntrega(actId, alumnoId, entrega(actId, alumnoId) === estado ? '' : estado));
   guardar();
 }
 
@@ -96,9 +103,11 @@ function vistaEntregas(c) {
 }
 function entregasTodos(estado) {
   const actId = ui.ent.actId;
-  for (const al of alumnosDe(ui.cal.grupoId)) {
-    if (!entrega(actId, al.id)) registrarEntrega(actId, al.id, estado);
-  }
+  cambioDeEntregas(actId, () => {
+    for (const al of alumnosDe(ui.cal.grupoId)) {
+      if (!entrega(actId, al.id)) registrarEntrega(actId, al.id, estado);
+    }
+  });
   guardar(); render();
 }
 function aplicarNotaLote() {
@@ -109,7 +118,7 @@ function aplicarNotaLote() {
   const aplicar = destino.filter((al) => !e.respetar || nota(e.actId, al.id) == null);
   if (!aplicar.length) return aviso(destino.length ? 'Todos ya tienen nota (desmarca "no cambiar las notas que ya están" para reemplazarlas).' : 'No hay estudiantes en ese grupo de la lista.', 'error');
   origenNotas('lote');
-  aplicar.forEach((al) => registrarNota(e.actId, al.id, v));
+  cambioDeNotas(e.actId, () => aplicar.forEach((al) => registrarNota(e.actId, al.id, v)));
   guardar(); render();
   aviso(`Nota ${fmtNota(v)} puesta a ${aplicar.length} estudiante(s)`, 'ok');
 }

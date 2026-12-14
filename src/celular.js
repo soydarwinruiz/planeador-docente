@@ -232,16 +232,16 @@ const ACCIONES_CEL = {
     if (!grupoValido(grupoId) || !porId(S.areas, areaId)) return celFalla(404, 'Grupo o área no válidos.');
     if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
     if (estado && !ESTADOS_ASIS[estado]) return celFalla(400, 'Estado no válido.');
-    const dia = (((S.asistencia[`${grupoId}|${areaId}`] ||= {})[fecha || hoyISO()]) ||= {});
-    if (estado) dia[alumnoId] = estado; else delete dia[alumnoId];
-    guardar(); refrescarPorCelular(['asistencia', 'inicio', 'seguimiento']);
+    cambiarAsistencia({grupoId, areaId, fecha: fecha || hoyISO()}, dia => {
+      if (estado) dia[alumnoId] = estado; else delete dia[alumnoId];
+    }, false);
+    refrescarPorCelular(['asistencia', 'inicio', 'seguimiento', 'miClase']);
     return celOk();
   },
   todosPresentes({ grupoId, areaId, fecha }) {
     if (!grupoValido(grupoId) || !porId(S.areas, areaId)) return celFalla(404, 'Grupo o área no válidos.');
-    const dia = (((S.asistencia[`${grupoId}|${areaId}`] ||= {})[fecha || hoyISO()]) ||= {});
-    alumnosDe(grupoId).forEach((a) => { if (!dia[a.id]) dia[a.id] = 'P'; });
-    guardar(); refrescarPorCelular(['asistencia', 'inicio', 'seguimiento']);
+    const dia = completarAsistencia({grupoId, areaId, fecha: fecha || hoyISO()}, false);
+    refrescarPorCelular(['asistencia', 'inicio', 'seguimiento', 'miClase']);
     return celOk({ asistencia: dia });
   },
   notas({ actividadId }) {

@@ -5,17 +5,17 @@ const ESTADOS_ASIS = { P: 'Presente', A: 'Ausente', T: 'Tarde', E: 'Excusa' };
 function selectorGrupoArea(ctx, onCambio, { periodo = false, fecha = false } = {}) {
   const areas = ctx.grupoId && areasDeGrupo(ctx.grupoId).length ? areasDeGrupo(ctx.grupoId) : S.areas;
   return `<div class="filtros tarjeta">
-    <div><label>Grupo</label><select onchange="${onCambio}.grupoId=this.value;${onCambio}.areaId='';render()">${opcionesGrupos(ctx.grupoId, 'Selecciona…')}</select></div>
-    <div><label>Área</label><select onchange="${onCambio}.areaId=this.value;render()">${opcionesAreas(ctx.areaId, 'Selecciona…', areas)}</select></div>
-    ${periodo ? `<div><label>Periodo</label><select onchange="${onCambio}.periodoId=this.value;render()">${opcionesPeriodos(ctx.periodoId, 'Selecciona…')}</select></div>` : ''}
-    ${fecha ? `<div><label>Fecha</label><input type="date" value="${esc(ctx.fecha)}" onchange="${onCambio}.fecha=this.value||hoyISO();render()"></div>` : ''}
+    <div><label>Grupo</label><select onchange="${onCambio}.grupoId=this.value;${onCambio}.areaId='';render();recordarFiltros('${onCambio.slice(3)}')">${opcionesGrupos(ctx.grupoId, 'Selecciona…')}</select></div>
+    <div><label>Área</label><select onchange="${onCambio}.areaId=this.value;render();recordarFiltros('${onCambio.slice(3)}')">${opcionesAreas(ctx.areaId, 'Selecciona…', areas)}</select></div>
+    ${periodo ? `<div><label>Periodo</label><select onchange="${onCambio}.periodoId=this.value;render();recordarFiltros('${onCambio.slice(3)}')">${opcionesPeriodos(ctx.periodoId, 'Selecciona…')}</select></div>` : ''}
+    ${fecha ? `<div><label>Fecha</label><input type="date" value="${esc(ctx.fecha)}" onchange="cambiarFechaAsistencia(this.value)"></div>` : ''}
   </div>`;
 }
 
-function contextoPorDefecto(obj) {
+function contextoPorDefecto(obj, todoElAnio = false) {
   if (!obj.grupoId && S.grupos.length) obj.grupoId = [...S.grupos].sort(ordenGrupos)[0].id;
   if (obj.grupoId && !obj.areaId) { const a = areasDeGrupo(obj.grupoId)[0] || S.areas[0]; obj.areaId = a ? a.id : ''; }
-  if ('periodoId' in obj && !obj.periodoId) obj.periodoId = (periodoDeFecha(hoyISO()) || S.config.periodos[0] || {}).id || '';
+  if (!todoElAnio && 'periodoId' in obj && !porId(S.config.periodos, obj.periodoId)) obj.periodoId = (periodoDeFecha(hoyISO()) || S.config.periodos[0] || {}).id || '';
   return obj;
 }
 
@@ -26,17 +26,19 @@ RENDERS.asistencia = () => {
     const ahora = new Date().toTimeString().slice(0, 5);
     const hoy = clasesDelDia(hoyISO());
     const cl = hoy.find(({ b }) => ahora >= b.inicio && ahora < b.fin) || hoy.find(({ b }) => b.inicio > ahora) || hoy[0];
-    ui.asis = { grupoId: cl?.c.grupoId || '', areaId: cl?.c.areaId || '', fecha: hoyISO(), periodoId: '' };
+    const previo = cl ? cl.c : filtrosDocente('asis');
+    ui.asis = { grupoId: previo.grupoId || '', areaId: previo.areaId || '', fecha: hoyISO(), periodoId: previo.periodoId ?? periodoDeFecha(hoyISO())?.id ?? '' };
   }
   const c = ui.asis;
-  contextoPorDefecto(c);
+  if (c.periodoId && !porId(S.config.periodos,c.periodoId)) c.periodoId = periodoDeFecha(c.fecha)?.id || '';
+  contextoPorDefecto(c, true);
   if (!S.grupos.length) return `<h1>Asistencia</h1><div class="tarjeta vacio"><div class="grande">✅</div>Primero crea tus grupos y alumnos.</div>`;
   const clave = `${c.grupoId}|${c.areaId}`;
-  const registro = (S.asistencia[clave] ||= {});
+  const registro = S.asistencia[clave] || {};
   const delDia = registro[c.fecha] || {};
   const alumnos = alumnosDe(c.grupoId);
   const per = porId(S.config.periodos, c.periodoId);
-  const fechas = Object.keys(registro).filter((f) => !per || (f >= per.inicio && f <= per.fin)).sort();
+  const fechas = fechasAsistencia(registro, per);
 
   const resumen = alumnos.map((a) => {
     const cont = { P: 0, A: 0, T: 0, E: 0 };
@@ -60,7 +62,7 @@ RENDERS.asistencia = () => {
       </tbody></table>` : '<p class="ayuda">Este grupo no tiene estudiantes.</p>'}
     </div>
     <div class="tarjeta">
-      <div class="cabecera"><h2 style="margin:0">Resumen</h2><select style="width:auto" onchange="ui.asis.periodoId=this.value;render()">${opcionesPeriodos(c.periodoId, 'Todo el año')}</select></div>
+      <div class="cabecera"><h2 style="margin:0">Resumen</h2><select style="width:auto" onchange="ui.asis.periodoId=this.value;render();recordarFiltros('asis')">${opcionesPeriodos(c.periodoId, 'Todo el año')}</select></div>
       <p class="ayuda">${fechas.length} clase(s) registradas${per ? ' en ' + esc(per.nombre) : ''}.</p>
       <table class="tabla"><thead><tr><th>Estudiante</th><th class="num">P</th><th class="num">A</th><th class="num">T</th><th class="num">E</th><th class="num">% asist.</th></tr></thead><tbody>
       ${resumen.map((r) => `<tr><td>${esc(nombreAlumno(r.a))}</td><td class="num">${r.cont.P}</td><td class="num ${r.cont.A >= 3 ? 'bajo' : ''}">${r.cont.A}</td><td class="num">${r.cont.T}</td><td class="num">${r.cont.E}</td><td class="num ${r.pct != null && r.pct < 80 ? 'bajo' : ''}">${r.pct == null ? '—' : r.pct + '%'}</td></tr>`).join('')}
@@ -69,38 +71,89 @@ RENDERS.asistencia = () => {
   </div>`;
 };
 
-function diaAsistencia() {
-  const c = ui.asis;
-  const clave = `${c.grupoId}|${c.areaId}`;
-  S.asistencia[clave] ||= {};
-  return (S.asistencia[clave][c.fecha] ||= {});
+function cambiarFechaAsistencia(fecha) {
+  ui.asis.fecha = fecha || hoyISO();
+  if (ui.asis.periodoId) ui.asis.periodoId = periodoDeFecha(ui.asis.fecha)?.id || '';
+  render();
+  recordarFiltros('asis');
+}
+function fechasAsistencia(registro, per) {
+  return Object.keys(registro).filter(f => Object.keys(registro[f]).length && (!per || (f >= per.inicio && f <= per.fin))).sort();
+}
+
+// Se permite deshacer el último cambio local mientras el registro siga igual.
+// Si llega una edición del celular, no se sobrescribe.
+function cambioReversible(texto, leer, aplicar, restaurar) {
+  const estado = S;
+  const antes = structuredClone(leer());
+  aplicar();
+  const despues = JSON.stringify(leer());
+  if (ui.archivo || despues === JSON.stringify(antes)) return;
+  document.getElementById('ultimo-cambio')?.remove();
+  const el = document.createElement('div');
+  el.id = 'ultimo-cambio';
+  el.className = 'aviso';
+  el.setAttribute('role','status');
+  el.textContent = texto;
+  const boton = document.createElement('button');
+  boton.className = 'aviso-accion';
+  boton.textContent = 'Deshacer';
+  boton.onclick = () => {
+    el.remove();
+    if (estado !== S || ui.archivo || JSON.stringify(leer()) !== despues) return aviso('El registro cambió. Se conservó su versión actual.');
+    restaurar(antes);
+    guardar(); render();
+  };
+  el.append(boton);
+  document.getElementById('avisos').append(el);
+  setTimeout(() => el.remove(), 9000);
+}
+
+function cambiarAsistencia({grupoId, areaId, fecha}, editar, reversible = true) {
+  const clave = `${grupoId}|${areaId}`;
+  const leer = () => S.asistencia[clave]?.[fecha] || {};
+  const escribir = dia => {
+    if (Object.keys(dia).length) (S.asistencia[clave] ||= {})[fecha] = dia;
+    else if (S.asistencia[clave]) delete S.asistencia[clave][fecha];
+  };
+  const aplicar = () => {
+    const dia = {...leer()};
+    editar(dia);
+    escribir(dia);
+  };
+  if (reversible) cambioReversible('Asistencia actualizada', leer, aplicar, escribir);
+  else aplicar();
+  guardar();
+  return leer();
 }
 function marcarAsistencia(alumnoId, estado) {
-  const d = diaAsistencia();
-  if (d[alumnoId] === estado) delete d[alumnoId]; else d[alumnoId] = estado;
-  guardar(); render();
+  cambiarAsistencia(ui.asis, d => {
+    if (d[alumnoId] === estado) delete d[alumnoId]; else d[alumnoId] = estado;
+  });
+  render();
 }
-function todosPresentes() {
-  const d = diaAsistencia();
-  alumnosDe(ui.asis.grupoId).forEach((a) => { if (!d[a.id]) d[a.id] = 'P'; });
-  guardar(); render();
+function completarAsistencia(c, reversible = true) {
+  return cambiarAsistencia(c, dia => {
+    alumnosDe(c.grupoId).forEach(a => { if (!dia[a.id]) dia[a.id] = 'P'; });
+  }, reversible);
 }
+function todosPresentes() { completarAsistencia(ui.asis); render(); }
 async function borrarDiaAsistencia() {
-  if (!(await confirmar('¿Borrar la asistencia registrada en esta fecha?'))) return;
-  delete S.asistencia[`${ui.asis.grupoId}|${ui.asis.areaId}`][ui.asis.fecha];
-  guardar(); render();
+  if (!(await confirmar('¿Borrar la asistencia registrada en esta fecha?', {papelera:false}))) return;
+  cambiarAsistencia(ui.asis, dia => Object.keys(dia).forEach(id => delete dia[id]));
+  render();
 }
 function exportarAsistencia() {
   const c = ui.asis;
   const registro = S.asistencia[`${c.grupoId}|${c.areaId}`] || {};
   const per = porId(S.config.periodos, c.periodoId);
-  const fechas = Object.keys(registro).filter((f) => !per || (f >= per.inicio && f <= per.fin)).sort();
+  const fechas = fechasAsistencia(registro, per);
   const filas = [['Estudiante', ...fechas.map(fechaCorta), 'Presente', 'Ausente', 'Tarde', 'Excusa']];
   for (const a of alumnosDe(c.grupoId)) {
     const est = fechas.map((f) => registro[f][a.id] || '');
     filas.push([nombreAlumno(a), ...est, ...['P', 'A', 'T', 'E'].map((e) => est.filter((x) => x === e).length)]);
   }
-  exportarExcel(`Asistencia ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)} ${per ? per.nombre : ''}`, filas);
+  return exportarExcel(`Asistencia ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)} ${per ? per.nombre : ''}`, filas);
 }
 
 // ---------- Cálculos de notas ----------
@@ -243,7 +296,7 @@ function claseNota(n) { return n != null && redondear(n) < +S.config.notaAprobac
 
 // ---------- Calificaciones ----------
 RENDERS.calificaciones = () => {
-  const c = ui.cal || (ui.cal = { grupoId: '', areaId: '', periodoId: '', pestana: 'planilla' });
+  const c = ui.cal || (ui.cal = { grupoId: '', areaId: '', periodoId: '', pestana: 'planilla', ...filtrosDocente('cal') });
   c.pestana ||= 'planilla';
   contextoPorDefecto(c);
   const principales = [['planilla','📊 Planilla de notas'],['entregas','📥 Entregas y nota por lote']];
@@ -312,6 +365,14 @@ function vistaPlanilla(c) {
 
 // Si el campo tiene texto que no es un número (o una coma en un Windows en inglés), se conserva la nota anterior
 function entradaInvalida(input) { return !!input.validity?.badInput; }
+function cambioDeNotas(actId, aplicar) {
+  cambioReversible('Notas actualizadas',
+    () => [S.notas[actId], S.notasRubrica[actId], !!buscarActividad(actId)], aplicar, ([notas, detalle]) => {
+      origenNotas('restaurada');
+      if (notas) S.notas[actId] = notas; else delete S.notas[actId];
+      if (detalle) S.notasRubrica[actId] = detalle; else delete S.notasRubrica[actId];
+    });
+}
 function ponerNota(actId, alumnoId, input) {
   const txt = input.value.replace(',', '.').trim();
   const anterior = nota(actId, alumnoId);
@@ -320,16 +381,17 @@ function ponerNota(actId, alumnoId, input) {
     input.value = anterior ?? '';
     return;
   }
-  if (txt === '') registrarNota(actId, alumnoId, null);
-  else {
+  let valor = null;
+  if (txt !== '') {
     let v = +txt;
     if (v < +S.config.escalaMin || v > +S.config.escalaMax) {
       aviso(`La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}`, 'error');
       v = Math.min(+S.config.escalaMax, Math.max(+S.config.escalaMin, v));
       input.value = v;
     }
-    registrarNota(actId, alumnoId, v);
+    valor = v;
   }
+  if (anterior !== valor) cambioDeNotas(actId, () => registrarNota(actId, alumnoId, valor));
   guardar();
   input.className = claseNota(nota(actId, alumnoId));
   actualizarFilaPlanilla(alumnoId);

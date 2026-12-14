@@ -77,7 +77,7 @@ function aplicarDiversidadGrupo(p) {
 
 // ---------- Listado ----------
 RENDERS.planeaciones = () => {
-  const f = ui.filtroPlan || (ui.filtroPlan = { grupoId: '', areaId: '', periodoId: '', tipo: '', estado: '', texto: '' });
+  const f = ui.filtroPlan || (ui.filtroPlan = { grupoId: '', areaId: '', periodoId: '', tipo: '', estado: '', texto: '', ...filtrosDocente('filtroPlan') });
   const q = normalizar(f.texto);
   const lista = S.planeaciones.filter((p) =>
     (!f.grupoId || p.grupoId === f.grupoId) && (!f.areaId || p.areaId === f.areaId) && (!f.periodoId || p.periodoId === f.periodoId) &&
@@ -90,12 +90,12 @@ RENDERS.planeaciones = () => {
     <div class="acciones"><button class="btn" onclick="ir('plantillas')">📋 Plantillas (${S.plantillas.length})</button><button class="btn primario" onclick="nuevaPlaneacion()">＋ Nueva planeación</button></div></div>
   <div class="filtros tarjeta">
     <div style="flex:1;min-width:200px"><label>Buscar</label><input value="${esc(f.texto)}" placeholder="Tema, competencia, DBA…" oninput="ui.filtroPlan.texto=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{render();reenfocar('.filtros input')},300)"></div>
-    <div><label>Grupo</label><select onchange="ui.filtroPlan.grupoId=this.value;render()">${opcionesGrupos(f.grupoId, 'Todos')}</select></div>
-    <div><label>Área</label><select onchange="ui.filtroPlan.areaId=this.value;render()">${opcionesAreas(f.areaId, 'Todas')}</select></div>
-    <div><label>Periodo</label><select onchange="ui.filtroPlan.periodoId=this.value;render()">${opcionesPeriodos(f.periodoId, 'Todos')}</select></div>
-    <div><label>Tipo</label><select onchange="ui.filtroPlan.tipo=this.value;render()"><option value="">Todos</option>${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div><label>Fecha de inicio</label><select onchange="ui.filtroPlan.orden=this.value;render()"><option>Más recientes primero</option><option value="asc" ${f.orden === 'asc' ? 'selected' : ''}>Más antiguas primero</option></select></div>
-    <div><label>Estado</label><select onchange="ui.filtroPlan.estado=this.value;render()"><option value="">Todos</option><option value="borrador" ${f.estado === 'borrador' ? 'selected' : ''}>Borrador</option><option value="terminada" ${f.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
+    <div><label>Grupo</label><select onchange="ui.filtroPlan.grupoId=this.value;render();recordarFiltros('filtroPlan')">${opcionesGrupos(f.grupoId, 'Todos')}</select></div>
+    <div><label>Área</label><select onchange="ui.filtroPlan.areaId=this.value;render();recordarFiltros('filtroPlan')">${opcionesAreas(f.areaId, 'Todas')}</select></div>
+    <div><label>Periodo</label><select onchange="ui.filtroPlan.periodoId=this.value;render();recordarFiltros('filtroPlan')">${opcionesPeriodos(f.periodoId, 'Todos')}</select></div>
+    <div><label>Tipo</label><select onchange="ui.filtroPlan.tipo=this.value;render();recordarFiltros('filtroPlan')"><option value="">Todos</option>${Object.entries(TIPOS_PLAN).map(([k, v]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div><label>Fecha de inicio</label><select onchange="ui.filtroPlan.orden=this.value;render();recordarFiltros('filtroPlan')"><option>Más recientes primero</option><option value="asc" ${f.orden === 'asc' ? 'selected' : ''}>Más antiguas primero</option></select></div>
+    <div><label>Estado</label><select onchange="ui.filtroPlan.estado=this.value;render();recordarFiltros('filtroPlan')"><option value="">Todos</option><option value="borrador" ${f.estado === 'borrador' ? 'selected' : ''}>Borrador</option><option value="terminada" ${f.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
   </div>
   ${lista.length ? `<div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Fecha</th><th>Tema / título</th><th>Tipo</th><th>Grupo</th><th>Área</th><th>Periodo</th><th>Estado</th><th></th></tr></thead><tbody>
   ${lista.map((p) => `<tr>
@@ -270,7 +270,7 @@ RENDERS.editor = ({ id }) => {
     <h1>${esc(p.titulo || 'Planeación sin título')}</h1>
     <p class="sub"><span class="chip ${p.tipo}">${TIPOS_PLAN[p.tipo]}</span> · ${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))} · Se guarda automáticamente</p>
   </div><div class="acciones">
-    <button class="btn" onclick="ir('planeaciones')">← Volver</button>
+    <button class="btn" onclick="volverDesdeEditor('planeaciones')">← Volver</button>
     <button class="btn ia" onclick="dialogoIA('${p.id}')">✨ Sugerir con IA</button>
     <button class="btn" title="Proyectar objetivo, pregunta y consignas para estudiantes" onclick="aula.proy={tipo:'plan',id:'${p.id}',i:0,mostrar:false};abrirAula('${p.grupoId}','${p.areaId}','proyector')">📽️ Proyectar</button>
     <button class="btn" onclick="actividadDesdePlan('${p.id}')">Actividad interactiva</button>

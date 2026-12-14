@@ -173,7 +173,7 @@ function nuevoItem() {
 
 // ---------- Vista principal ----------
 RENDERS.curricular = () => {
-  const c = ui.cur || (ui.cur = { pestana: 'malla', areaId: '', grado: '', periodoId: '', grupoId: '' });
+  const c = ui.cur || (ui.cur = { pestana: 'malla', areaId: '', grado: '', periodoId: '', grupoId: '', ...filtrosDocente('cur') });
   if (!c.areaId && S.areas.length) c.areaId = S.areas[0].id;
   if (c.areaId && !gradosDeArea(c.areaId).includes(+c.grado)) c.grado = String(gradosDeArea(c.areaId)[0]);
   if (!c.periodoId) c.periodoId = (periodoDeFecha(hoyISO()) || S.config.periodos[0] || {}).id || '';
@@ -189,10 +189,10 @@ RENDERS.curricular = () => {
 function filtrosCur(c, { grado = false, periodo = false, grupo = false } = {}) {
   const grupos = [...S.grupos].sort(ordenGrupos);
   return `<div class="filtros tarjeta">
-    ${grupo ? `<div><label>Grupo</label><select onchange="ui.cur.grupoId=this.value;render()">${opciones(grupos, c.grupoId, { texto: nombreGrupo, vacio: 'Selecciona…' })}</select></div>` : ''}
-    <div><label>Área</label><select onchange="ui.cur.areaId=this.value;render()">${opcionesAreas(c.areaId, null, grupo && c.grupoId && areasDeGrupo(c.grupoId).length ? areasDeGrupo(c.grupoId) : S.areas)}</select></div>
-    ${grado ? `<div><label>Grado</label><select onchange="ui.cur.grado=this.value;render()">${gradosDeArea(c.areaId).map((g) => `<option value="${g}" ${+c.grado === g ? 'selected' : ''}>${g}°</option>`).join('')}</select></div>` : ''}
-    ${periodo ? `<div><label>Periodo</label><select onchange="ui.cur.periodoId=this.value;render()">${opcionesPeriodos(c.periodoId)}</select></div>` : ''}
+    ${grupo ? `<div><label>Grupo</label><select onchange="ui.cur.grupoId=this.value;render();recordarFiltros('cur')">${opciones(grupos, c.grupoId, { texto: nombreGrupo, vacio: 'Selecciona…' })}</select></div>` : ''}
+    <div><label>Área</label><select onchange="ui.cur.areaId=this.value;render();recordarFiltros('cur')">${opcionesAreas(c.areaId, null, grupo && c.grupoId && areasDeGrupo(c.grupoId).length ? areasDeGrupo(c.grupoId) : S.areas)}</select></div>
+    ${grado ? `<div><label>Grado</label><select onchange="ui.cur.grado=this.value;render();recordarFiltros('cur')">${gradosDeArea(c.areaId).map((g) => `<option value="${g}" ${+c.grado === g ? 'selected' : ''}>${g}°</option>`).join('')}</select></div>` : ''}
+    ${periodo ? `<div><label>Periodo</label><select onchange="ui.cur.periodoId=this.value;render();recordarFiltros('cur')">${opcionesPeriodos(c.periodoId)}</select></div>` : ''}
   </div>`;
 }
 

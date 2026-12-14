@@ -158,10 +158,82 @@ function soltarMenu(destino) {
   arrastreMenu = null;
   guardarMenu(lista, S.config.menu?.ocultos || []);
 }
+// El asistente y Configuración comparten el catálogo y la preferencia del menú lateral.
+const GRUPOS_MENU = [
+  ['Organizar el día', ['miClase', 'horario', 'calendario', 'cronograma']],
+  ['Planear', ['curricular', 'planeaciones', 'plantillas', 'banco', 'bancoPedagogico']],
+  ['Trabajar en clase', ['fichas', 'aula', 'pizarras', 'gamificacion', 'proyectos']],
+  ['Evaluar y acompañar', ['pruebas', 'calificaciones', 'seguimiento', 'piar']],
+  ['Gestionar grupos', ['grupos', 'asistencia', 'diario', 'comunicados']],
+  ['Organizar archivos', ['anios', 'portafolio', 'papelera']],
+];
+const MENU_DIARIO = ['miClase', 'horario', 'calendario', 'planeaciones', 'grupos', 'asistencia', 'calificaciones'];
+
+function selectorModulos(inicial = vistasMenu().map(v => v.id)) {
+  const disponibles = vistasMenu(true).filter(v => !VISTAS_FIJAS.includes(v.id));
+  const grupos = GRUPOS_MENU.map(([nombre, ids]) => [nombre, disponibles.filter(v => ids.includes(v.id))]);
+  grupos.push(['Mis menús', disponibles.filter(v => v.id.startsWith('personal-'))]);
+  grupos.push(['Otros módulos', disponibles.filter(v => !grupos.some(([, lista]) => lista.includes(v)))]);
+  return `<section id="selector-modulos">
+    <h3>¿Qué quieres ver en el menú lateral?</h3>
+    <p class="ayuda">Inicio y Configuración siempre están visibles. Puedes ocultar accesos sin borrar datos. Los cambios se guardan al elegirlos.</p>
+    <div class="fila opciones-modulos">
+      <button class="btn pequeno" onclick="elegirModulos('diario')">Uso diario</button>
+      <button class="btn pequeno" onclick="elegirModulos('todos')">Mostrar todos</button>
+      <button class="btn pequeno" onclick="elegirModulos('ninguno')">Solo los fijos</button>
+      <button class="btn pequeno" onclick="elegirModulos('inicial')">Recuperar mi selección inicial</button>
+      <strong role="status"></strong>
+    </div>
+    <div class="grupos-modulos">${grupos.filter(([, lista]) => lista.length).map(([nombre, lista]) => `
+      <fieldset><legend>${nombre}</legend>
+        <button class="btn pequeno" onclick="elegirModulos('grupo', this.closest('fieldset'))"></button>
+        ${lista.map(v => `<label><input type="checkbox" value="${esc(v.id)}" data-inicial="${inicial.includes(v.id)}" ${vistaVisible(v.id)?'checked':''}
+          onchange="elegirModulos()"><span aria-hidden="true">${v.ico}</span>${esc(v.nombre)}</label>`).join('')}
+      </fieldset>`).join('')}</div>
+    <p class="ayuda">Después puedes cambiar el orden en Configuración → Apariencia y menú.</p>
+  </section>`;
+}
+
+function actualizarSelectorModulos() {
+  const panel = document.getElementById('selector-modulos');
+  if (!panel) return;
+  const total = panel.querySelectorAll('input').length;
+  const activos = panel.querySelectorAll('input:checked').length;
+  panel.querySelector('strong').textContent = `${activos} de ${total} opcionales`;
+  for (const grupo of panel.querySelectorAll('fieldset')) {
+    const boton = grupo.querySelector('button');
+    boton.textContent = grupo.querySelector('input:not(:checked)') ? 'Marcar grupo' : 'Desmarcar grupo';
+    boton.setAttribute('aria-label', boton.textContent + ' · ' + grupo.querySelector('legend').textContent);
+  }
+}
+function elegirModulos(modo, grupo) {
+  const panel = document.getElementById('selector-modulos');
+  const casillas = [...panel.querySelectorAll('input')];
+  const marcar = grupo?.querySelector('input:not(:checked)') != null;
+  for (const el of casillas) {
+    if (modo === 'grupo' && grupo.contains(el)) el.checked = marcar;
+    if (modo === 'diario') el.checked = MENU_DIARIO.includes(el.value);
+    if (modo === 'todos' || modo === 'ninguno') el.checked = modo === 'todos';
+    if (modo === 'inicial') el.checked = el.dataset.inicial === 'true';
+  }
+  S.config.menu = { ...S.config.menu, ocultos: casillas.filter(el => !el.checked).map(el => el.value) };
+  guardar();
+  actualizarSelectorModulos();
+  const pasos = document.getElementById('pasos-asistente');
+  if (pasos) pasos.innerHTML = pestanasAsistente();
+  renderNav();
+}
+function abrirSelectorModulos() {
+  abrirModal(`${selectorModulos()}<div class="botones pie-modulos"><button class="btn primario" onclick="cerrarModal()">Listo</button></div>`,
+    { ancho: true, alCerrar: render });
+  actualizarSelectorModulos();
+}
+
 function tarjetaMenu() {
   const lista = vistasMenu(true);
   const ocultos = new Set(S.config.menu?.ocultos || []);
   return `<div class="tarjeta" id="tarjeta-menu"><h2>🧭 Menú lateral</h2>
+    <button class="btn" onclick="abrirSelectorModulos()">Elegir módulos por grupo</button>
     <p class="ayuda">Desmarca los módulos que no usas para ocultarlos y ordénalos a tu gusto (arrastra o usa las flechas). Ocultar un módulo no borra sus datos; puedes volver a mostrarlo cuando quieras.</p>
     <ul class="lista-simple lista-menu">${lista.map((v, i) => {
       const fija = VISTAS_FIJAS.includes(v.id);

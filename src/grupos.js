@@ -136,7 +136,7 @@ RENDERS.alumnos = ({ grupoId }) => {
   return `
   <div class="cabecera"><div><h1>Estudiantes de ${esc(nombreGrupo(g))}</h1><p class="sub">${lista.length} estudiante(s) activos. Los cambios se guardan automáticamente.</p></div>
   <div class="acciones">
-    <button class="btn" onclick="ir('grupos')">← Volver</button>
+    <button class="btn" onclick="volverDesdeEditor('grupos')">← Volver</button>
     <button class="btn" onclick="ir('perfil',{grupoId:'${grupoId}'})">🧠 Perfil de aprendizaje</button>
     <button class="btn" onclick="pegarLista('${grupoId}')">📋 Pegar lista desde Excel</button>
     <button class="btn" onclick="exportarAlumnos('${grupoId}')">⬇️ Exportar a Excel</button>

@@ -22,6 +22,8 @@ function cambiarNumeroConfig(k, input) {
 function problemasPeriodos() {
   const r = [];
   const ps = S.config.periodos;
+  const sueltas = S.planillas.filter(pl => pl.periodoId && !porId(ps, pl.periodoId));
+  if (sueltas.length) r.push(`Hay ${sueltas.length} planilla(s) sin periodo vigente. Sus notas no cuentan en el consolidado anual. Revisa tu respaldo anterior.`);
   ps.forEach((p) => { if (p.inicio && p.fin && p.inicio > p.fin) r.push(`"${p.nombre}" termina antes de empezar.`); });
   const orden = ps.filter((p) => p.inicio && p.fin).sort((a, b) => a.inicio.localeCompare(b.inicio));
   for (let i = 1; i < orden.length; i++) if (orden[i].inicio <= orden[i - 1].fin) r.push(`"${orden[i - 1].nombre}" y "${orden[i].nombre}" se cruzan en las fechas.`);
@@ -90,9 +92,9 @@ RENDERS.configuracion = () => {
     <table class="tabla"><thead><tr><th>Nombre</th><th>Inicio</th><th>Fin</th><th style="width:120px">Porcentaje</th><th></th></tr></thead><tbody>
     ${c.periodos.map((p, i) => `<tr>
       <td><input value="${esc(p.nombre)}" onchange="S.config.periodos[${i}].nombre=this.value;guardar()"></td>
-      <td><input type="date" value="${esc(p.inicio)}" onchange="S.config.periodos[${i}].inicio=this.value;guardar()"></td>
-      <td><input type="date" value="${esc(p.fin)}" onchange="S.config.periodos[${i}].fin=this.value;guardar()"></td>
-      <td><div class="fila" style="flex-wrap:nowrap"><input type="number" min="0" max="100" value="${esc(p.peso)}" style="width:70px" onchange="S.config.periodos[${i}].peso=+this.value;guardar();render()"> %</div></td>
+      <td><input type="date" value="${esc(p.inicio)}" onchange="editarPeriodo(${i},'inicio',this,false)"></td>
+      <td><input type="date" value="${esc(p.fin)}" onchange="editarPeriodo(${i},'fin',this,false)"></td>
+      <td><div class="fila" style="flex-wrap:nowrap"><input type="number" min="0" max="100" value="${esc(p.peso)}" style="width:70px" onchange="editarPeriodo(${i},'peso',this,false)"> %</div></td>
       <td><button class="icono" title="Eliminar" onclick="eliminarPeriodo(${i})">🗑️</button></td></tr>`).join('')}
     </tbody></table>
   </div>
@@ -198,14 +200,52 @@ function agregarPeriodo() {
   S.config.periodos.push({ id: uid(), nombre: `Periodo ${S.config.periodos.length + 1}`, inicio, fin: sumarDias(inicio, 70), peso: 0 });
   guardar(); render();
 }
+// El id del periodo vincula las notas y contenidos al consolidado.
+function periodoEnUso(p) {
+  const id = p.id;
+  const listas = [S.planillas, S.planeaciones, S.planesPeriodo, S.planesAula, S.planesApoyo, S.pruebas, S.proyectos];
+  return listas.some(lista => lista.some(x => x.periodoId === id))
+    || S.mallas.some(m => m.periodos?.[id]?.items?.length || m.periodos?.[id]?.pregunta)
+    || [S.cronograma, S.observaciones, S.recuperaciones].some(m => Object.keys(m).some(k => k.split('|')[2] === id))
+    || Object.values(S.asistencia).some(reg => Object.keys(reg).some(d => d >= p.inicio && d <= p.fin && Object.keys(reg[d]).length));
+}
+
+function bloquearRetiroPeriodos(periodos) {
+  const usados = periodos.filter(periodoEnUso);
+  if (!usados.length) return false;
+  aviso('Hay información vinculada a ' + usados.map(p => p.nombre).join(', ') + '. Conserva estos periodos. Para cambiar de año usa Configuración → Nuevo año lectivo.', 'error');
+  return true;
+}
+
 async function eliminarPeriodo(i) {
   const p = S.config.periodos[i];
-  const usos = S.planillas.filter((x) => x.periodoId === p.id).length;
-  if (!(await confirmar(`¿Eliminar "${p.nombre}"?${usos ? ` Tiene ${usos} planilla(s) de calificaciones que se eliminarán.` : ''}`))) return;
-  S.planillas.filter((x) => x.periodoId === p.id).forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; })));
-  S.planillas = S.planillas.filter((x) => x.periodoId !== p.id);
+  if (bloquearRetiroPeriodos([p])) return;
+  if (!(await confirmar(`¿Eliminar "${p.nombre}"?`, { papelera: false }))) return;
+  if (S.config.periodos[i] !== p || bloquearRetiroPeriodos([p])) return;
   S.config.periodos.splice(i, 1);
   guardar(); render();
+}
+
+function editarPorcentaje(item, input, asistente) {
+  if (!input.value || !(+input.value >= 0 && +input.value <= 100)) {
+    input.value = item.peso;
+    return aviso('Escribe un porcentaje entre 0 y 100.', 'error');
+  }
+  item.peso = +input.value;
+  guardar();
+  if (asistente) dibujarAsistente(); else render();
+}
+
+function editarPeriodo(i, campo, input, asistente) {
+  const p = S.config.periodos[i];
+  if (campo === 'peso') return editarPorcentaje(p, input, asistente);
+  if (!input.value) {
+    input.value = p[campo];
+    return aviso('Selecciona una fecha.', 'error');
+  }
+  p[campo] = input.value;
+  guardar();
+  if (asistente) dibujarAsistente(); else render();
 }
 
 async function crearRespaldo() {
@@ -372,6 +412,8 @@ function aplicarNuevoAnio(op) {
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
   Object.assign(S, { proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
+  delete S.config.filtrosDocente;
+  reiniciarFiltros();
   S.config.anio = anio;
   S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio); p.fin = correrAnio(p.fin); });
 }
@@ -560,7 +602,7 @@ function tarjetaComponentes() {
     ${suma !== 100 ? `<div class="alerta">Suman <b>${suma}%</b>. Deberían sumar 100%.</div>` : ''}
     <table class="tabla"><thead><tr><th>Componente</th><th style="width:120px">Porcentaje</th><th>Actividades programables (una por línea)</th><th></th></tr></thead><tbody>
     ${comps.map((cr, i) => `<tr><td><input value="${esc(cr.nombre)}" onchange="S.config.componentesPorDefecto[${i}].nombre=this.value;guardar()"></td>
-      <td><div class="fila" style="flex-wrap:nowrap"><input type="number" value="${esc(cr.peso)}" style="width:70px" onchange="S.config.componentesPorDefecto[${i}].peso=+this.value;guardar();render()"> %</div></td>
+      <td><div class="fila" style="flex-wrap:nowrap"><input type="number" value="${esc(cr.peso)}" style="width:70px" onchange="editarPorcentaje(S.config.componentesPorDefecto[${i}],this,false)"> %</div></td>
       <td><textarea style="min-height:${Math.max(48, 22 * (cr.actividades || []).length)}px" onchange="cambiarActividadesPorDefecto(${i},this.value)">${esc((cr.actividades || []).map((a) => a.nombre).join('\n'))}</textarea></td>
       <td style="width:40px"><button class="icono" onclick="S.config.componentesPorDefecto.splice(${i},1);guardar();render()">🗑️</button></td></tr>`).join('')}
     </tbody></table>
@@ -584,7 +626,7 @@ const ESCALAS = {
   '1-10': { escalaMin: 1, escalaMax: 10, notaAprobacion: 6, decimales: 1, desempenos: [['Bajo', 1, 5.9], ['Básico', 6, 7.9], ['Alto', 8, 9.4], ['Superior', 9.5, 10]] },
   '1-100': { escalaMin: 1, escalaMax: 100, notaAprobacion: 60, decimales: 0, desempenos: [['Bajo', 1, 59], ['Básico', 60, 79], ['Alto', 80, 94], ['Superior', 95, 100]] },
 };
-const PASOS_ASISTENTE = ['Institución', 'Periodos', 'Escala', 'Evaluación', 'Listo'];
+const PASOS_ASISTENTE = ['Institución', 'Mi menú', 'Periodos', 'Escala', 'Evaluación', 'Listo'];
 function editorJornadas() {
   return `<section class="tarjeta editor-jornadas"><h3>Jornadas</h3>
     <p class="ayuda">Marca las jornadas que quieres ofrecer al crear grupos.</p>
@@ -617,15 +659,21 @@ function agregarJornada(boton) {
 function abrirAsistente() {
   const anio = +S.config.anio || new Date().getFullYear();
   const ps = S.config.periodos;
-  ui.wiz = { paso: 0, n: ps.length || 4, inicio: ps[0]?.inicio || `${anio}-01-26`, fin: ps[ps.length - 1]?.fin || `${anio}-11-27` };
+  ui.wiz = { paso: 0, menuInicial: vistasMenu().map(v => v.id), n: ps.length || 4, inicio: ps[0]?.inicio || `${anio}-01-26`, fin: ps[ps.length - 1]?.fin || `${anio}-11-27` };
   dibujarAsistente();
 }
-function generarPeriodos(n, inicio, fin) {
+async function generarPeriodos(n, inicio, fin) {
   if (!inicio || !fin || fin <= inicio) return aviso('Revisa las fechas de inicio y fin del año lectivo', 'error');
   const dias = difDias(inicio, fin) + 1;
+  if (!Number.isInteger(n) || n < 2 || n > 6 || dias < n) return aviso('Revisa el número de periodos y la duración del año.', 'error');
   const largo = dias / n;
   const nombres = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto'];
   const anteriores = S.config.periodos;
+  if (bloquearRetiroPeriodos(anteriores.slice(n))) return;
+  if (anteriores.some(periodoEnUso)) {
+    const aceptar = await confirmar('Hay información registrada. Cambiar las fechas y repartir los porcentajes puede cambiar el resumen de asistencia y el promedio anual. ¿Generar los periodos?', { boton: 'Generar', peligro: false });
+    if (!aceptar || anteriores !== S.config.periodos || bloquearRetiroPeriodos(anteriores.slice(n))) return;
+  }
   S.config.periodos = Array.from({ length: n }, (_, i) => {
     const ini = sumarDias(inicio, Math.round(i * largo));
     const f = i === n - 1 ? fin : sumarDias(inicio, Math.round((i + 1) * largo) - 1);
@@ -640,58 +688,74 @@ function aplicarEscala(k) {
   guardar();
 }
 function escalaActual() { return Object.keys(ESCALAS).find((k) => ESCALAS[k].escalaMax === +S.config.escalaMax) || ''; }
+function pasosAsistente() { return vistaVisible('calificaciones') ? [0,1,2,3,4,5] : [0,1,2,5]; }
+function pestanasAsistente() {
+  return pasosAsistente().map((i, pos) => `<button class="${ui.wiz.paso === i ? 'activo' : ''}" onclick="ui.wiz.paso=${i};dibujarAsistente()">${pos + 1}. ${PASOS_ASISTENTE[i]}</button>`).join('');
+}
 function dibujarAsistente() {
   const w = ui.wiz, c = S.config;
-  const campoW = (k, t, tipo = 'text') => `<div class="campo"><label>${t}</label><input type="${tipo}" value="${esc(c[k] ?? '')}" onchange="S.config['${k}']=${tipo === 'number' ? '+this.value' : 'this.value'};guardar()"></div>`;
+  const pasos = pasosAsistente();
+  const sumaPeriodos = c.periodos.reduce((total,p) => total + (+p.peso || 0), 0);
   let cuerpo = '';
   if (w.paso === 0) cuerpo = `<p>Vamos a ajustar el Planeador a tu institución y a tu forma de trabajar. Puedes cambiar todo después en Configuración.</p>
-    <div class="rejilla r2">${campoW('institucion', 'Institución educativa')}${campoW('sede', 'Sede')}${campoW('municipio', 'Municipio')}${campoW('docente', 'Tu nombre (docente)')}${campoW('coordinador', 'Coordinador(a) académico(a)')}${campoW('anio', 'Año lectivo', 'number')}</div>${editorJornadas()}`;
-  if (w.paso === 1) cuerpo = `<p>¿Cuántos periodos académicos tiene tu institución y en qué fechas va el año escolar?</p>
+    <div class="rejilla r2">${campoConfig('institucion', 'Institución educativa')}${campoConfig('sede', 'Sede')}${campoConfig('municipio', 'Municipio')}${campoConfig('docente', 'Tu nombre (docente)')}${campoConfig('coordinador', 'Coordinador(a) académico(a)')}${campoConfig('anio', 'Año lectivo', 'number')}</div>${editorJornadas()}`;
+  if (w.paso === 1) cuerpo = selectorModulos(w.menuInicial);
+  if (w.paso === 2) cuerpo = `<p>¿Cuántos periodos académicos tiene tu institución y en qué fechas va el año escolar?</p>
     <div class="rejilla r3">
       <div class="campo"><label>Número de periodos</label><select onchange="ui.wiz.n=+this.value">${[2, 3, 4, 5, 6].map((n) => `<option ${w.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="campo"><label>Inicio de clases</label><input type="date" value="${esc(w.inicio)}" onchange="ui.wiz.inicio=this.value"></div>
       <div class="campo"><label>Fin de clases</label><input type="date" value="${esc(w.fin)}" onchange="ui.wiz.fin=this.value"></div>
     </div>
-    <button class="btn" onclick="generarPeriodos(ui.wiz.n,ui.wiz.inicio,ui.wiz.fin);dibujarAsistente()">⚙️ Generar periodos de igual duración</button>
+    <button class="btn" onclick="generarPeriodos(ui.wiz.n,ui.wiz.inicio,ui.wiz.fin).then(dibujarAsistente)">⚙️ Generar periodos de igual duración</button>
     <table class="tabla" style="margin-top:12px"><thead><tr><th>Nombre</th><th>Inicio</th><th>Fin</th><th style="width:100px">%</th></tr></thead><tbody>
     ${c.periodos.map((p, i) => `<tr><td><input value="${esc(p.nombre)}" onchange="S.config.periodos[${i}].nombre=this.value;guardar()"></td>
-      <td><input type="date" value="${esc(p.inicio)}" onchange="S.config.periodos[${i}].inicio=this.value;guardar()"></td>
-      <td><input type="date" value="${esc(p.fin)}" onchange="S.config.periodos[${i}].fin=this.value;guardar()"></td>
-      <td><input type="number" value="${esc(p.peso)}" onchange="S.config.periodos[${i}].peso=+this.value;guardar();dibujarAsistente()"></td></tr>`).join('')}
+      <td><input type="date" value="${esc(p.inicio)}" onchange="editarPeriodo(${i},'inicio',this,true)"></td>
+      <td><input type="date" value="${esc(p.fin)}" onchange="editarPeriodo(${i},'fin',this,true)"></td>
+      <td><input type="number" value="${esc(p.peso)}" onchange="editarPeriodo(${i},'peso',this,true)"></td></tr>`).join('')}
     </tbody></table>
-    <p class="ayuda">Los porcentajes suman ${c.periodos.reduce((s, p) => s + (+p.peso || 0), 0)}% (deben sumar 100%). Ajusta las fechas exactas según el calendario de tu Secretaría de Educación.</p>`;
-  if (w.paso === 2) cuerpo = `<p>¿Qué escala de valoración usa tu institución (SIEE)?</p>
+    ${problemasPeriodos().map(t => `<div class="alerta">${esc(t)}</div>`).join('')}
+    <p class="${Math.abs(sumaPeriodos - 100) > 0.0001 ? 'alerta' : 'ayuda'}">Los porcentajes suman ${sumaPeriodos}% (deben sumar 100%). Ajusta las fechas exactas según el calendario de tu Secretaría de Educación.</p>`;
+  if (w.paso === 3) cuerpo = `<p>¿Qué escala de valoración usa tu institución (SIEE)?</p>
     <div class="fila">${Object.keys(ESCALAS).map((k) => `<button class="btn ${escalaActual() === k ? 'primario' : ''}" onclick="aplicarEscala('${k}');dibujarAsistente()">${k.replace('-', ' a ')}</button>`).join('')}</div>
-    <div class="rejilla r3" style="margin-top:12px">${campoW('notaAprobacion', 'Nota mínima aprobatoria', 'number')}
+    <div class="rejilla r3" style="margin-top:12px">${campoConfig('notaAprobacion', 'Nota mínima aprobatoria', 'number')}
       <div class="campo"><label>Decimales</label><select onchange="S.config.decimales=+this.value;guardar()">${[0, 1, 2].map((n) => `<option ${c.decimales === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
     <table class="tabla" style="max-width:460px"><thead><tr><th>Desempeño</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>
     ${c.desempenos.map((d, i) => `<tr><td><span class="chip ${esc(d.nombre)}">${esc(d.nombre)}</span></td>
       <td><input type="number" step="0.1" value="${d.desde}" onchange="S.config.desempenos[${i}].desde=+this.value;guardar()"></td>
       <td><input type="number" step="0.1" value="${d.hasta}" onchange="S.config.desempenos[${i}].hasta=+this.value;guardar()"></td></tr>`).join('')}</tbody></table>`;
-  if (w.paso === 3) {
+  if (w.paso === 4) {
     const comps = c.componentesPorDefecto ||= structuredClone(COMPONENTES_POR_DEFECTO);
     const suma = comps.reduce((s, x) => s + (+x.peso || 0), 0);
     cuerpo = `<p>¿Cómo distribuyes la evaluación del periodo? Estos componentes se usarán al crear la programación evaluativa de cada grupo (luego puedes cambiar nombres, actividades y porcentajes).</p>
     <table class="tabla"><thead><tr><th>Componente</th><th style="width:110px">%</th><th>Actividades programadas</th><th></th></tr></thead><tbody>
     ${comps.map((x, i) => `<tr><td><input value="${esc(x.nombre)}" onchange="S.config.componentesPorDefecto[${i}].nombre=this.value;guardar()"></td>
-      <td><input type="number" value="${esc(x.peso)}" onchange="S.config.componentesPorDefecto[${i}].peso=+this.value;guardar();dibujarAsistente()"></td>
+      <td><input type="number" value="${esc(x.peso)}" onchange="editarPorcentaje(S.config.componentesPorDefecto[${i}],this,true)"></td>
       <td><input value="${esc((x.actividades || []).map((a) => a.nombre).join(', '))}" onchange="cambiarActividadesPorDefecto(${i},this.value.split(',').join('\\n'))"></td>
       <td><button class="icono" onclick="S.config.componentesPorDefecto.splice(${i},1);guardar();dibujarAsistente()">🗑️</button></td></tr>`).join('')}
     </tbody></table>
     <button class="btn pequeno" onclick="S.config.componentesPorDefecto.push({nombre:'Nuevo componente',peso:0,actividades:[]});guardar();dibujarAsistente()">＋ Componente</button>
     <p class="ayuda">${suma === 100 ? '✔ Suman 100%.' : `<b style="color:var(--rojo)">Suman ${suma}%; deben sumar 100%.</b>`} Separa las actividades con comas.</p>`;
   }
-  if (w.paso === 4) cuerpo = `<p>¡Listo! Tu configuración básica está guardada. Siguientes pasos recomendados:</p>
-    <ol><li><b>Grupos y alumnos:</b> crea tus áreas, grupos y listas de estudiantes, y una <b>plantilla de planeación</b> por grado o grupo (estudiantes, duración, gustos, estilos de aprendizaje…).</li>
-    <li><b>Planeación curricular:</b> plan de área y malla curricular.</li>
-    <li><b>Calificaciones → Programación evaluativa:</b> fechas y actividades del periodo para compartir con los padres.</li>
-    <li><b>Calendario:</b> agrega los festivos de Colombia con un clic.</li></ol>`;
+  if (w.paso === 5) {
+    const consejos = [
+      ['grupos', 'Grupos y alumnos', 'Crea tus áreas, grupos y listas de estudiantes.'],
+      ['plantillas', 'Plantillas de planeación', 'Prepara los formatos que usarás para tus clases.'],
+      ['curricular', 'Planeación curricular', 'Organiza el plan de área y la malla curricular.'],
+      ['calificaciones', 'Evaluación y notas', 'Define las actividades y los porcentajes de cada periodo.'],
+      ['calendario', 'Calendario', 'Agrega los festivos y eventos de tu institución.'],
+    ].filter(([id]) => vistaVisible(id));
+    cuerpo = `<h3>Tu configuración está guardada</h3>
+      <p>En tu menú lateral verás ${vistasMenu().length} accesos. Puedes ajustarlos desde Configuración → Apariencia y menú.</p>
+      ${consejos.length ? `<h3>Para empezar</h3><ul>${consejos.map(([, nombre, ayuda]) =>
+        `<li><b>${nombre}.</b> ${ayuda}</li>`).join('')}</ul>` : ''}`;
+  }
   abrirModal(`<h2>🧭 Asistente de configuración</h2>
-    <div class="pestanas">${PASOS_ASISTENTE.map((p, i) => `<button class="${w.paso === i ? 'activo' : ''}" onclick="ui.wiz.paso=${i};dibujarAsistente()">${i + 1}. ${p}</button>`).join('')}</div>
+    <div class="pestanas" id="pasos-asistente">${pestanasAsistente()}</div>
     ${cuerpo}
-    <div class="botones">${w.paso > 0 ? '<button class="btn" style="margin-right:auto" onclick="ui.wiz.paso--;dibujarAsistente()">← Anterior</button>' : ''}
-      ${w.paso < PASOS_ASISTENTE.length - 1 ? `<button class="btn" onclick="cerrarModal();render()">Terminar después</button><button class="btn primario" onclick="ui.wiz.paso++;dibujarAsistente()">Siguiente →</button>`
-        : `<button class="btn" onclick="S.config.configurado=true;guardar();cerrarModal();render()">Cerrar</button><button class="btn primario" onclick="S.config.configurado=true;guardar();cerrarModal();ir('grupos')">Ir a Grupos y alumnos</button>`}</div>`, { ancho: true });
+    <div class="botones ${w.paso === 1 ? 'pie-modulos' : ''}">${w.paso > 0 ? `<button class="btn" style="margin-right:auto" onclick="ui.wiz.paso=${pasos[pasos.indexOf(w.paso)-1]};dibujarAsistente()">← Anterior</button>` : ''}
+      ${w.paso < PASOS_ASISTENTE.length - 1 ? `<button class="btn" onclick="cerrarModal()">Terminar después</button><button class="btn primario" onclick="ui.wiz.paso=${pasos[pasos.indexOf(w.paso)+1]};dibujarAsistente()">Siguiente →</button>`
+        : `<button class="btn" onclick="S.config.configurado=true;guardar();cerrarModal()">Cerrar</button><button class="btn primario" onclick="S.config.configurado=true;guardar();cerrarModal();ir('${vistaVisible('grupos')?'grupos':'inicio'}')">${vistaVisible('grupos')?'Ir a Grupos y alumnos':'Ir a Inicio'}</button>`}</div>`, { ancho: true, alCerrar: render });
+  if (w.paso === 1) actualizarSelectorModulos();
 }
 
 // ---------- Membrete institucional ----------

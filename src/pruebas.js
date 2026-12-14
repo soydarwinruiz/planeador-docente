@@ -96,7 +96,7 @@ RENDERS.pruebaEditor = ({ id }) => {
   const tabs = [['preguntas', `✏️ Preguntas (${p.preguntas.length})`], ['celulares', `📱 Dispositivos${sesionQR?.pruebaId === p.id ? ' ●' : ''}`], ['calificar', '✅ Calificar'], ['resultados', '📈 Resultados']];
   return `
   <div class="cabecera"><div><h1>${esc(p.titulo || 'Sin título')}</h1><p class="sub">${p.interactiva ? esc(FORMATOS_AULA[p.formato]) : p.tipo === 'taller' ? '📄 Taller' : '🧪 Prueba tipo Saber'} · ${esc(nombreArea(p.areaId))} · ${p.grupoId ? esc(nombreGrupoId(p.grupoId)) : gradoPrueba(p) + '°'}</p></div>
-    <div class="acciones"><button class="btn" onclick="ir('pruebas')">← Volver</button>
+    <div class="acciones"><button class="btn" onclick="volverDesdeEditor('pruebas')">← Volver</button>
       ${p.planeacionId && porId(S.planeaciones,p.planeacionId) ? `<button class="btn" onclick="editarPlaneacion('${p.planeacionId}')">Planeación</button>`:''}
       ${p.interactiva ? '' : `<button class="btn" onclick="exportarPrueba('${p.id}','estudiante')">📄 Word del estudiante</button>
       <button class="btn" onclick="exportarPrueba('${p.id}','docente')">🔑 Clave del docente</button>

@@ -189,7 +189,12 @@ async function externalizarRecursos() {
 }
 // Devuelve el cursor al final de un campo tras repintar (si el campo sigue en pantalla)
 function reenfocar(selector) { const i = document.querySelector(selector); if (i) { i.focus(); i.setSelectionRange?.(i.value.length, i.value.length); } }
-function marcarGuardado(texto) { const el = document.getElementById('estado-guardado'); if (el) el.textContent = texto; }
+function marcarGuardado(texto) {
+  const el = document.getElementById('estado-guardado');
+  if (!el) return;
+  el.title = el.textContent = texto;
+  el.dataset.icono = texto.startsWith('⚠') ? '⚠' : texto === 'Guardando…' ? '…' : '✓';
+}
 async function pasoGuardado() {
   try {
     await externalizarRecursos();
@@ -202,7 +207,7 @@ async function pasoGuardado() {
     const E = estadoActual();
     const claves = JSON.stringify(E.config.ia?.claves || {});
     if (claves !== ultimasClaves) { await api.guardarClaves(E.config.ia?.claves || {}); ultimasClaves = claves; }
-    marcarGuardado('Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }));
+    if (!temporizadorGuardado) marcarGuardado('Guardado ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }));
     reintentoGuardado.n = 0;
   } catch (e) {
     marcarGuardado('⚠️ Error al guardar');
@@ -238,6 +243,7 @@ function aplicarRespaldo(datos) {
   if (ui.archivo) salirDeArchivo(false);
   const claves = S?.config?.ia?.claves || {};
   S = migrar(datos);
+  reiniciarFiltros();
   if (!Array.isArray(S.registroNotas)) S.registroNotas = []; // el registro pasa a ser el del respaldo
   REG.cache = S.registroNotas.slice(); REG.pend = [];
   reiniciarRegistroNotas();
@@ -403,6 +409,39 @@ const VISTAS = [
   { id: 'configuracion', ico: '⚙️', nombre: 'Configuración' },
 ];
 
+// Solo se recuerdan las selecciones explícitas, sin textos ni nombres de estudiantes.
+function recordarFiltros(modulo) {
+  if (ui.archivo) return;
+  const c = ui[modulo];
+  const campos = ['grupoId','areaId','periodoId'];
+  if (modulo === 'filtroPlan') campos.push('tipo','estado','orden');
+  if (modulo === 'cur') campos.push('grado');
+  (S.config.filtrosDocente ||= {})[modulo] = Object.fromEntries(campos.filter(k => k in c).map(k => [k,c[k]]));
+  guardar();
+}
+function filtrosDocente(modulo) {
+  const c = S.config.filtrosDocente?.[modulo] || {};
+  const f = {};
+  for (const [k, lista] of [['grupoId', S.grupos], ['areaId', S.areas], ['periodoId', S.config.periodos]]) {
+    if (porId(lista, c[k]) || c[k] === '') f[k] = c[k];
+  }
+  if (modulo === 'filtroPlan') {
+    if (Object.hasOwn(TIPOS_PLAN, c.tipo)) f.tipo = c.tipo;
+    if (['borrador','terminada'].includes(c.estado)) f.estado = c.estado;
+    if (c.orden === 'asc') f.orden = 'asc';
+  }
+  if (modulo === 'cur' && c.grado) f.grado = String(c.grado);
+  if (['asis','cal'].includes(modulo) && f.areaId && (!f.grupoId ||
+      (areasDeGrupo(f.grupoId).length && !porId(areasDeGrupo(f.grupoId), f.areaId)))) delete f.areaId;
+  return f;
+}
+function volverDesdeEditor(destino) {
+  const origen = ui.volverEditor;
+  if (!origen || origen.editor !== ui.vista) return ir(destino);
+  ir(origen.vista, origen.params);
+  document.getElementById('contenido').scrollTop = origen.y;
+}
+
 function ir(vista, params = {}) {
   if (vista.startsWith('personal-')) {
     params = {indice: (S.config.menusDocente || []).findIndex(m => 'personal-' + m.id === vista)};
@@ -410,6 +449,12 @@ function ir(vista, params = {}) {
   }
   if (vista === 'aula') { abrirAula(); return; } // se abre encima, en pantalla completa
   if (vista !== 'pizarra') ui.enfoque = false;
+  if (vista !== ui.vista) {
+    const editores = ['editor', 'pruebaEditor', 'alumnos'];
+    ui.volverEditor = editores.includes(vista) && VISTAS.some(v => v.id === ui.vista)
+      ? { editor: vista, vista: ui.vista, params: ui.params, y: document.getElementById('contenido').scrollTop } : null;
+    document.getElementById('ultimo-cambio')?.remove();
+  }
   ui.vista = vista;
   ui.params = params;
   render();
@@ -479,9 +524,11 @@ function renderNav() {
 
 const RENDERS = {};
 function render() {
+  capturarPendiente();
   renderNav();
   const fn = RENDERS[ui.vista] || RENDERS.inicio;
   document.getElementById('contenido').innerHTML = (ui.archivo ? bandaArchivo() : '') + (ui.vista === 'inicio' && ui.novedades ? tarjetaNovedades(ui.novedades) : '') + fn(ui.params);
+  if (ui.vista === 'inicio') recuperarPendiente();
   aplicarMenu();
   if (RENDERS[ui.vista + '_despues']) RENDERS[ui.vista + '_despues'](ui.params);
 }
@@ -503,48 +550,54 @@ RENDERS.inicio = () => {
   const borradores = S.planeaciones.filter((p) => p.estado !== 'terminada').length;
   const configurado = c.institucion && c.docente;
   const alertas = calcularAlertas();
+  const conAlertas = alertas.length || ['calificaciones','asistencia','calendario','comunicados'].some(vistaVisible);
+  const planear = vistaVisible('planeaciones');
+  const grupos = vistaVisible('grupos');
+  const eventosVisibles = vistaVisible('calendario');
+  const horarioVisible = vistaVisible('horario');
 
   return `
   <div class="cabecera"><div>
     <h1>${c.docente ? '¡Hola, ' + esc(c.docente.split(' ')[0]) + '!' : 'Bienvenido(a) a Tiza'}</h1>
     <p class="sub">${esc(fechaLarga(hoy))}${periodo ? ' · ' + esc(periodo.nombre) : ''}${c.institucion ? ' · ' + esc(c.institucion) : ''}</p>
   </div><div class="acciones">
-    <button class="btn" onclick="nuevaPlaneacion()">＋ Nueva planeación</button>
-    <button class="btn" onclick="ir('asistencia')">✅ Tomar asistencia</button>
-    <button class="btn" onclick="abrirAula()">🎲 Herramientas de aula</button>
-    <button class="btn" onclick="ir('pizarras')">🖍️ Tableros</button>
+    ${vistaVisible('planeaciones') ? `<button class="btn" onclick="nuevaPlaneacion()">＋ Nueva planeación</button>` : ''}
+    ${vistaVisible('asistencia') ? `<button class="btn" onclick="ir('asistencia')">✅ Tomar asistencia</button>` : ''}
+    ${vistaVisible('aula') ? `<button class="btn" onclick="abrirAula()">🎲 Herramientas de aula</button>` : ''}
+    ${vistaVisible('pizarras') ? `<button class="btn" onclick="ir('pizarras')">🖍️ Tableros</button>` : ''}
   </div></div>
 
-  ${!configurado ? `<div class="alerta info"><b>Primeros pasos:</b> 1) Completa los datos en <a href="#" onclick="irAConfig('institucion')">Configuración</a> (institución, docente, periodos).
-    2) Crea tus <a href="#" onclick="ir('grupos')">áreas, grupos y alumnos</a>. 3) Arma tu <a href="#" onclick="ir('curricular')">planeación curricular</a> (plan de área y malla). 4) ¡Planea tus clases!</div>` : ''}
+  ${!configurado ? `<div class="alerta info">Completa tus datos en <a href="#" onclick="irAConfig('institucion');return false">Configuración</a>.
+    ${grupos ? `Crea tus <a href="#" onclick="ir('grupos');return false">grupos y alumnos</a>.` : ''}
+    ${vistaVisible('curricular') ? `Revisa la <a href="#" onclick="ir('curricular');return false">planeación curricular</a>.` : ''}</div>` : ''}
 
-  <div id="clase-en-inicio">${resumenClaseAhora()}</div>
-  <div class="rejilla r2" style="align-items:start">
+  ${vistaVisible('miClase') ? `<div id="clase-en-inicio">${resumenClaseAhora()}</div>` : ''}
+  <div class="rejilla ${conAlertas ? 'r2' : ''}" style="align-items:start">
     ${tarjetaMisPendientes()}
-    ${tarjetaAlertas(alertas)}
+    ${conAlertas ? tarjetaAlertas(alertas) : ''}
   </div>
-  ${tarjetaSemana(alertas)}
-  ${tarjetaClasesHoy()}
-  <div class="estadisticas">
-    <div class="estadistica"><div class="num">${S.grupos.length}</div><div class="eti">Grupos</div></div>
-    <div class="estadistica"><div class="num">${S.alumnos.filter((a) => a.activo !== false).length}</div><div class="eti">Estudiantes</div></div>
-    <div class="estadistica"><div class="num">${S.planeaciones.length}</div><div class="eti">Planeaciones</div></div>
-    <div class="estadistica"><div class="num">${borradores}</div><div class="eti">En borrador</div></div>
-    <div class="estadistica"><div class="num">${S.planeaciones.filter((p) => p.enBanco).length}</div><div class="eti">En el banco</div></div>
-  </div>
+  ${vistaVisible('calificaciones') || (horarioVisible && planear) ? tarjetaSemana(alertas) : ''}
+  ${horarioVisible ? tarjetaClasesHoy() : ''}
+  ${grupos || planear ? `<div class="estadisticas">
+    ${grupos ? `<div class="estadistica"><div class="num">${S.grupos.length}</div><div class="eti">Grupos</div></div>
+    <div class="estadistica"><div class="num">${S.alumnos.filter((a) => a.activo !== false).length}</div><div class="eti">Estudiantes</div></div>` : ''}
+    ${planear ? `<div class="estadistica"><div class="num">${S.planeaciones.length}</div><div class="eti">Planeaciones</div></div>
+    <div class="estadistica"><div class="num">${borradores}</div><div class="eti">En borrador</div></div>` : ''}
+    ${vistaVisible('banco') ? `<div class="estadistica"><div class="num">${S.planeaciones.filter((p) => p.enBanco).length}</div><div class="eti">En el banco</div></div>` : ''}
+  </div>` : ''}
 
-  <div class="rejilla r2">
-    <div class="tarjeta"><h2>Clases de los próximos 7 días</h2>
+  <div class="rejilla ${planear && eventosVisibles ? 'r2' : ''}">
+    ${planear ? `<div class="tarjeta"><h2>Clases de los próximos 7 días</h2>
       ${proximas.length ? `<ul class="lista-simple">${proximas.slice(0, 12).map(({ p, s }) => `
         <li><div><b>${esc(fechaLarga(s.fecha))}</b> · ${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))}<br>
         <span class="ayuda">${esc(s.titulo || p.titulo || 'Sin título')}</span></div>
         <button class="btn pequeno" onclick="editarPlaneacion('${p.id}')">Abrir</button></li>`).join('')}</ul>`
         : '<p class="ayuda">No hay clases planeadas para esta semana.</p>'}
-    </div>
-    <div class="tarjeta"><h2>Próximos eventos (30 días)</h2>
+    </div>` : ''}
+    ${eventosVisibles ? `<div class="tarjeta"><h2>Próximos eventos (30 días)</h2>
       ${eventos.length ? `<ul class="lista-simple">${eventos.map((e) => `<li><div><span class="item ${esc(e.tipo)}" style="display:inline-block">${esc(nombreTipoAgenda(e.tipo))}</span> <b>${esc(e.titulo)}</b></div><span class="ayuda">${esc(fechaCorta(e.fecha))}${e.fechaFin && e.fechaFin !== e.fecha ? ' – ' + esc(fechaCorta(e.fechaFin)) : ''}</span></li>`).join('')}</ul>`
         : '<p class="ayuda">Sin eventos. Agrégalos desde el <a href="#" onclick="ir(\'calendario\')">Calendario</a>.</p>'}
-    </div>
+    </div>` : ''}
   </div>`;
 };
 

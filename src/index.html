@@ -25,7 +25,7 @@
     <div class="menu-pie"><div class="fila" style="justify-content:space-between;margin-bottom:6px">
       <span><button title="Tema claro / oscuro" onclick="cambiarTema(document.body.classList.contains('oscuro') ? 'claro' : 'oscuro')">🌓</button> <button title="Personalizar el menú (ocultar y ordenar módulos)" onclick="irAConfig('apariencia','tarjeta-menu')">🧭</button> <button id="boton-compacto" title="Menú compacto (solo íconos)" onclick="alternarCompacto()">⇤</button> <button id="boton-bloquear" title="Bloquear el programa (Ctrl + L)" onclick="bloquearAhora()" hidden>🔒</button></span>
       <span><button title="Letra más pequeña" onclick="cambiarZoom(-1)">A−</button> <button title="Letra más grande" onclick="cambiarZoom(1)">A+</button></span></div>
-      <div id="estado-guardado">Datos guardados en este equipo</div></div>
+      <div id="estado-guardado" role="status" data-icono="✓" title="Datos guardados en este equipo">Datos guardados en este equipo</div></div>
   </aside>
   <button id="mostrar-menu" title="Mostrar el menú (Ctrl + B)" aria-label="Mostrar el menú" onclick="alternarBarraLateral()">☰</button>
   <button id="salir-enfoque" title="Salir del modo enfoque (Ctrl + Shift + B)" onclick="alternarEnfoque()">⤡ Salir del modo enfoque</button>

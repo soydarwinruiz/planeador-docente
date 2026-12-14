@@ -71,7 +71,7 @@ function tarjetaDato(valor, etiqueta, extra = '') {
 
 // ---------- Vista ----------
 RENDERS.seguimiento = () => {
-  const c = ui.seg || (ui.seg = { grupoId: '', alumnoId: '', areaId: '', periodoId: '' });
+  const c = ui.seg || (ui.seg = { grupoId: '', alumnoId: '', areaId: '', periodoId: '', ...filtrosDocente('seg') });
   if (!S.grupos.length) return `<h1>Seguimiento del estudiante</h1><div class="tarjeta vacio"><div class="grande">📈</div>Primero crea tus grupos y estudiantes.</div>`;
   if (!c.grupoId || !porId(S.grupos, c.grupoId)) c.grupoId = [...S.grupos].sort(ordenGrupos)[0].id;
   if (!c.periodoId) c.periodoId = periodoActual()?.id || '';
@@ -80,9 +80,9 @@ RENDERS.seguimiento = () => {
   return `
   <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div></div>
   <div class="filtros tarjeta">
-    <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.alumnoId='';render()">${opcionesGrupos(c.grupoId)}</select></div>
+    <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.alumnoId='';render();recordarFiltros('seg')">${opcionesGrupos(c.grupoId)}</select></div>
     <div style="min-width:260px"><label>Estudiante</label><select onchange="ui.seg.alumnoId=this.value;render()"><option value="">— Resumen del grupo —</option>${alumnos.map((a) => `<option value="${a.id}" ${a.id === c.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}</option>`).join('')}</select></div>
-    <div><label>Periodo</label><select onchange="ui.seg.periodoId=this.value;render()">${opcionesPeriodos(c.periodoId)}</select></div>
+    <div><label>Periodo</label><select onchange="ui.seg.periodoId=this.value;render();recordarFiltros('seg')">${opcionesPeriodos(c.periodoId)}</select></div>
     ${c.alumnoId ? `<div style="margin-left:auto"><button class="btn" onclick="moverAlumnoSeg(-1)">◀</button> <button class="btn" onclick="moverAlumnoSeg(1)">▶</button></div>` : ''}
   </div>
   ${c.alumnoId ? vistaAlumno(c) : vistaGrupoSeg(c)}`;
@@ -160,7 +160,7 @@ function vistaAlumno(c) {
   <div class="rejilla r2" style="align-items:start">
     <div class="tarjeta"><h3>Promedio general por periodo</h3>${graficaLinea(serie, { ref: +S.config.notaAprobacion, titulo: 'Promedio general por periodo' })}</div>
     <div class="tarjeta"><div class="cabecera" style="margin-bottom:6px"><h3 style="margin:0">Componentes – ${esc(per?.nombre || '')}</h3>
-      <select style="width:auto" onchange="ui.seg.areaId=this.value;render()">${opcionesAreas(c.areaId, null, areas)}</select></div>
+      <select style="width:auto" onchange="ui.seg.areaId=this.value;render();recordarFiltros('seg')">${opcionesAreas(c.areaId, null, areas)}</select></div>
       ${plArea ? graficaBarras(plArea.criterios.map((cr) => ({ nombre: `${cr.nombre} (${cr.peso}%)`, v: promedioCriterio(cr, al.id), detalle: `${cr.actividades.filter((a) => nota(a.id, al.id) != null).length} de ${cr.actividades.length} actividades calificadas` })), { ref: +S.config.notaAprobacion })
         : '<p class="ayuda">Aún no hay programación evaluativa para esta área y periodo.</p>'}
     </div>

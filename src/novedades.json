@@ -74,5 +74,12 @@
     "Al reabrir una sesión por cinco minutos pueden continuar quienes quedaron a mitad de la prueba. Las entregas voluntarias y las ya valoradas permanecen cerradas.",
     "En el panel de dispositivos puedes revisar las respuestas de la pregunta actual. Los PIN están ocultos al comenzar y vuelven a ocultarse al proyectar.",
     "Si continúas desde otro dispositivo, la pestaña anterior te avisa y deja de admitir cambios."
+  ],
+  "2.7.0": [
+    "Elige tus módulos en el asistente inicial o en Configuración → Apariencia y menú. Inicio se adapta a tu selección y conserva el pendiente que estés escribiendo durante la sesión.",
+    "Tiza protege los periodos con información vinculada y revisa la nota de aprobación. Asistencia y Excel respetan la opción «Todo el año» y omiten fechas vacías.",
+    "Puedes deshacer el último cambio de asistencia, entrega o nota directa durante unos segundos. Si el registro cambió desde el celular, se conserva la versión más reciente.",
+    "Al agregar eventos, elige si suspenden clases. El horario avisa si hay cruces y la planeación automática respeta descansos y sábados desactivados.",
+    "Tiza recuerda los filtros de trabajo. Al volver desde una planeación, una prueba o la lista de alumnos recuperas la posición de la pantalla anterior."
   ]
 }

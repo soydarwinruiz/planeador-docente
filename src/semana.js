@@ -9,7 +9,7 @@ function resumenSemana() {
   if (typeof clasesSinPlan === 'function' && Object.keys(horario().celdas || {}).length) r.sinPlan = clasesSinPlan(difDias(hoy, domingo) + 1);
   const per = periodoDeFecha(hoy);
   const desde = sumarDias(hoy, -30);
-  for (const pl of S.planillas.filter((p) => !per || p.periodoId === per.id)) {
+  if (vistaVisible('calificaciones')) for (const pl of S.planillas.filter((p) => !per || p.periodoId === per.id)) {
     const al = alumnosDe(pl.grupoId);
     if (!al.length) continue;
     for (const cr of pl.criterios) for (const a of cr.actividades) {
@@ -30,6 +30,7 @@ function resumenSemana() {
 
 function tarjetaSemana(alertas = []) {
   const r = resumenSemana();
+  if (!vistaVisible('horario') || !vistaVisible('planeaciones')) r.sinPlan = [];
   const actividadesEnAlertas = new Set(alertas.filter(a => a.clave.startsWith('act|')).map(a => a.clave.split('|')[1]));
   r.porCalificar = r.porCalificar.filter(({a}) => !actividadesEnAlertas.has(a.id));
   const total = r.sinPlan.length + r.porCalificar.length + r.riesgo.length + (r.noEntregaron ? 1 : 0);
@@ -43,10 +44,10 @@ function tarjetaSemana(alertas = []) {
     <summary onclick="(S.config.apariencia ||= {}).semanaAbierta={semana:'${lunesDe(hoyISO())}',abierta:!this.parentNode.open};guardar()">
       <h2 style="display:inline;margin:0">📋 Tu semana</h2> <span class="ayuda">${total ? `${total} cosa(s) por resolver` : 'sin tareas adicionales'}</span></summary>
     ${total ? `<ul class="lista-simple" style="margin-top:10px">
-      ${Object.values(porGrupo).map((x) => linea('📝', `<b>${esc(nombreGrupoId(x.c.grupoId))} · ${esc(nombreArea(x.c.areaId))}</b>: ${x.fechas.length} clase(s) sin planear (${x.fechas.map((f) => esc(fechaCorta(f))).join(', ')})`, 'Planear', `nuevaPlaneacion('${x.fechas[0]}')`)).join('')}
+      ${Object.values(porGrupo).map((x) => linea('📝', `<b>${esc(nombreGrupoId(x.c.grupoId))} · ${esc(nombreArea(x.c.areaId))}</b>: ${x.fechas.length} clase(s) sin planear (${x.fechas.map((f) => esc(fechaCorta(f))).join(', ')})`, 'Planear', `planearClaseDe('${x.c.grupoId}','${x.c.areaId}','${x.fechas[0]}')`)).join('')}
       ${r.porCalificar.slice(0, 8).map((x) => linea('📊', `<b>${esc(nombreGrupoId(x.pl.grupoId))} · ${esc(nombreArea(x.pl.areaId))}</b>: "${esc(x.a.nombre)}" — ${x.sin} sin nota`, 'Calificar', `ui.cal={grupoId:'${x.pl.grupoId}',areaId:'${x.pl.areaId}',periodoId:'${x.pl.periodoId}',pestana:'entregas'};ui.ent={actId:'${x.a.id}',sel:{},nota:'',a:'seleccionados',respetar:true};ir('calificaciones')`)).join('')}
       ${r.porCalificar.length > 8 ? linea('📊', `y ${r.porCalificar.length - 8} actividad(es) más por calificar`) : ''}
-      ${r.noEntregaron ? linea('📥', `${r.noEntregaron} entrega(s) marcadas como "no entregó" y sin nota en el periodo`, 'Comunicados', `ir('comunicados')`) : ''}
+      ${r.noEntregaron ? linea('📥', `${r.noEntregaron} entrega(s) marcadas como "no entregó" y sin nota en el periodo`, vistaVisible('comunicados') ? 'Comunicados' : '', `ir('comunicados')`) : ''}
       ${r.riesgo.map((x) => linea('🚦', `<b>${esc(nombreGrupoId(x.pl.grupoId))} · ${esc(nombreArea(x.pl.areaId))}</b>: ${x.n} estudiante(s) en rojo`, 'Ver', `ui.cal={grupoId:'${x.pl.grupoId}',areaId:'${x.pl.areaId}',periodoId:'${x.pl.periodoId}',pestana:'riesgo'};ir('calificaciones')`)).join('')}
 
     </ul>` : '<p class="ayuda" style="margin-top:8px">No hay tareas adicionales en el resumen semanal.</p>'}
