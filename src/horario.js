@@ -68,6 +68,7 @@ function problemasHorario() {
 function resumenCargaDocente() {
   let asignadas = 0, programadas = 0;
   for (const g of S.grupos) for (const area of g.areas || []) {
+    if (porId(S.areas, area.areaId)?.archivada) continue;
     asignadas += Number(area.horas) || 0;
     programadas += horasSemanales(g.id, area.areaId);
   }
@@ -77,7 +78,7 @@ function resumenCargaDocente() {
 RENDERS.horario = () => {
   const h = horario();
   const dias = DIAS_HORARIO.filter(([d]) => d <= (h.sabado ? 6 : 5));
-  const combos = S.grupos.slice().sort(ordenGrupos).flatMap((g) => (g.areas || []).map((a) => ({ g, a: porId(S.areas, a.areaId) })).filter((x) => x.a));
+  const combos = S.grupos.slice().sort(ordenGrupos).flatMap((g) => (g.areas || []).map((a) => ({ g, a: porId(S.areas, a.areaId) })).filter((x) => x.a && !x.a.archivada));
   const opcionesCelda = (sel) => `<option value="">—</option>` + combos.map(({ g, a }) => { const v = `${g.id}|${a.id}`; return `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(g.nombre)} · ${esc(a.abreviatura || a.nombre)}</option>`; }).join('');
   const resumen = combos.map(({ g, a }) => ({ g, a, n: horasSemanales(g.id, a.id), plan: +((g.areas || []).find((x) => x.areaId === a.id)?.horas || 0) })).filter((x) => x.n || x.plan);
   return `

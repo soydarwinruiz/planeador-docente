@@ -10,6 +10,7 @@ RENDERS.grupos = () => {
   const grupos = [...S.grupos].sort(ordenGrupos);
   return `
   <div class="cabecera"><div><h1>Grupos y alumnos</h1><p class="sub">Registra tus áreas, los grupos donde las dictas y la lista de estudiantes.</p></div></div>
+  <button class="btn" onclick="revisarIntegridad()">Diagnóstico de integridad</button>
   ${resumenCargaDocente()}
   <div class="grupos-paneles">
     <div class="tarjeta">
@@ -29,8 +30,8 @@ RENDERS.grupos = () => {
     <div class="tarjeta">
       <div class="cabecera"><h2 style="margin:0">Áreas / asignaturas</h2><button class="btn pequeno primario" onclick="editarArea()">＋ Área</button></div>
       ${S.areas.length ? `<ul class="lista-simple">${S.areas.map((a) => `
-        <li><div><b>${esc(a.nombre)}</b>${a.abreviatura ? ` <span class="ayuda">(${esc(a.abreviatura)})</span>` : ''}</div>
-        <div><button class="icono" title="Editar" onclick="editarArea('${a.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarArea('${a.id}')">🗑️</button></div></li>`).join('')}</ul>`
+        <li><div><b>${esc(a.nombre)}</b> ${a.archivada ? '· Archivada' : ''}${a.abreviatura ? ` <span class="ayuda">(${esc(a.abreviatura)})</span>` : ''}</div>
+        <div><button class="icono" title="Editar" onclick="editarArea('${a.id}')">✏️</button><button class="icono" title="${a.archivada ? 'Reactivar' : 'Eliminar o archivar'}" onclick="eliminarArea('${a.id}')">${a.archivada ? 'Reactivar' : '🗑️'}</button></div></li>`).join('')}</ul>`
         : `<p class="ayuda">Aún no hay áreas.</p><button class="btn pequeno" onclick="agregarAreasSugeridas()">Agregar áreas obligatorias (Ley 115)</button>`}
     </div>
   </div>`;
@@ -59,11 +60,39 @@ function guardarArea(id) {
   guardar(); cerrarModal(); render();
 }
 async function eliminarArea(id) {
-  const usos = S.planeaciones.filter((p) => p.areaId === id).length;
-  if (!(await confirmar(`¿Eliminar el área "${nombreArea(id)}"?${usos ? ` Tiene ${usos} planeación(es) que quedarán sin área.` : ''}`))) return;
-  S.areas = S.areas.filter((a) => a.id !== id);
-  S.grupos.forEach((g) => { g.areas = (g.areas || []).filter((x) => x.areaId !== id); });
+  const area = porId(S.areas, id);
+  if (!area) return;
+  if (area.archivada) {
+    area.archivada = false;
+    guardar(); render(); return;
+  }
+  const registros = Object.entries(S).filter(([k, v]) => Array.isArray(v) && k !== 'papelera')
+    .map(([k, v]) => [k, v.filter(x => x?.areaId === id || x?.ajustes?.some?.(a => a.areaId === id)).length])
+    .filter(([, n]) => n);
+  for (const campo of ['asistencia', 'observaciones', 'recuperaciones', 'cronograma']) {
+    const n = Object.keys(S[campo] || {}).filter(k => k.split('|')[campo === 'cronograma' ? 0 : 1] === id && Object.keys(S[campo][k] || {}).length).length;
+    if (n) registros.push([campo, n]);
+  }
+  const grupos = S.grupos.filter(g => g.areas?.some(x => x.areaId === id)).length;
+  const notas = S.planillas.filter(p => p.areaId === id).flatMap(p => p.criterios.flatMap(c => c.actividades))
+    .reduce((n, a) => n + Object.keys(S.notas[a.id] || {}).length, 0);
+  const resumen = `${notas} notas, ${grupos} grupos, ${celdasVinculadas('areaId', id)} franjas.`;
+  if (registros.length) {
+    const detalle = registros.map(([k, n]) => n + ' ' + k).join(', ');
+    if (!await confirmar(`${area.nombre} tiene datos vinculados (${detalle}). ${resumen} Se conservarán las notas y los informes. Se quitará del horario. ¿Archivar?`, { boton: 'Archivar' })) return;
+    if (!await respaldarAntesDeCambiar()) return;
+    area.archivada = true;
+  } else {
+    if (!await confirmar(`¿Eliminar ${area.nombre}? Se retirará de ${resumen}`)) return;
+    if (!await respaldarAntesDeCambiar()) return;
+    S.areas = S.areas.filter(a => a.id !== id);
+    S.grupos.forEach(g => { g.areas = (g.areas || []).filter(x => x.areaId !== id); });
+  }
+  quitarFranjas('areaId', id);
   guardar(); render();
+}
+function quitarFranjas(campo, id) {
+  for (const [k, c] of Object.entries(S.horario?.celdas || {})) if (c?.[campo] === id) delete S.horario.celdas[k];
 }
 
 function jornadasInstitucion() {
@@ -88,7 +117,7 @@ function editarGrupo(id) {
     <div class="campo"><label><input type="checkbox" id="m-director" ${g.director ? 'checked' : ''}> Soy director(a) de este grupo</label></div>
     <h3>Áreas que dictas en este grupo</h3><p>Intensidad del grupo: <b id="carga-grupo">0</b> horas semanales</p>
     ${S.areas.length ? `<table class="tabla"><thead><tr><th></th><th>Área</th><th>Horas semanales</th></tr></thead><tbody>
-      ${S.areas.map((a) => `<tr><td><input type="checkbox" class="m-area" onchange="actualizarCargaGrupo()" value="${a.id}" ${a.id in asignadas ? 'checked' : ''}></td><td>${esc(a.nombre)}</td>
+      ${S.areas.filter(a => !a.archivada || a.id in asignadas).map((a) => `<tr><td><input type="checkbox" class="m-area" onchange="actualizarCargaGrupo()" value="${a.id}" ${a.id in asignadas ? 'checked' : ''}></td><td>${esc(a.nombre)}</td>
         <td><input type="number" min="1" max="20" id="h-${a.id}" oninput="actualizarCargaGrupo()" value="${esc(asignadas[a.id] || 4)}" style="width:80px"></td></tr>`).join('')}</tbody></table>`
       : '<p class="alerta">Primero crea las áreas en la columna izquierda.</p>'}
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarGrupo('${id || ''}')">Guardar</button></div>`);
@@ -108,19 +137,34 @@ function guardarGrupo(id) {
     director: document.getElementById('m-director').checked,
     areas: [...document.querySelectorAll('.m-area:checked')].map((c) => ({ areaId: c.value, horas: +document.getElementById('h-' + c.value).value || 0 })),
   };
-  if (id) Object.assign(porId(S.grupos, id), datos);
+  if (id) {
+    const retiradas = (porId(S.grupos, id).areas || []).filter(x => !datos.areas.some(y => y.areaId === x.areaId));
+    if (retiradas.some(x => S.planillas.some(p => p.grupoId === id && p.areaId === x.areaId))) {
+      return aviso('Hay planillas vinculadas. Conserva esas áreas en el grupo para mantener el historial.', 'error');
+    }
+    for (const [k, c] of Object.entries(S.horario?.celdas || {})) {
+      if (c.grupoId === id && retiradas.some(x => x.areaId === c.areaId)) delete S.horario.celdas[k];
+    }
+    Object.assign(porId(S.grupos, id), datos);
+  }
   else S.grupos.push({ id: uid(), ...datos });
   guardar(); cerrarModal(); render();
 }
 async function eliminarGrupo(id) {
-  const n = alumnosDe(id).length;
-  if (!(await confirmar(`¿Eliminar el grupo ${nombreGrupoId(id)}? Se eliminarán sus ${n} estudiantes, asistencia y notas. Las planeaciones se conservan.`))) return;
+  const n = S.alumnos.filter(a => a.grupoId === id).length;
+  const planillas = S.planillas.filter(p => p.grupoId === id);
+  const cantidad = planillas.length;
+  const notas = planillas.flatMap(p => p.criterios.flatMap(c => c.actividades))
+    .reduce((n, a) => n + Object.keys(S.notas[a.id] || {}).length, 0);
+  if (!(await confirmar(`¿Eliminar el grupo ${nombreGrupoId(id)}? Se eliminarán sus ${n} estudiantes, asistencia, ${notas} notas de grupo, ${cantidad} planillas y ${celdasVinculadas("grupoId", id)} franjas. Las planeaciones se conservan.`))) return;
+  if (!await respaldarAntesDeCambiar()) return;
+  quitarFranjas('grupoId', id);
   const alumnosIds = new Set(S.alumnos.filter((a) => a.grupoId === id).map((a) => a.id));
+  S.traslados = (S.traslados || []).filter(t => !alumnosIds.has(t.alumnoId));
   S.grupos = S.grupos.filter((g) => g.id !== id);
   S.alumnos = S.alumnos.filter((a) => a.grupoId !== id);
   for (const k of Object.keys(S.asistencia)) if (k.startsWith(id + '|')) delete S.asistencia[k];
-  const planillasBorrar = S.planillas.filter((p) => p.grupoId === id);
-  for (const pl of planillasBorrar) for (const c of pl.criterios) for (const a of c.actividades) { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; }
+  for (const pl of planillas) for (const c of pl.criterios) for (const a of c.actividades) { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; }
   S.planillas = S.planillas.filter((p) => p.grupoId !== id);
   for (const al of alumnosIds) borrarEntregasAlumno(al);
   for (const k of Object.keys(S.notas)) for (const al of alumnosIds) delete S.notas[k][al];
@@ -153,7 +197,7 @@ RENDERS.alumnos = ({ grupoId }) => {
     <td><input value="${esc(a.celular || '')}" onchange="cambiarAlumno('${a.id}','celular',this.value)" placeholder="300…" style="width:115px"></td>
     <td><input type="email" value="${esc(a.correo || '')}" onchange="cambiarAlumno('${a.id}','correo',this.value.trim())" placeholder="correo@…" style="min-width:150px"></td>
     <td><input value="${esc(a.observaciones || '')}" onchange="cambiarAlumno('${a.id}','observaciones',this.value)" placeholder="Ej.: diagnóstico, apoyos…" style="min-width:160px"></td>
-    <td style="white-space:nowrap">${a.piar && vistaVisible('piar') ? `<button class="btn pequeno" onclick="ir('piarEditor',{alumnoId:'${a.id}'})">📝 PIAR</button>` : ''}<button class="icono" title="Mover a otro grupo" onclick="moverAlumno('${a.id}')">↔️</button><button class="icono" title="Retirar" onclick="retirarAlumno('${a.id}')">🚪</button></td>
+    <td style="white-space:nowrap">${a.piar && vistaVisible('piar') ? `<button class="btn pequeno" onclick="ir('piarEditor',{alumnoId:'${a.id}'})">📝 PIAR</button>` : ''}${S.traslados?.some(t => t.alumnoId === a.id) ? `<button class="btn pequeno" onclick="historialTraslados('${a.id}')">Historial</button>` : ''}<button class="icono" title="Mover a otro grupo" onclick="moverAlumno('${a.id}')">↔️</button><button class="icono" title="Retirar" onclick="retirarAlumno('${a.id}')">🚪</button></td>
   </tr>`).join('')}</tbody></table></div>` : `<div class="tarjeta vacio"><div class="grande">🧑‍🎓</div>Agrega estudiantes uno a uno o pega la lista copiada desde Excel o el SIMAT.</div>`}
   ${retirados.length ? `<h2>Retirados (${retirados.length})</h2><ul class="lista-simple tarjeta">${retirados.map((a) => `<li>${esc(nombreAlumno(a))}<div><button class="btn pequeno" onclick="cambiarAlumno('${a.id}','activo',true);render()">Reintegrar</button> <button class="btn pequeno peligro" onclick="eliminarAlumno('${a.id}')">Eliminar definitivamente</button></div></li>`).join('')}</ul>` : ''}`;
 };
@@ -183,7 +227,11 @@ async function retirarAlumno(id) {
 }
 async function eliminarAlumno(id) {
   const a = porId(S.alumnos, id);
-  if (!(await confirmar(`¿Eliminar definitivamente a ${nombreAlumno(a)} con todas sus notas?`))) return;
+  const n = Object.values(S.notas).filter(m => m[id] != null).length;
+  const entregas = Object.values(S.entregas || {}).filter(m => m[id]).length;
+  if (!(await confirmar(`¿Eliminar a ${nombreAlumno(a)}? Se borrarán ${n} notas, ${entregas} registros de entrega y su historial de traslados.`))) return;
+  if (!await respaldarAntesDeCambiar()) return;
+  S.traslados = (S.traslados || []).filter(t => t.alumnoId !== id);
   S.alumnos = S.alumnos.filter((x) => x.id !== id);
   borrarEntregasAlumno(id);
   for (const k of Object.keys(S.notas)) delete S.notas[k][id];
@@ -194,8 +242,9 @@ function moverAlumno(id) {
   const a = porId(S.alumnos, id);
   abrirModal(`<h2>Mover a ${esc(nombreAlumno(a))}</h2>
     <div class="campo"><label>Nuevo grupo</label><select id="m-grupo">${opcionesGrupos(a.grupoId)}</select></div>
-    <p class="ayuda">Las notas registradas en el grupo anterior no se trasladan.</p>
-    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="porId(S.alumnos,'${id}').grupoId=document.getElementById('m-grupo').value;guardar();cerrarModal();render()">Mover</button></div>`);
+    <p class="ayuda">El historial del grupo anterior se conserva.</p>
+    <label><input type="checkbox" id="m-copiar"> Copiar notas sin sobrescribir datos. Deben coincidir área, periodo, criterio, actividad e instrumento, sin duplicados.</label>
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="trasladarAlumno('${id}')">Mover</button></div>`);
 }
 
 function pegarLista(grupoId) {
@@ -241,4 +290,96 @@ function plantillaDeGrupo(id) {
   const t = S.plantillas.find((x) => x.alcance === 'grupo' && x.grupoId === id && !x.areaId);
   if (t) editarPlantilla(t.id);
   else editarPlantilla(null, { alcance: 'grupo', grupoId: id, grado: porId(S.grupos, id).grado, nombre: `Plantilla ${nombreGrupoId(id)}` });
+}
+
+function celdasVinculadas(campo, id) {
+  return Object.values(S.horario?.celdas || {}).filter(c => c?.[campo] === id).length;
+}
+function celdaInvalida(c) {
+  const g = porId(S.grupos, c?.grupoId);
+  const a = porId(S.areas, c?.areaId);
+  return !g || !a || a.archivada || !g.areas?.some(x => x.areaId === a.id);
+}
+function limpiarHorario() {
+  for (const [k, c] of Object.entries(S.horario?.celdas || {})) {
+    if (celdaInvalida(c)) delete S.horario.celdas[k];
+  }
+}
+function diagnosticoAcademico() {
+  const fallos = [];
+  const vistos = new Set(), actividades = new Set();
+  for (const p of S.planillas) {
+    const clave = [p.grupoId, p.areaId, p.periodoId].join('|');
+    if (vistos.has(clave)) fallos.push('Planilla duplicada: ' + clave);
+    vistos.add(clave);
+    if (!porId(S.grupos, p.grupoId)?.areas?.some(a => a.areaId === p.areaId) ||
+        !porId(S.areas, p.areaId) || !porId(S.config.periodos, p.periodoId)) fallos.push('Planilla desvinculada: ' + clave);
+    for (const a of p.criterios.flatMap(c => c.actividades)) {
+      if (actividades.has(a.id)) fallos.push('Actividad duplicada: ' + a.nombre);
+      actividades.add(a.id);
+    }
+  }
+  const alumnos = new Set(S.alumnos.map(a => a.id));
+  for (const [id, notas] of Object.entries(S.notas)) {
+    for (const [al, n] of Object.entries(notas)) {
+      if (!actividades.has(id) || !alumnos.has(al)) fallos.push('Nota desvinculada: ' + id + ' / ' + al);
+      else if (!Number.isFinite(+n) || +n < S.config.escalaMin || +n > S.config.escalaMax) fallos.push('Nota fuera de escala: ' + id + ' / ' + al);
+    }
+  }
+  const documentos = new Set();
+  for (const a of S.alumnos) {
+    if (!porId(S.grupos, a.grupoId)) fallos.push('Estudiante sin grupo: ' + nombreAlumno(a));
+    const doc = String(a.documento || '').trim();
+    if (doc && documentos.has(doc)) fallos.push('Documento repetido: ' + nombreAlumno(a));
+    documentos.add(doc);
+  }
+  for (const [k, c] of Object.entries(S.horario?.celdas || {})) if (celdaInvalida(c)) fallos.push('Franja desvinculada: ' + k);
+  return fallos;
+}
+function revisarIntegridad() {
+  const lista = diagnosticoAcademico();
+  abrirModal(`<h2>Integridad académica</h2><p>Se revisaron estudiantes, planillas, notas y horario.</p>
+    ${lista.length ? '<ul>' + lista.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : 'Sin inconsistencias detectadas.'}`);
+}
+
+function notasParaTraslado(al, destino) {
+  const filas = [];
+  for (const p of S.planillas.filter(p => p.grupoId === al.grupoId)) {
+    const compatible = areasDeGrupo(destino).some(a => a.id === p.areaId && !a.archivada);
+    const otra = compatible && buscarPlanilla(destino, p.areaId, p.periodoId);
+    for (const criterio of p.criterios) for (const act of criterio.actividades) {
+      const valor = nota(act.id, al.id);
+      if (valor == null) continue;
+      const iguales = pl => pl.criterios.filter(c => c.nombre === criterio.nombre)
+        .flatMap(c => c.actividades).filter(a => a.nombre === act.nombre && (a.rubricaId || '') === (act.rubricaId || ''));
+      const candidatas = otra && iguales(p).length === 1 ? iguales(otra) : [];
+      const d = candidatas.length === 1 ? candidatas[0] : null;
+      const libre = d && nota(d.id, al.id) == null && !entrega(d.id, al.id) && !S.notasRubrica?.[d.id]?.[al.id];
+      filas.push({ area: nombreArea(p.areaId), periodo: porId(S.config.periodos, p.periodoId)?.nombre,
+        criterio: criterio.nombre, actividad: act.nombre, valor, origen: act.id, destino: libre ? d.id : '' });
+    }
+  }
+  return filas;
+}
+async function trasladarAlumno(id) {
+  const al = porId(S.alumnos, id), destino = document.getElementById('m-grupo').value;
+  const copiar = document.getElementById('m-copiar').checked;
+  if (!al || al.grupoId === destino || !porId(S.grupos, destino)) return aviso('Elige otro grupo.', 'error');
+  const notas = notasParaTraslado(al, destino);
+  const n = copiar ? notas.filter(f => f.destino).length : 0;
+  if (!await confirmar(`Se conservarán ${notas.length} notas en el historial y se copiarán ${n} a ${nombreGrupoId(destino)}. ¿Continuar?`, { boton: 'Trasladar', peligro: false })) return;
+  if (!await respaldarAntesDeCambiar()) return;
+  (S.traslados ||= []).push({ alumnoId: id, fecha: hoyISO(), desde: nombreGrupoId(al.grupoId), hasta: nombreGrupoId(destino), notas });
+  al.grupoId = destino;
+  if (copiar) for (const f of notas) {
+    if (!f.destino || nota(f.destino, id) != null) continue;
+    registrarNota(f.destino, id, f.valor);
+    if (entrega(f.origen, id)) registrarEntrega(f.destino, id, entrega(f.origen, id), fechaDeEntrega(f.origen, id));
+  }
+  guardar(); render();
+}
+function historialTraslados(id) {
+  const lista = (S.traslados || []).filter(t => t.alumnoId === id);
+  abrirModal('<h2>Historial de traslados</h2>' + lista.map(t => `<h3>${esc(t.fecha)} · ${esc(t.desde)} → ${esc(t.hasta)}</h3>
+    <ul>${t.notas.map(f => `<li>${esc([f.periodo, f.area, f.criterio, f.actividad].join(' · '))} · ${fmtNota(f.valor)}</li>`).join('')}</ul>`).join(''));
 }

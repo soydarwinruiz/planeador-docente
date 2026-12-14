@@ -23,8 +23,8 @@ function dificultadesDe(grupoId, areaId, periodoId, alumnoId) {
   const r = [];
   for (const cr of pl.criterios) {
     const pr = promedioCriterio(cr, alumnoId);
-    const bajas = cr.actividades.filter((a) => { const n = nota(a.id, alumnoId); return n == null ? !!(a.fecha && a.fecha <= hoyISO()) : enBajo(n); });
-    if ((pr != null && enBajo(pr)) || bajas.length) r.push(`${cr.nombre}: ${fmtNota(pr)}${bajas.length ? ' (' + bajas.map((a) => `${a.nombre} ${nota(a.id, alumnoId) == null ? 'sin entregar' : fmtNota(nota(a.id, alumnoId))}`).join(', ') + ')' : ''}`);
+    const bajas = cr.actividades.filter((a) => { const n = nota(a.id, alumnoId); return actividadPendiente(a, alumnoId) || (n != null && enBajo(n)); });
+    if ((pr != null && enBajo(pr)) || bajas.length) r.push(`${cr.nombre}: ${fmtNota(pr)}${bajas.length ? ' (' + bajas.map((a) => `${a.nombre} ${actividadPendiente(a, alumnoId) ? 'sin entregar' : fmtNota(nota(a.id, alumnoId))}`).join(', ') + ')' : ''}`);
   }
   return r;
 }

@@ -34,15 +34,20 @@ function notaNecesariaAnual(grupoId, areaId, alumnoId) {
   return (meta * W - conocido) / restante;
 }
 
+function umbralesRiesgo() {
+  const aprob = +S.config.notaAprobacion, max = +S.config.escalaMax;
+  const margen = (max - aprob) / 4;
+  return { alerta: aprob + margen, alto: aprob + 2 * margen, caida: (max - S.config.escalaMin) * 0.15 };
+}
 function riesgoAlumno(grupoId, areaId, periodoId, alumnoId) {
   const pl = buscarPlanilla(grupoId, areaId, periodoId);
   const per = porId(S.config.periodos, periodoId);
   const aprob = +S.config.notaAprobacion, max = +S.config.escalaMax, min = +S.config.escalaMin;
   const r = { nota: null, necesaria: null, porEvaluar: 1, pendientes: 0, asis: asistenciaAlumno(alumnoId, grupoId, per), anual: notaNecesariaAnual(grupoId, areaId, alumnoId), motivos: [], estado: 'gris', mensaje: '' };
   if (!pl) return r;
-  const hoy = hoyISO();
   r.nota = notaFinal(pl, alumnoId);
-  r.pendientes = pl.criterios.flatMap((c) => c.actividades).filter((a) => a.fecha && a.fecha <= hoy && nota(a.id, alumnoId) == null).length;
+  Object.assign(r, balanceEntregas(pl, alumnoId));
+  const { alerta, alto, caida } = umbralesRiesgo();
   const nn = notaNecesariaPeriodo(pl, alumnoId);
   if (nn) { r.porEvaluar = nn.porEvaluar; r.necesaria = nn.necesaria; r.asegurada = nn.asegurada; }
   // tendencia: periodo anterior
@@ -58,13 +63,13 @@ function riesgoAlumno(grupoId, areaId, periodoId, alumnoId) {
   else r.mensaje = `Necesita ${fmtNota(r.necesaria)} en promedio en lo que falta (${Math.round(r.porEvaluar * 100)}% de la nota por evaluar).`;
   // motivos
   if (bajo) r.motivos.push(`Nota actual ${fmtNota(r.nota)}`);
-  if (r.necesaria != null && r.porEvaluar > 0.0001 && r.necesaria >= 3.5 && !r.asegurada) r.motivos.push(`Necesita ${fmtNota(Math.min(r.necesaria, max))}${r.necesaria > max ? '+' : ''} en lo que falta`);
+  if (r.necesaria != null && r.porEvaluar > 0.0001 && r.necesaria >= alerta && !r.asegurada) r.motivos.push(`Necesita ${fmtNota(Math.min(r.necesaria, max))}${r.necesaria > max ? '+' : ''} en lo que falta`);
   if (r.pendientes) r.motivos.push(`${r.pendientes} actividad(es) sin entregar`);
   if (r.asis && r.asis.pct < 85) r.motivos.push(`Asistencia ${r.asis.pct}%`);
-  if (notaAnt != null && notaAnt - r.nota >= 0.7) r.motivos.push(`Bajó ${fmtNota(notaAnt - r.nota)} frente al periodo anterior`);
+  if (notaAnt != null && notaAnt - r.nota >= caida) r.motivos.push(`Bajó ${fmtNota(notaAnt - r.nota)} frente al periodo anterior`);
   const imposible = (r.porEvaluar <= 0.0001 && bajo) || (r.necesaria != null && r.necesaria > max);
-  if (imposible || (bajo && (r.necesaria >= 4 || r.pendientes >= 2 || (r.asis && r.asis.pct < 80)))) r.estado = 'rojo';
-  else if (bajo || r.nota < aprob + 0.5 || r.pendientes || (r.necesaria != null && r.necesaria >= 3.5 && !r.asegurada) || (r.asis && r.asis.pct < 85) || (notaAnt != null && notaAnt - r.nota >= 0.7)) r.estado = 'amarillo';
+  if (imposible || (bajo && (r.necesaria != null && r.necesaria >= alto || r.pendientes >= 2 || (r.asis && r.asis.pct < 80)))) r.estado = 'rojo';
+  else if (bajo || r.nota < alerta || r.pendientes || (r.necesaria != null && r.necesaria >= alerta && !r.asegurada) || (r.asis && r.asis.pct < 85) || (notaAnt != null && notaAnt - r.nota >= caida)) r.estado = 'amarillo';
   else r.estado = 'verde';
   return r;
 }
@@ -82,14 +87,14 @@ function vistaRiesgo(c) {
     ${filas.map(({ a, r }) => `<tr>
       <td>${puntoSemaforo(r.estado)}</td><td>${esc(nombreAlumno(a))} ${a.piar ? '<span class="chip piar">PIAR</span>' : ''}</td>
       <td class="num ${claseNota(r.nota)}"><b>${fmtNota(r.nota)}</b></td><td class="num">${r.nota == null ? '—' : Math.round(r.porEvaluar * 100) + '%'}</td>
-      <td style="max-width:300px">${esc(r.mensaje)}</td>
+      <td style="max-width:300px">${esc(r.mensaje)} ${indicadoresEntregas(r)}</td>
       <td class="num ${r.anual != null && r.anual > +S.config.escalaMax ? 'bajo' : ''}" title="Promedio que necesita en los periodos que faltan para aprobar el año">${r.anual == null ? '—' : r.anual <= +S.config.escalaMin ? '✔' : r.anual > +S.config.escalaMax ? 'No alcanza' : fmtNota(r.anual)}</td>
       <td class="ayuda">${r.motivos.map(esc).join(' · ')}</td>
       <td style="white-space:nowrap">${r.estado === 'rojo' || r.estado === 'amarillo' ? `<button class="icono" title="Comunicado al acudiente" onclick="ui.seg={grupoId:'${c.grupoId}',areaId:'${c.areaId}',periodoId:'${c.periodoId}'};comunicadoPara('${a.id}','bajo')">✉️</button>
         <button class="icono" title="Plan de apoyo" onclick="ui.cal.pestana='apoyo';render()">🆘</button>` : ''}
         <button class="icono" title="Seguimiento" onclick="ui.seg={grupoId:'${c.grupoId}',alumnoId:'${a.id}',periodoId:'${c.periodoId}',areaId:'${c.areaId}'};ir('seguimiento')">👁️</button></td></tr>`).join('')}
   </tbody></table></div>
-  <p class="ayuda">🔴 Riesgo alto: va perdiendo y necesita 4,0 o más en lo que falta, tiene 2 o más actividades sin entregar, asistencia menor al 80% o ya no alcanza. 🟡 En observación: está cerca del límite, tiene algo pendiente, bajó frente al periodo anterior o necesita 3,5 o más. "Para el año" es el promedio que necesita en los periodos que faltan.</p>`;
+  <p class="ayuda">🔴 Riesgo alto: va perdiendo y necesita ${fmtNota(umbralesRiesgo().alto)} o más en lo que falta, tiene 2 o más actividades sin entregar, asistencia menor al 80% o ya no alcanza. 🟡 En observación: está cerca del límite, tiene algo pendiente, bajó frente al periodo anterior o necesita ${fmtNota(umbralesRiesgo().alerta)} o más. "Para el año" es el promedio que necesita en los periodos que faltan.</p>`;
 }
 
 // Tarjeta "¿Cuánto necesita?" en el seguimiento del estudiante
@@ -98,7 +103,7 @@ function tarjetaCalculadora(grupoId, alumnoId, periodoId) {
   const filas = areas.map((ar) => ({ ar, r: riesgoAlumno(grupoId, ar.id, periodoId, alumnoId) })).filter((x) => x.r.nota != null);
   if (!filas.length) return '';
   return `<div class="tarjeta"><h3 style="margin-top:0">🧮 ¿Cuánto necesita para aprobar?</h3><table class="tabla"><thead><tr><th></th><th>Área</th><th class="num">Nota actual</th><th>En lo que falta del periodo</th><th class="num">Para el año</th></tr></thead><tbody>
-    ${filas.sort((x, y) => ORDEN_SEMAFORO[x.r.estado] - ORDEN_SEMAFORO[y.r.estado]).map(({ ar, r }) => `<tr><td>${puntoSemaforo(r.estado, r.motivos.join(' · '))}</td><td>${esc(ar.nombre)}</td><td class="num ${claseNota(r.nota)}"><b>${fmtNota(r.nota)}</b></td><td>${esc(r.mensaje)}</td>
+    ${filas.sort((x, y) => ORDEN_SEMAFORO[x.r.estado] - ORDEN_SEMAFORO[y.r.estado]).map(({ ar, r }) => `<tr><td>${puntoSemaforo(r.estado, r.motivos.join(' · '))}</td><td>${esc(ar.nombre)}</td><td class="num ${claseNota(r.nota)}"><b>${fmtNota(r.nota)}</b></td><td>${esc(r.mensaje)} ${indicadoresEntregas(r)}</td>
       <td class="num">${r.anual == null ? '—' : r.anual <= +S.config.escalaMin ? '✔' : r.anual > +S.config.escalaMax ? 'No alcanza' : fmtNota(r.anual)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }

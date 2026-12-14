@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   abrirPEI: () => ipcRenderer.invoke('pei:abrir'),
   ubicacionDatos: () => ipcRenderer.invoke('datos:ubicacion'),
   abrirCarpetaDatos: () => ipcRenderer.invoke('datos:abrirCarpeta'),
+  respaldoPrevio: () => ipcRenderer.invoke('respaldo:previo'),
   exportarRespaldo: (estado) => ipcRenderer.invoke('respaldo:exportar', estado),
   importarRespaldo: () => ipcRenderer.invoke('respaldo:importar'),
   confirmarRestauracion: () => ipcRenderer.invoke('respaldo:confirmarRestauracion'),

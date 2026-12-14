@@ -228,6 +228,15 @@ window.addEventListener('beforeunload', () => {
   if (cambios) { api.guardarAlCerrar(cambios); ultimasPartes = partes; }
   if (REG.pend.length) api.registroAgregarSync(REG.pend.splice(0));
 });
+async function respaldarAntesDeCambiar() {
+  if (ui.archivo) return false;
+  cadenaGuardado = cadenaGuardado.then(pasoGuardado);
+  await cadenaGuardado;
+  if (!reintentoGuardado.n && await api.respaldoPrevio().catch(() => false)) return true;
+  cancelarPapelera();
+  aviso('No se pudo crear el respaldo. Se canceló el cambio.', 'error');
+  return false;
+}
 function guardar() {
   if (ui.archivo && !ui.archivo.guardandoActual && !ui.archivo.avisado) { ui.archivo.avisado = true; aviso('Estás consultando un año anterior: los cambios que hagas aquí no se guardan.', 'error'); }
   if (typeof cerrarPapelera === 'function' && !ui.archivo) cerrarPapelera();
@@ -374,7 +383,7 @@ function opciones(lista, seleccionado, { vacio = null, valor = (x) => x.id, text
   return html;
 }
 function opcionesGrupos(sel, vacio) { return opciones([...S.grupos].sort(ordenGrupos), sel, { vacio, texto: nombreGrupo }); }
-function opcionesAreas(sel, vacio, lista = S.areas) { return opciones(lista, sel, { vacio }); }
+function opcionesAreas(sel, vacio, lista = S.areas) { return opciones(lista.filter(a => !a.archivada || a.id === sel), sel, { vacio }); }
 function opcionesPeriodos(sel, vacio) { return opciones(S.config.periodos, sel, { vacio }); }
 function ordenGrupos(a, b) { return (a.grado - b.grado) || String(a.nombre).localeCompare(String(b.nombre), 'es', { numeric: true }); }
 

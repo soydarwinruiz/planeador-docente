@@ -136,9 +136,11 @@ function vistaAlumno(c) {
   const asis = asistenciaAlumno(al.id, c.grupoId, per);
   const hoy = hoyISO();
   const pendientes = [];
+  let recibidas = 0;
   for (const ar of areas) {
     const pl = buscarPlanilla(c.grupoId, ar.id, c.periodoId);
     if (!pl) continue;
+    recibidas += balanceEntregas(pl, al.id).porCalificar;
     for (const cr of pl.criterios) for (const a of cr.actividades) if (actividadPendiente(a, al.id, hoy)) pendientes.push({ ar, a });
   }
   const bajas = areas.filter((ar) => { const pl = buscarPlanilla(c.grupoId, ar.id, c.periodoId); const n = pl ? notaFinal(pl, al.id) : null; return n != null && redondear(n) < +S.config.notaAprobacion; });
@@ -154,7 +156,7 @@ function vistaAlumno(c) {
     ${tarjetaDato(fmtNota(prom), `Promedio – ${esc(per?.nombre || '')}`, chipDesempeno(prom))}
     ${tarjetaDato(asis ? asis.pct + '%' : '—', 'Asistencia del periodo', asis ? `<div class="ayuda">${asis.faltas} falta(s) / ${asis.total} clases</div>` : '')}
     ${tarjetaDato(bajas.length, 'Áreas en desempeño bajo', bajas.length ? `<div class="ayuda">${bajas.map((b) => esc(b.nombre)).join(', ')}</div>` : '')}
-    ${tarjetaDato(pendientes.length, 'Entregas pendientes', '<div class="ayuda">En las áreas consultadas</div>')}
+    ${tarjetaDato(pendientes.length, 'Entregas pendientes', indicadoresEntregas({ pendientes: pendientes.length, porCalificar: recibidas }))}
   </div>
   ${tarjetaCalculadora(c.grupoId, al.id, c.periodoId)}
   <div class="rejilla r2" style="align-items:start">

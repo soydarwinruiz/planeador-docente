@@ -66,7 +66,7 @@ function respaldoAutomatico({ forzar = false } = {}) {
     if (!bd.existe() || (!forzar && !hayCambios) || !bd.llave()) return;
     bd.legible(); // una base dañada o ilegible no reemplaza a los respaldos buenos
     fs.mkdirSync(RESPALDOS(), { recursive: true });
-    const reciente = path.join(RESPALDOS(), `respaldo_${fechaArchivo()}.db`);
+    const reciente = path.join(RESPALDOS(), `respaldo_${fechaArchivo()}_${Date.now()}.db`);
     try { bd.copiarA(reciente); } catch (e) { fs.rmSync(reciente, { force: true }); throw e; } // sin copias a medias (disco lleno)
     fs.copyFileSync(reciente, path.join(RESPALDOS(), `diario_${fechaArchivo().slice(0, 10)}.db`)); // el último del día queda como respaldo de ese día
     hayCambios = false;
@@ -76,6 +76,7 @@ function respaldoAutomatico({ forzar = false } = {}) {
     };
     podar('respaldo_', MAX_RECIENTES);
     podar('diario_', MAX_DIARIOS);
+    return true;
   } catch (e) { console.error('Error en respaldo automático', e); }
 }
 function leerRespaldoAuto(nombre) {

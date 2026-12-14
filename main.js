@@ -382,6 +382,10 @@ ipcMain.handle('nube:elegir', async () => {
   return canceled ? null : filePaths[0];
 });
 ipcMain.handle('nube:configurar', (_e, carpeta) => { carpetaNube = carpeta || ''; ultimoEnNube = null; return true; });
+ipcMain.handle('respaldo:previo', () => {
+  exigirDesbloqueo();
+  return !!respaldoAutomatico({ forzar: true });
+});
 ipcMain.handle('nube:respaldar', () => respaldarEnCarpeta({ forzar: true }));
 setInterval(() => respaldarEnCarpeta(), 20 * 60 * 1000);
 

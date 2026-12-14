@@ -44,7 +44,7 @@ function cerrarPapelera() {
     difPapelera(p.antes[k], S[k], [k], ops);
   }
   if (!ops.length) return;
-  (S.papelera ||= []).unshift({ id: uid(), fecha: new Date().toISOString(), etiqueta: p.etiqueta, ops });
+  (S.papelera ||= []).unshift({ id: uid(), anio: S.config.anio, fecha: new Date().toISOString(), etiqueta: p.etiqueta, ops });
   if (S.papelera.length > PAPELERA_MAX) S.papelera.length = PAPELERA_MAX;
   avisoPapelera(S.papelera[0].id);
 }
@@ -150,6 +150,8 @@ function resumenPapelera(e) {
 async function recuperarPapelera(id) {
   const e = (S.papelera || []).find((x) => x.id === id);
   if (!e) return;
+  if (e.anio != null && String(e.anio) !== String(S.config.anio)) return aviso('El registro pertenece a otro año lectivo.', 'error');
+  if (e.anio == null && !await confirmar('Este registro antiguo no indica el año lectivo. ¿Confirmas que pertenece al año ' + S.config.anio + '?', { boton: 'Recuperar', papelera: false })) return;
   origenNotas('papelera');
   const fallidas = aplicarPapelera(e);
   S.papelera = S.papelera.filter((x) => x.id !== id);

@@ -1,4 +1,10 @@
 {
+  "2.8.0": [
+    "Las entregas recibidas sin nota se distinguen de las pendientes. El riesgo se adapta a la escala institucional.",
+    "El cierre incluye cobertura, aprobación entre evaluados, vista previa y borradores por periodo.",
+    "Archiva asignaturas, consulta traslados y revisa la integridad académica desde Grupos y alumnos.",
+    "Cada año tiene su propia papelera y sus festivos. Los cambios importantes cuentan con un respaldo previo."
+  ],
   "2.4.0": [
     "Consulta las horas de clase asignadas y las franjas programadas en Mi horario y en Grupos y alumnos.",
     "Planifica proyectos y centros de interés, vincula estudiantes y exporta un informe de seguimiento a Word.",

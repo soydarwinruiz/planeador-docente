@@ -36,9 +36,11 @@ function calcularAlertas() {
     const al = alumnosDe(pl.grupoId); if (!al.length) continue;
     for (const cr of pl.criterios) for (const a of cr.actividades) {
       if (!a.fecha || a.fecha > hoy || a.fecha < desde) continue;
-      const sin = al.filter((x) => nota(a.id, x.id) == null).length;
+      const recibidas = al.filter(x => porCalificar(a.id, x.id)).length;
+      const faltantes = al.filter(x => actividadPendiente(a, x.id, hoy)).length;
+      const sin = recibidas + faltantes;
       if (!sin) continue;
-      add(`act|${a.id}|${sin}`, sin === al.length ? 'urgente' : 'aviso', '📊', `<b>${esc(nombreGrupoId(pl.grupoId))} · ${esc(nombreArea(pl.areaId))}:</b> "${esc(a.nombre)}" (${esc(fechaCorta(a.fecha))}) ${sin === al.length ? 'sin calificar' : `sin nota para ${sin} estudiante(s)`}.`,
+      add(`act|${a.id}|${faltantes}|${recibidas}`, sin === al.length ? 'urgente' : 'aviso', '📊', `<b>${esc(nombreGrupoId(pl.grupoId))} · ${esc(nombreArea(pl.areaId))}:</b> "${esc(a.nombre)}" (${esc(fechaCorta(a.fecha))}) ${indicadoresEntregas({ pendientes: faltantes, porCalificar: recibidas })}`,
         `ui.cal={grupoId:'${pl.grupoId}',areaId:'${pl.areaId}',periodoId:'${pl.periodoId}',pestana:'planilla'};ir('calificaciones')`, 'Calificar');
     }
   }

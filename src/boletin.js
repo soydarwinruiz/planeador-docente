@@ -53,15 +53,14 @@ function datosObservacion(c, al) {
   const pl = buscarPlanilla(c.grupoId, c.areaId, c.periodoId);
   const n = pl ? notaFinal(pl, al.id) : null;
   const comps = pl ? pl.criterios.map((cr) => ({ nombre: cr.nombre, v: promedioCriterio(cr, al.id) })).filter((x) => x.v != null) : [];
-  const hoy = hoyISO();
-  const pendientes = pl ? pl.criterios.flatMap((cr) => cr.actividades).filter((a) => a.fecha && a.fecha <= hoy && nota(a.id, al.id) == null).length : 0;
+  const { pendientes, porCalificar } = balanceEntregas(pl, al.id);
   const per = porId(S.config.periodos, c.periodoId);
   const asis = asistenciaAlumno(al.id, c.grupoId, per);
   const plan = planApoyoDe(al.id, c.areaId, c.periodoId);
   const orden = [...comps].sort((a, b) => b.v - a.v);
-  const fort = orden[0] && redondear(orden[0].v) >= 4 ? orden[0] : null;
+  const fort = orden[0] && redondear(orden[0].v) >= (+S.config.notaAprobacion + +S.config.escalaMax) / 2 ? orden[0] : null;
   const debil = [...orden].reverse().find((x) => redondear(x.v) < +S.config.notaAprobacion) || (desempeno(n) === 'Básico' && orden.length > 1 ? orden[orden.length - 1] : null);
-  return { n, des: desempeno(n), comps, pendientes, asis, plan, fort: fort && fort !== debil ? fort : null, debil };
+  return { n, des: desempeno(n), comps, pendientes, porCalificar, asis, plan, fort: fort && fort !== debil ? fort : null, debil };
 }
 
 function generarObservacion(c, al) {
@@ -78,6 +77,7 @@ function generarObservacion(c, al) {
   if (d.fort) partes.push(elegir(f.fortaleza, semilla + 'f'));
   if (d.debil) partes.push(elegir(f.mejorar, semilla + 'm'));
   if (d.pendientes) partes.push(f.pendientes);
+  if (d.porCalificar) partes.push(`Actividades recibidas pendientes de calificación: ${d.porCalificar}.`);
   if (d.asis && d.asis.pct < 80) partes.push(f.asistencia);
   if (d.plan && d.plan.estado === 'pendiente' && v.fechaPlan) partes.push(f.apoyo);
   partes.push(elegir(f.recomendacion?.[d.des], semilla + 'r'));
@@ -106,7 +106,7 @@ function vistaObservaciones(c) {
   ${alumnos.length ? `<div class="tarjeta" style="padding:0"><table class="tabla"><thead><tr><th style="width:30px">#</th><th style="width:210px">Estudiante</th><th class="num" style="width:60px">Nota</th><th style="width:90px">Desempeño</th><th>Observación</th><th style="width:70px"></th></tr></thead><tbody>
     ${alumnos.map((a, i) => { const d = datosObservacion(c, a); const t = obs[a.id] || ''; return `<tr>
       <td class="num">${i + 1}</td><td>${esc(nombreAlumno(a))} ${a.piar ? '<span class="chip piar">PIAR</span>' : ''}</td>
-      <td class="num ${claseNota(d.n)}"><b>${fmtNota(d.n)}</b></td><td>${chipDesempeno(d.n)}</td>
+      <td class="num ${claseNota(d.n)}"><b>${fmtNota(d.n)}</b></td><td>${chipDesempeno(d.n)} ${indicadoresEntregas(d)}</td>
       <td><textarea rows="3" data-obs="${a.id}" oninput="ponerObservacion('${a.id}',this)" placeholder="${d.n == null ? 'Sin notas en el periodo' : 'Escribe o genera la observación'}">${esc(t)}</textarea>
         <div class="ayuda" style="text-align:right" data-cont="${a.id}">${t.length} caracteres</div></td>
       <td style="white-space:nowrap"><button class="icono" title="Volver a generar" onclick="regenerarObservacion('${a.id}')">↻</button><button class="icono" title="Copiar" onclick="copiarTexto(observacionesDe(ui.cal)['${a.id}']||'')">📋</button></td></tr>`; }).join('')}
@@ -143,7 +143,7 @@ async function observacionesIA() {
   const lineas = alumnos.map((a, i) => {
     const d = datosObservacion(c, a);
     return `E${i + 1}: desempeño ${d.des}; componentes: ${d.comps.map((x) => `${x.nombre} ${desempeno(x.v)}`).join(', ') || '—'}`
-      + `${d.pendientes ? `; ${d.pendientes} actividad(es) sin entregar` : ''}${d.asis && d.asis.pct < 80 ? `; asistencia ${d.asis.pct}%` : ''}${d.plan ? '; tiene plan de apoyo' : ''}${a.piar ? '; tiene PIAR (valorar su proceso individual)' : ''}`;
+      + `${d.pendientes ? `; ${d.pendientes} actividad(es) sin entregar` : ''}${d.porCalificar ? `; ${d.porCalificar} recibidas por calificar` : ''}${d.asis && d.asis.pct < 80 ? `; asistencia ${d.asis.pct}%` : ''}${d.plan ? '; tiene plan de apoyo' : ''}${a.piar ? '; tiene PIAR (valorar su proceso individual)' : ''}`;
   });
   const contexto = [`Área: ${nombreArea(c.areaId)}`, `Grado: ${g ? g.grado + '°' : ''}`, `Periodo: ${nombrePeriodo(c.periodoId)}`,
     desempenosDelPeriodo(c.grupoId, c.areaId, c.periodoId) ? `Desempeños del periodo:\n${desempenosDelPeriodo(c.grupoId, c.areaId, c.periodoId)}` : '',

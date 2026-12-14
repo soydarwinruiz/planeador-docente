@@ -393,7 +393,7 @@ function aplicarNuevoAnio(op) {
     S.alumnos = op.estudiantes ? S.alumnos.filter((a) => a.activo !== false && porId(S.grupos, a.grupoId)) : [];
     S.piar = op.piar ? S.piar.filter((x) => porId(S.alumnos, x.alumnoId)) : [];
     if (op.programacion) {
-      S.planillas = S.planillas.filter((pl) => porId(S.grupos, pl.grupoId));
+      S.planillas = S.planillas.filter((pl) => porId(S.grupos, pl.grupoId) && !porId(S.areas, pl.areaId)?.archivada);
       S.planillas.forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { a.fecha = correrAnio(a.fecha); })));
     } else S.planillas = [];
     if (!op.planesAula) S.planesAula = [];
@@ -410,11 +410,18 @@ function aplicarNuevoAnio(op) {
   if (!op.portafolio) S.portafolio = { evidencias: [], reflexiones: {} };
 
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
-  Object.assign(S, { proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
+  cancelarPapelera();
+  Object.assign(S, { papelera: [], traslados: [], proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
   delete S.config.filtrosDocente;
   reiniciarFiltros();
   S.config.anio = anio;
+  for (const [fecha, titulo] of festivosDelAnio(anio)) {
+    S.eventos.push({ id: uid(), fecha, fechaFin: '', titulo, tipo: 'festivo' });
+  }
+  limpiarHorario();
+  const problemas = diagnosticoAcademico();
+  if (problemas.length) aviso(`Revisa ${problemas.length} alertas de integridad en Grupos.`, 'error');
   S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio); p.fin = correrAnio(p.fin); });
 }
 
