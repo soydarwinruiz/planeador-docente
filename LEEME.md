@@ -157,3 +157,16 @@ El respaldo portable incluye recursos referenciados disponibles (hasta 128 MB en
 - Vincula los tres tipos de instrumento a tus planeaciones y encuéntralos también en el buscador general.
 
 Los pesos son relativos: dos criterios con 3 y 1 representan 75% y 25%. Si no se indica peso, equivale a 1, por lo que los instrumentos antiguos conservan el promedio de criterios iguales. Los años nuevos conservan el banco; los años archivados guardan su fotografía histórica. Puedes importar instrumentos de un archivo anual al activo sin reactivarlo. Los instrumentos de escala incompatible no se importan por el banco hasta ajustarlos a la escala institucional. Las exportaciones incluyen textos de los instrumentos, nunca notas o listas de alumnos; revisa el contenido libre antes de compartirlo.
+
+## Tiza 2.11.0: gestión y seguimiento
+
+- Cierre de periodos evaluativos con fotografía de definitivas, protección de programación, notas, recuperaciones, entregas y escala, y motivos de reapertura.
+- Restauración selectiva desde respaldos automáticos, archivos anuales o respaldos portables: recupera notas individuales, estudiantes faltantes, planeaciones al banco y documentos.
+- Menús contextuales con clic derecho en planeaciones, grupos, instrumentos y documentos.
+- Competencias y evidencias: vincula referentes, planeaciones y actividades evaluadas; consulta resultados por estudiante y exporta a Excel.
+- Asistente de IA local con contexto académico agregado y creación de borradores; editor visual por bloques con texto, tablas, plantillas, vista previa, Word y PDF.
+- Celular docente: diario de campo con detección de conflictos y consulta de progreso individual por competencias.
+- Autoevaluación y coevaluación desde el banco por QR con instrumento congelado, propuestas ponderadas y aprobación explícita para notas vacías.
+- Intercambio bidireccional manual cifrado por carpeta compartida: revisión de diferencias y selección de registros, sin sincronizar bases completas ni sobrescribir archivos.
+
+**Alcance del cierre:** protege la evaluación del periodo, no todo el registro escolar. Asistencia, diario y planeaciones pueden seguir actualizándose; un cierre no completa notas faltantes ni decide promoción. La restauración de notas requiere la misma identidad de año y actividades existentes compatibles, recupera la cifra y no reemplaza el historial. Las planeaciones copiadas no incluyen adjuntos externos. El intercambio por carpeta compartida es manual, no es un replicador automático: exige una copia de origen común para notas, selecciona diferencias de forma explícita, admite hasta 32 MB de datos por copia y no propaga borrados, adjuntos, asistencia, sesiones QR, historial de notas, claves o autorizaciones. Los documentos de conflicto conservan una copia local. La IA integrada debe estar instalada y solo produce borradores, no acciones automáticas. La auto/coevaluación QR requiere conexión local y PIN; el docente aprueba las propuestas.

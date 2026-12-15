@@ -13,6 +13,7 @@ if (process.env.PLANEADOR_DATA_DIR) app.setPath('userData', process.env.PLANEADO
 else app.setPath('userData', path.join(app.getPath('appData'), 'Planeador Docente'));
 const almacen = require('./almacen');
 const portable = require('./respaldo-portable');
+const intercambio = require('./intercambio-seguro');
 const { DIR: DATA_DIR, DATOS: DATA_FILE, RESPALDOS: BACKUP_DIR, fechaArchivo, escribirSeguro, respaldoAutomatico } = almacen;
 const { iniciarAcceso, estaBloqueado } = require('./acceso');
 iniciarAcceso();
@@ -437,6 +438,23 @@ ipcMain.handle('nube:elegir', async () => {
   return canceled ? null : filePaths[0];
 });
 ipcMain.handle('nube:configurar', (_e, carpeta) => { carpetaNube = carpeta || ''; ultimoEnNube = null; return true; });
+// La carpeta se elige explícitamente. No se guarda la contraseña, no se sobrescribe ningún archivo.
+let carpetaIntercambio = '';
+ipcMain.handle('sync:elegir', async () => {
+  exigirDesbloqueo();
+  const {canceled,filePaths}=await dialog.showOpenDialog(ventana,{title:'Carpeta compartida para intercambio cifrado',properties:['openDirectory','createDirectory']});
+  if(canceled||!filePaths.length)return {ok:false};
+  try{carpetaIntercambio=intercambio.preparar(filePaths[0]);return {ok:true,ruta:carpetaIntercambio};}catch(e){return {ok:false,error:e.message};}
+});
+ipcMain.handle('sync:listar', () => {exigirDesbloqueo();try{return {ok:true,archivos:intercambio.listar(carpetaIntercambio)};}catch(e){return {ok:false,error:e.message};}});
+ipcMain.handle('sync:publicar', (_e,clave) => {
+  exigirDesbloqueo();
+  try{if(!estadoTexto())throw Error('Primero guarda los datos.');const datos=datosSelectivos(JSON.parse(estadoTexto()));return {ok:true,nombre:intercambio.publicar(carpetaIntercambio,datos,clave)};}catch(e){return {ok:false,error:e.message};}
+});
+ipcMain.handle('sync:leer', (_e,nombre,clave) => {
+  exigirDesbloqueo();
+  try{return {ok:true,datos:datosSelectivos(intercambio.leer(carpetaIntercambio,nombre,clave))};}catch(e){return {ok:false,error:e.message};}
+});
 ipcMain.handle('respaldo:previo', () => {
   exigirDesbloqueo();
   return !!respaldoAutomatico({ forzar: true });

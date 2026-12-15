@@ -136,7 +136,7 @@ RENDERS.configuracion = () => {
     <p class="ayuda" id="ubicacion-datos"></p>
   </div>
 
-  ${tarjetaNube()}${tarjetaActualizaciones()}${tarjetaCompartir()}`)}
+  ${tarjetaNube()}${tarjetaIntercambioDocente()}${tarjetaActualizaciones()}${tarjetaCompartir()}`)}
 
   ${seccionConfig('anio', '🗓️', 'Año lectivo', 'Iniciar un nuevo año y elegir qué conservar', `
   <div class="tarjeta"><h2>Gestionar año lectivo · ${esc(c.anio)}</h2>

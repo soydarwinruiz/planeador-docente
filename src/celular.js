@@ -263,6 +263,7 @@ const ACCIONES_CEL = {
   nota({ actividadId, alumnoId, valor }) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
+    if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
     if (x.a.rubricaId) return celFalla(400, 'Esta actividad requiere seleccionar los criterios del instrumento; usa Valorar.');
     origenNotas('celular');
     if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
@@ -279,6 +280,7 @@ const ACCIONES_CEL = {
   rubrica({actividadId, alumnoId, seleccion, firma, notaAnterior, seleccionAnterior}) {
     const x = actividadPorId(actividadId), r = x && porId(S.rubricas,x.a.rubricaId);
     if (!r || !alumnoDeGrupo(x.pl.grupoId,alumnoId)) return celFalla(404,'Instrumento o estudiante no disponible.');
+    if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
     if (firma !== JSON.stringify([r.id,r.tipo,r.nombre,r.criterios,r.niveles,r.descriptores])) return celFalla(409,'El instrumento cambió. Vuelve a abrir las notas.',{conflicto:true});
     const actual = S.notasRubrica[actividadId]?.[alumnoId] || {};
     const previo = Object.fromEntries(r.criterios.filter(c => Number.isInteger(actual[c.id])).map(c => [c.id,actual[c.id]]));
@@ -335,6 +337,7 @@ const ACCIONES_CEL = {
   entrega({ actividadId, alumnoId, estado, fecha }) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
+    if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
     if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
     if (estado && !Object.hasOwn(ESTADOS_ENTREGA, estado)) return celFalla(400, 'Estado no válido.');
     if (fecha != null && (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || isoLocal(deISO(fecha)) !== fecha)) return celFalla(400, 'Fecha de entrega no válida.');

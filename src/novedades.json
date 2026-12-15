@@ -1,4 +1,14 @@
 {
+  "2.11.0": [
+    "Cierre de periodos evaluativos con fotografía de definitivas, protección de programación, notas, recuperaciones, entregas y escala, y motivos de reapertura.",
+    "Restauración selectiva desde respaldos automáticos, archivos anuales o respaldos portables: recupera notas individuales, estudiantes faltantes, planeaciones al banco y documentos.",
+    "Menús contextuales con clic derecho en planeaciones, grupos, instrumentos y documentos.",
+    "Competencias y evidencias: vincula referentes, planeaciones y actividades evaluadas; consulta resultados por estudiante y exporta a Excel.",
+    "Asistente de IA local con contexto académico agregado y creación de borradores; editor visual por bloques con texto, tablas, plantillas, vista previa, Word y PDF.",
+    "Celular docente: diario de campo con detección de conflictos y consulta de progreso individual por competencias.",
+    "Autoevaluación y coevaluación desde el banco por QR con instrumento congelado, propuestas ponderadas y aprobación explícita para notas vacías.",
+    "Intercambio bidireccional manual cifrado por carpeta compartida: revisión de diferencias y selección de registros, sin sincronizar bases completas ni sobrescribir archivos."
+  ],
   "2.10.0": [
     "Nuevo acceso directo Banco de instrumentos: busca por nombre, área, grado, competencia, categoría o etiquetas; marca favoritos y reutiliza desde las actividades.",
     "Crea y edita rúbricas, escalas y listas de cotejo con pesos relativos por criterio y un simulador sin modificar las notas. La valoración usa la misma ponderación en computador y celular.",

@@ -1,0 +1,53 @@
+const {assert,fs,path,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,terminar}=require('./util');
+(async()=>{
+  await prueba('Cierre, recuperación, competencias, clic derecho, documentos y QR formativo',async()=>{
+    const dir=nuevaCarpeta(),{app,w,errores}=await abrir(dir);
+    try{
+      await sembrar(w);
+      const x=await w.evaluate(()=>{
+        const per=S.config.periodos[0],pl=obtenerPlanilla('g1','a1',per.id),a=pl.criterios[0].actividades[0];
+        if(!a)throw Error('Sin actividad de prueba');
+        a.rubricaId='';registrarNota(a.id,'al0',4);guardar();
+        S.competenciasDocente.push({id:'comp-prueba',grupoId:'g1',areaId:'a1',periodoId:per.id,nombre:'Resolver problemas',actividades:[a.id],planeaciones:[]});
+        guardar();return {pid:per.id,act:a.id};
+      });await esperarGuardado(w);
+      const comp=await w.evaluate(()=>{const c=porId(S.competenciasDocente,'comp-prueba');return [resultadoCompetenciaDocente(c,'al0'),resultadoCompetenciaDocente(c,'al1'),resumenIAContextoDocente({grupoId:'g1',areaId:'a1',periodoId:c.periodoId})];});
+      assert.equal(comp[0].promedio,4);assert.equal(comp[1].promedio,null);assert.ok(!JSON.stringify(comp[2]).includes('Nombre0'));
+      await w.evaluate(id=>{ir('calificaciones');cambiarCierreDocente(id);document.getElementById('cierre-motivo').value='Cierre de prueba';return confirmarCierreDocente(id,false);},x.pid);
+      await esperarGuardado(w);
+      assert.equal(await w.evaluate(id=>periodoCerradoDocente(id),x.pid),true);
+      const protegido=await w.evaluate(({act,pid})=>{
+        registrarNota(act,'al0',1);
+        const cel=ACCIONES_CEL.nota({actividadId:act,alumnoId:'al0',valor:'2'});
+        S.notas[act].al0=2;guardar();
+        return {n:nota(act,'al0'),cel:cel.codigo,alterados:cierresAlteradosDocente(S),def:notaFinal(buscarPlanilla('g1','a1',pid),'al0')};
+      },x);
+      assert.equal(protegido.n,4);assert.equal(protegido.cel,409);assert.deepEqual(protegido.alterados,[]);assert.ok(protegido.def!=null);
+      await w.evaluate(id=>{cerrarModal();cambiarCierreDocente(id);document.getElementById('cierre-motivo').value='Corrección';return confirmarCierreDocente(id,true);},x.pid);
+      await w.evaluate(({act})=>{cerrarModal();registrarNota(act,'al0',3);guardar();},x);
+      await esperarGuardado(w);assert.equal(datos(dir).notas[x.act].al0,3);
+      await w.evaluate(()=>{ir('documentosDocente');nuevoDocumentoDocente('acta');cambiarDocumentoDocente('titulo','Acta de prueba');cambiarBloqueDocumento(0,'texto','Acuerdos');agregarBloqueDocumento('tabla');guardarDocumentoDocente();});
+      const doc=await w.evaluate(()=>S.documentosDocente[0].id);
+      await w.locator('[data-tiza-contexto="documento"]').first().click({button:'right'});
+      assert.ok(await w.locator('.tiza-contextual').isVisible());await w.keyboard.press('Escape');
+      for(const [tipo,ext] of [['word','docx'],['pdf','pdf']]){
+        const destino=path.join(dir,'acta.'+ext);await app.evaluate(({dialog,shell},ruta)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:ruta});shell.openPath=async()=>'';shell.showItemInFolder=()=>{};},destino);
+        await w.evaluate(([doc,tipo])=>exportarDocumentoDocente(doc,tipo),[doc,tipo]);assert.ok(fs.existsSync(destino)&&fs.statSync(destino).size>100);
+      }
+      const form=await w.evaluate(()=>{
+        const r={id:'ri',nombre:'Prueba',tipo:'cotejo',criterios:[{id:'c-a',nombre:'Uno',peso:3},{id:'c-b',nombre:'Dos',peso:1}],niveles:[],descriptores:{}},f={modo:'co',instrumento:r,min:1,max:5};
+        const p={instrumentoFormativo:f,preguntas:preguntasDesdeInstrumentoDocente(f),paresActividad:{al0:'al1'},registros:{}};
+        p.registros.al0={entregado:true,valores:{[p.preguntas[0].id]:'1',[p.preguntas[1].id]:'0'}};
+        return resultadosFormativosDocente(p);
+      });
+      assert.deepEqual(form,[{evaluador:'al0',destino:'al1',nota:4}]);
+      const movil=await w.evaluate(()=>{
+        const fecha=S.config.periodos[0].inicio,d=diarioMovilDocente('g1','a1',fecha),b={grupoId:'g1',areaId:'a1',fecha,logrado:'Actividad realizada',pendiente:'Repasar',novedades:'',clima:'bien',base:d.firma,operacionId:'test-op'};
+        const r=ACCIONES_CEL.diario(b),repetida=ACCIONES_CEL.diario(b),conflicto=ACCIONES_CEL.diario({...b,operacionId:'otro-op'});
+        return [r.codigo,repetida.codigo,conflicto.codigo,entradaDiario('g1','a1',fecha)?.logrado];
+      });
+      assert.deepEqual(movil,[200,200,409,'Actividad realizada']);await esperarGuardado(w);assert.deepStrictEqual(errores,[]);
+    }finally{await app.close();}
+  });
+  terminar();
+})();
