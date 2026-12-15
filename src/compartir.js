@@ -162,6 +162,7 @@ async function importarPaquete() {
   const r = await api.abrirPaquete();
   if (!r.ok) { if (r.error) aviso(r.error, 'error'); return; }
   const d = r.datos;
+  if(d.soloInstrumentos===true)return mostrarImportacionBancoInstrumentos(d.rubricas);
   const cuenta = (k) => (d[k] || []).length;
   window._paquete = d;
   abrirModal(`<h2>📥 Importar paquete</h2>

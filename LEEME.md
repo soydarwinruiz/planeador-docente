@@ -146,3 +146,14 @@ Sin firma, Windows SmartScreen muestra *"Windows protegió su PC"*. Para quitarl
 - Centro de datos, atajos configurables, aplicación de planes de apoyo a recuperaciones según el SIEE y asistente de refuerzo a partir de resultados.
 
 El respaldo portable incluye recursos referenciados disponibles (hasta 128 MB en total); avisa sobre archivos faltantes. Guarda una copia adicional de los recursos externos. La contraseña del respaldo cifrado no se puede recuperar. El respaldo automático de SQLite no sustituye el respaldo portable de adjuntos. La comparación académica no decide automáticamente la promoción, y las sugerencias de refuerzo requieren revisión docente.
+
+## Banco de instrumentos (2.10.0)
+
+- Nuevo acceso directo Banco de instrumentos: busca por nombre, área, grado, competencia, categoría o etiquetas; marca favoritos y reutiliza desde las actividades.
+- Crea y edita rúbricas, escalas y listas de cotejo con pesos relativos por criterio y un simulador sin modificar las notas. La valoración usa la misma ponderación en computador y celular.
+- Historial de instrumentos: recupera una versión previa como borrador independiente sin recalcular calificaciones anteriores.
+- Genera borradores de los tres tipos con la IA configurada y revísalos antes de guardar; seis instrumentos prediseñados adicionales.
+- Exporta instrumentos a Word, Excel y PDF o comparte archivos editables .planeador. Importa copias con revisión de escala, duplicados y selección, incluso desde años archivados.
+- Vincula los tres tipos de instrumento a tus planeaciones y encuéntralos también en el buscador general.
+
+Los pesos son relativos: dos criterios con 3 y 1 representan 75% y 25%. Si no se indica peso, equivale a 1, por lo que los instrumentos antiguos conservan el promedio de criterios iguales. Los años nuevos conservan el banco; los años archivados guardan su fotografía histórica. Puedes importar instrumentos de un archivo anual al activo sin reactivarlo. Los instrumentos de escala incompatible no se importan por el banco hasta ajustarlos a la escala institucional. Las exportaciones incluyen textos de los instrumentos, nunca notas o listas de alumnos; revisa el contenido libre antes de compartirlo.

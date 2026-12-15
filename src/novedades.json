@@ -1,4 +1,12 @@
 {
+  "2.10.0": [
+    "Nuevo acceso directo Banco de instrumentos: busca por nombre, área, grado, competencia, categoría o etiquetas; marca favoritos y reutiliza desde las actividades.",
+    "Crea y edita rúbricas, escalas y listas de cotejo con pesos relativos por criterio y un simulador sin modificar las notas. La valoración usa la misma ponderación en computador y celular.",
+    "Historial de instrumentos: recupera una versión previa como borrador independiente sin recalcular calificaciones anteriores.",
+    "Genera borradores de los tres tipos con la IA configurada y revísalos antes de guardar; seis instrumentos prediseñados adicionales.",
+    "Exporta instrumentos a Word, Excel y PDF o comparte archivos editables .planeador. Importa copias con revisión de escala, duplicados y selección, incluso desde años archivados.",
+    "Vincula los tres tipos de instrumento a tus planeaciones y encuéntralos también en el buscador general."
+  ],
   "2.9.0": [
     "Papelera de años lectivos: restaura archivos eliminados o bórralos definitivamente de forma explícita. Los respaldos automáticos recuperan también archivos históricos y registros.",
     "Respaldo portable con adjuntos referenciados, vista previa y cifrado opcional con contraseña (.tizaseguro).",

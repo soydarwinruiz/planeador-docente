@@ -96,9 +96,9 @@ function pintarFotosRetro() {
 }
 function textoInstrumento(r) {
   const t = tipoInstrumento(r);
-  if (t === 'cotejo') return `Lista de cotejo "${r.nombre}" (para cada indicador: 1 = sí cumple, 0 = no cumple):\n` + r.criterios.map((c, i) => `${i + 1}. ${c.nombre}`).join('\n');
+  if (t === 'cotejo') return `Lista de cotejo "${r.nombre}" (para cada indicador: 1 = sí cumple, 0 = no cumple):\n` + r.criterios.map((c, i) => `${i + 1}. ${c.nombre} (peso ${porcentajeInstrumento(r,c).toFixed(1)}%)`).join('\n');
   return `${TIPOS_INSTRUMENTO[t].nombre} "${r.nombre}". Niveles (índice: nombre = valor): ${r.niveles.map((n, i) => `${i}: ${n.nombre} = ${n.valor}`).join('; ')}.\nCriterios:\n` +
-    r.criterios.map((c, i) => `${i + 1}. ${c.nombre}${r.descriptores?.[c.id] ? '\n' + r.niveles.map((n, k) => r.descriptores[c.id][k] ? `   - ${n.nombre}: ${r.descriptores[c.id][k]}` : '').filter(Boolean).join('\n') : ''}`).join('\n');
+    r.criterios.map((c, i) => `${i + 1}. ${c.nombre} (peso ${porcentajeInstrumento(r,c).toFixed(1)}%)${r.descriptores?.[c.id] ? '\n' + r.niveles.map((n, k) => r.descriptores[c.id][k] ? `   - ${n.nombre}: ${r.descriptores[c.id][k]}` : '').filter(Boolean).join('\n') : ''}`).join('\n');
 }
 async function evaluarRetro() {
   if (sinIA()) return;

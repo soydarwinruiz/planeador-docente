@@ -184,7 +184,7 @@ function valorarAula(id,aid,qid) {
   const texto=registro.valores[qid]||'';
   abrirModal(`<h2>${esc(q.enunciado)}</h2><p>${esc(texto||'Sin respuesta')}</p>
     <p class="ayuda">${esc(q.respuesta)}</p>
-    ${instrumento ? `<h3>${esc(instrumento.nombre)}</h3>${instrumento.criterios.map((c,i)=>`<label>${esc(c.nombre)}
+    ${instrumento ? `<h3>${esc(instrumento.nombre)}</h3>${instrumento.criterios.map((c,i)=>`<label>${esc(c.nombre)} (${porcentajeInstrumento(instrumento,c).toFixed(1)}%)
       <select class="act-criterio"><option value="">Elegir nivel</option>${niveles.map((n,k)=>`<option value="${k}" ${rev?.indices?.[i]===k?'selected':''}>${esc(n.nombre)} · ${esc(instrumento.descriptores?.[c.id]?.[k]||n.valor)}</option>`).join('')}</select></label>`).join('')}`:''}
     <label>Puntos sobre ${q.puntos}<input type="number" step="any" id="act-puntos" min="0" max="${q.puntos}" value="${rev?.puntos??''}" ${instrumento?'readonly':''}></label>
     <label>Comentario<textarea id="act-comentario">${esc(rev?.comentario)}</textarea></label>
@@ -198,7 +198,9 @@ function valorarAula(id,aid,qid) {
     if (!instrumento) return;
     if (selectores.some(s=>s.value==='')) { puntos.value=''; return; }
     const max=Math.max(...niveles.map(n=>+n.valor));
-    const media=selectores.reduce((sum,s)=>sum+Number(niveles[s.value].valor),0)/selectores.length;
+    if(!pesosInstrumentoValidos(instrumento)||!Number.isFinite(max)||max<=0){puntos.value='';return;}
+    const pesos=instrumento.criterios.map(pesoInstrumento);
+    const media=selectores.reduce((sum,s,i)=>sum+Number(niveles[s.value].valor)*pesos[i],0)/pesos.reduce((x,y)=>x+y,0);
     puntos.value=String(Math.round(q.puntos*media/max*100)/100);
   }
   selectores.forEach(s=>s.onchange=calcular);

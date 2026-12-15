@@ -108,6 +108,13 @@ function sembrarInstrumentos() {
     }
     S.rubricas.push(r);
   }
+  // Completa categorías de los instrumentos integrados sin sobrescribir la organización del docente.
+  const categorias = {'ins-exposicion':'Comunicación oral','ins-debate':'Argumentación','ins-escrito':'Producción escrita','ins-proyecto':'Proyectos','ins-programacion':'Tecnología y programación','ins-laboratorio':'Experimentación','ins-investigacion-fuentes':'Investigación','ins-presentacion-digital':'Producción digital','ins-seguridad-digital':'Ciudadanía digital','ins-portafolio-aprendizaje':'Evaluación formativa','ins-organizador':'Organizadores gráficos','ins-procedimiento':'Procedimientos','ins-consulta':'Investigación','ins-colaborativo':'Trabajo colaborativo','ins-autoevaluacion':'Autoevaluación','ins-coevaluacion':'Coevaluación','ins-heteroevaluacion':'Heteroevaluación'};
+  for(const r of S.rubricas.filter(r=>r.predeterminado)){
+    if(!r.categoria&&categorias[r.id])r.categoria=categorias[r.id];
+    if(!r.areaCatalogo&&['ins-programacion','ins-presentacion-digital','ins-seguridad-digital'].includes(r.id))r.areaCatalogo='Tecnología e informática';
+    if(!r.areaCatalogo&&r.id==='ins-laboratorio')r.areaCatalogo='Ciencias naturales';
+  }
   S.instrumentosSemilla = INSTRUMENTOS_INICIALES.version;
 }
 
@@ -348,7 +355,7 @@ function dibujarEditorRubrica() {
     <p class="ayuda" style="margin-top:-6px">${TIPOS_INSTRUMENTO[t].ayuda}</p>
     <div class="campo"><label>Técnicas o actividades con las que se usa</label><input value="${esc(r.tecnicas || '')}" oninput="rubricaEnEdicion.tecnicas=this.value" placeholder="Ej.: Exposición, debate, foro"></div>
     ${camposCatalogoInstrumento(r)}
-    <p class="ayuda">Peso relativo por criterio (1–1000, admite decimales): todos con 1 pesan igual; 3 y 1 equivalen a 75% y 25%.</p>
+    <p class="ayuda">Peso relativo por criterio (mayor que 0, hasta 1000; admite decimales): todos con 1 pesan igual; 3 y 1 equivalen a 75% y 25%.</p>
     ${t === 'cotejo' ? `
       <table class="tabla"><thead><tr><th>Indicador (se marca Sí o No)</th><th>Peso</th><th></th></tr></thead><tbody>
       ${r.criterios.map((c, ci) => `<tr><td><input value="${esc(c.nombre)}" oninput="rubricaEnEdicion.criterios[${ci}].nombre=this.value"></td>
@@ -369,6 +376,7 @@ function dibujarEditorRubrica() {
 }
 function guardarRubrica() {
   const r = rubricaEnEdicion;
+  if(!r || ui.archivo || !Object.hasOwn(TIPOS_INSTRUMENTO,tipoInstrumento(r)))return;
   if (!nivelesEnEscala(r)) return avisoEscalaInstrumento();
   if (!r.nombre.trim()) return aviso('Ponle un nombre al instrumento', 'error');
   r.criterios = r.criterios.filter((c) => c.nombre.trim());
@@ -377,6 +385,7 @@ function guardarRubrica() {
   if (r.tipo !== 'cotejo' && r.niveles.some(n=>!String(n.nombre||'').trim())) return aviso('Pon un nombre a todos los niveles.','error');
   if(ui.archivo) return;
   normalizarCatalogoInstrumento(r);
+  r.descriptores=Object.fromEntries(r.criterios.filter(c=>r.descriptores?.[c.id]).map(c=>[c.id,r.descriptores[c.id]]));
   if (r.id) {
     const i = S.rubricas.findIndex((x) => x.id === r.id);
     const anterior = S.rubricas[i];

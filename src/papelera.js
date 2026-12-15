@@ -11,7 +11,7 @@ let papeleraPendiente = null;
 // Nombres legibles de las colecciones de datos, para describir el contenido de cada elemento de la papelera
 const PAPELERA_NOMBRES = {
   areas: 'áreas', grupos: 'grupos', alumnos: 'estudiantes', planeaciones: 'planeaciones', asistencia: 'asistencia',
-  planillas: 'programaciones de evaluación', notas: 'calificaciones', notasRubrica: 'calificaciones con rúbrica', rubricas: 'instrumentos de evaluación',
+  planillas: 'programaciones de evaluación', notas: 'calificaciones', notasRubrica: 'calificaciones con rúbrica', rubricas: 'instrumentos de evaluación', historialInstrumentos: 'historial de instrumentos',
   eventos: 'eventos del calendario', cronograma: 'cronograma', planesArea: 'planes de área', mallas: 'mallas curriculares',
   planesPeriodo: 'planes de periodo', planesAula: 'planes de aula', bancoPedagogico: 'banco pedagógico', plantillas: 'plantillas',
   planesApoyo: 'planes de apoyo', piar: 'PIAR', observaciones: 'observaciones', diario: 'diario de campo', pendientes: 'pendientes',

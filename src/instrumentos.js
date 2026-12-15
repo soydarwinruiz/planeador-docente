@@ -10,7 +10,7 @@ function instrumentosFiltrados(){
 }
 function vistaBancoInstrumentos(){
   const f=filtrosBancoInstrumento();
-  return '<div class="tarjeta"><div class="fila" style="justify-content:space-between"><div><b>Biblioteca reutilizable</b><p class="ayuda">Los instrumentos se guardan en el banco. Asígnalos a una actividad en Programación evaluativa o vincúlalos a una planeación. Se conservan al iniciar otro año.</p></div><div class="fila">'+(!ui.archivo?'<button class="btn primario" onclick="editarRubrica()">＋ Nuevo instrumento</button><button class="btn ia" onclick="dialogoIAInstrumento()">✨ Crear con IA</button><button class="btn" onclick="importarBancoInstrumentos()">Importar</button>':'')+'<button class="btn" onclick="exportarBancoInstrumentos()">Exportar selección filtrada</button></div></div><div class="filtros"><div style="flex:1;min-width:200px"><label>Buscar</label><input id="ins-buscar" value="'+esc(f.texto)+'" placeholder="Nombre, criterio, competencia o etiqueta…" oninput="filtrarBancoInstrumento(\'texto\',this.value)"></div><div><label>Tipo</label><select onchange="filtrarBancoInstrumento(\'tipo\',this.value)"><option value="">Todos los tipos</option>'+Object.entries(TIPOS_INSTRUMENTO).map(([k,t])=>'<option value="'+k+'" '+(f.tipo===k?'selected':'')+'>'+esc(t.nombre)+'</option>').join('')+'</select></div><div><label>Área</label><select onchange="filtrarBancoInstrumento(\'area\',this.value)">'+catalogoInstrumentoOpciones('areaCatalogo',f.area,'Todas')+'</select></div><div><label>Grado</label><select onchange="filtrarBancoInstrumento(\'grado\',this.value)">'+catalogoInstrumentoOpciones('gradoCatalogo',f.grado,'Todos')+'</select></div><div><label>Categoría</label><select onchange="filtrarBancoInstrumento(\'categoria\',this.value)">'+catalogoInstrumentoOpciones('categoria',f.categoria,'Todas')+'</select></div><label><input type="checkbox" '+(f.favoritos?'checked':'')+' onchange="filtrarBancoInstrumento(\'favoritos\',this.checked)"> Favoritos</label><button class="btn pequeno" onclick="limpiarFiltrosInstrumentos()">Limpiar filtros</button></div></div><div id="ins-resultados">'+htmlResultadosInstrumentos()+'</div>';
+  return '<div class="tarjeta"><div class="fila" style="justify-content:space-between"><div><b>Biblioteca reutilizable</b><p class="ayuda">Los instrumentos se guardan en el banco. Asígnalos a una actividad en Programación evaluativa o vincúlalos a una planeación. Se conservan al iniciar otro año.</p></div><div class="fila">'+(!ui.archivo?'<button class="btn primario" onclick="editarRubrica()">＋ Nuevo instrumento</button><button class="btn ia" onclick="dialogoIAInstrumento()">✨ Crear con IA</button><button class="btn" onclick="importarBancoInstrumentos()">Importar</button><button class="btn" onclick="elegirAnioInstrumentos()">Desde año archivado</button>':'')+'<button class="btn" onclick="exportarBancoInstrumentos()">Exportar selección filtrada</button></div></div><div class="filtros"><div style="flex:1;min-width:200px"><label>Buscar</label><input id="ins-buscar" value="'+esc(f.texto)+'" placeholder="Nombre, criterio, competencia o etiqueta…" oninput="filtrarBancoInstrumento(\'texto\',this.value)"></div><div><label>Tipo</label><select onchange="filtrarBancoInstrumento(\'tipo\',this.value)"><option value="">Todos los tipos</option>'+Object.entries(TIPOS_INSTRUMENTO).map(([k,t])=>'<option value="'+k+'" '+(f.tipo===k?'selected':'')+'>'+esc(t.nombre)+'</option>').join('')+'</select></div><div><label>Área</label><select onchange="filtrarBancoInstrumento(\'area\',this.value)">'+catalogoInstrumentoOpciones('areaCatalogo',f.area,'Todas')+'</select></div><div><label>Grado</label><select onchange="filtrarBancoInstrumento(\'grado\',this.value)">'+catalogoInstrumentoOpciones('gradoCatalogo',f.grado,'Todos')+'</select></div><div><label>Categoría</label><select onchange="filtrarBancoInstrumento(\'categoria\',this.value)">'+catalogoInstrumentoOpciones('categoria',f.categoria,'Todas')+'</select></div><label><input type="checkbox" '+(f.favoritos?'checked':'')+' onchange="filtrarBancoInstrumento(\'favoritos\',this.checked)"> Favoritos</label><button class="btn pequeno" onclick="limpiarFiltrosInstrumentos()">Limpiar filtros</button></div></div><div id="ins-resultados">'+htmlResultadosInstrumentos()+'</div>';
 }
 function filtrarBancoInstrumento(k,v){filtrosBancoInstrumento()[k]=v;const el=document.getElementById('ins-resultados');if(el)el.innerHTML=htmlResultadosInstrumentos();}
 function limpiarFiltrosInstrumentos(){delete ui.bancoInstrumentos;render();}
@@ -38,9 +38,9 @@ function registrarVersionInstrumento(r){
 }
 function verHistorialInstrumento(id){
   const r=porId(S.rubricas,id),h=S.historialInstrumentos?.[id]||[];if(!r)return;
-  abrirModal('<h2>Historial · '+esc(r.nombre)+'</h2><p>Hasta 25 versiones previas. Recuperar una versión crea una copia independiente; no cambia las actividades ni las notas ya registradas.</p>'+(h.length?'<ul class="lista-simple">'+h.map(v=>'<li><div><b>'+esc(v.instrumento.nombre)+'</b><br>'+esc(new Date(v.fecha).toLocaleString('es-CO'))+'</div><button class="btn pequeno" onclick="copiarVersionInstrumento(\''+esc(id)+'\',\''+esc(v.id)+'\')">Recuperar como copia</button></li>').join('')+'</ul>':'<p>Aún no hay modificaciones guardadas.</p>')+'<div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>');
+  abrirModal('<h2>Historial · '+esc(r.nombre)+'</h2><p>Hasta 25 versiones previas. Recuperar una versión abre una copia independiente para revisar y guardar; no cambia las actividades ni las notas ya registradas.</p>'+(h.length?'<ul class="lista-simple">'+h.map(v=>'<li><div><b>'+esc(v.instrumento.nombre)+'</b><br>'+esc(new Date(v.fecha).toLocaleString('es-CO'))+'</div><button class="btn pequeno" onclick="copiarVersionInstrumento(\''+esc(id)+'\',\''+esc(v.id)+'\')">Recuperar como copia</button></li>').join('')+'</ul>':'<p>Aún no hay modificaciones guardadas.</p>')+'<div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>');
 }
-function copiarVersionInstrumento(id,vid){if(ui.archivo)return;const v=(S.historialInstrumentos?.[id]||[]).find(x=>x.id===vid);if(!v)return;const c=structuredClone(v.instrumento);c.id=uid();c.predeterminado=false;c.favorito=false;c.nombre+=' (versión recuperada)';S.rubricas.push(c);guardar();cerrarModal();render();editarRubrica(c.id);}
+function copiarVersionInstrumento(id,vid){if(ui.archivo)return;const v=(S.historialInstrumentos?.[id]||[]).find(x=>x.id===vid);if(!v)return;const c=structuredClone(v.instrumento);c.id=uid();c.predeterminado=false;c.favorito=false;c.nombre+=' (versión recuperada)';c.id=null;alGuardarInstrumento=null;rubricaEnEdicion=c;dibujarEditorRubrica();}
 function tablaInstrumentoExportable(r){
   const t=tipoInstrumento(r),niv=t==='cotejo'?[{nombre:'Sí'},{nombre:'No'}]:r.niveles;
   const cab=[t==='rubrica'?'Criterio':'Indicador','Peso (%)',...niv.map(n=>n.valor==null?n.nombre:n.nombre+' ('+n.valor+')')];
@@ -59,7 +59,7 @@ function dialogoExportarInstrumento(id){
   abrirModal('<h2>Exportar · '+esc(r.nombre)+'</h2><p>Descarga una plantilla para imprimir o un archivo reutilizable. No contiene calificaciones ni datos de estudiantes. Revisa los textos libres antes de compartir.</p><div class="fila">'+[['word','Word'],['excel','Excel'],['pdf','PDF'],['paquete','Paquete editable (.planeador)']].map(([k,t])=>'<button class="btn" onclick="exportarInstrumentoBanco(\''+esc(id)+'\',\''+k+'\')">'+t+'</button>').join('')+'</div><div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>');
 }
 function instrumentoIntercambio(r){
-  const o={id:r.id,tipo:tipoInstrumento(r),nombre:r.nombre,tecnicas:r.tecnicas||'',descripcion:r.descripcion||'',criterios:r.criterios.map(c=>({id:c.id,nombre:c.nombre,peso:pesoInstrumento(c)})),niveles:(r.niveles||[]).map(n=>({nombre:n.nombre,valor:n.valor})),descriptores:Object.fromEntries(r.criterios.map(c=>[c.id,(r.descriptores?.[c.id]||[]).map(x=>String(x??''))]))};
+  const o={id:r.id,tipo:tipoInstrumento(r),nombre:r.nombre,tecnicas:r.tecnicas||'',descripcion:r.descripcion||'',criterios:r.criterios.map(c=>({id:c.id,nombre:c.nombre,peso:pesoInstrumento(c)})),niveles:(r.niveles||[]).map(n=>({nombre:n.nombre,valor:n.valor})),descriptores:Object.fromEntries(r.criterios.map(c=>[c.id,(r.niveles||[]).map((_,j)=>String(r.descriptores?.[c.id]?.[j]??''))]))};
   for(const k of ['areaCatalogo','gradoCatalogo','categoria','competenciaCatalogo'])o[k]=textoCatalogoInstrumento(r[k],1000);o.etiquetas=etiquetasInstrumento(r.etiquetas);return o;
 }
 async function exportarBancoInstrumentos(id){
@@ -96,12 +96,32 @@ function validarInstrumentoImportado(x){
   }
   for(const k of ['areaCatalogo','gradoCatalogo','categoria','competenciaCatalogo','etiquetas'])r[k]=x[k];normalizarCatalogoInstrumento(r);return r;
 }
+function huellaIntercambioInstrumento(r){
+  return JSON.stringify([tipoInstrumento(r),normalizar(r.nombre).replace(/ \(importado\)$/,''),r.criterios.map(c=>[c.nombre,pesoInstrumento(c),tipoInstrumento(r)==='rubrica'?(r.niveles||[]).map((_,j)=>String(r.descriptores?.[c.id]?.[j]||'')):[]]),tipoInstrumento(r)==='cotejo'?[]:r.niveles||[],r.tecnicas||'',r.descripcion||'',r.areaCatalogo||'',r.gradoCatalogo||'',r.categoria||'',r.competenciaCatalogo||'',etiquetasInstrumento(r.etiquetas)]);
+}
 async function importarBancoInstrumentos(){
   if(ui.archivo)return;
-  try{const res=await api.abrirPaquete();if(!res.ok){if(res.error)aviso(res.error,'error');return;}
-    const lista=res.datos?.rubricas;if(!Array.isArray(lista)||!lista.length||lista.length>500)return aviso('El paquete no contiene entre 1 y 500 instrumentos.','error');
-    const validos=[],errores=[];
-    for(const x of lista){try{validos.push(validarInstrumentoImportado(x));}catch(e){errores.push(textoCatalogoInstrumento(x?.nombre,200)+': '+e.message);}}
+  try{const estado=S,res=await api.abrirPaquete();if(S!==estado||ui.archivo)return;if(!res.ok){if(res.error)aviso(res.error,'error');return;}
+    mostrarImportacionBancoInstrumentos(res.datos?.rubricas);
+  }catch(e){aviso(e.message,'error');}
+}
+async function elegirAnioInstrumentos(){
+  if(ui.archivo)return;
+  try{
+    const estado=S,lista=await api.aniosListar();if(S!==estado||ui.archivo)return;
+    abrirModal('<h2>Recuperar instrumentos de un archivo anual</h2><p>Incorpora instrumentos de otro año sin reactivarlo ni modificar sus calificaciones.</p><label>Año archivado<select id="ins-anio-archivo"><option value="">Seleccionar…</option>'+lista.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.anio)+' · '+esc(m.institucion||'')+' · '+esc(fechaCorta(m.archivado.slice(0,10)))+'</option>').join('')+'</select></label><div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="leerAnioInstrumentos()">Revisar instrumentos</button></div>');
+  }catch(e){aviso(e.message,'error');}
+}
+async function leerAnioInstrumentos(){
+  if(ui.archivo)return;const el=document.getElementById('ins-anio-archivo'),id=el.value,estado=S;if(!id)return aviso('Selecciona un archivo.','error');
+  try{const d=await api.aniosLeer(id);if(S!==estado||ui.archivo||document.getElementById('ins-anio-archivo')!==el)return;mostrarImportacionBancoInstrumentos(d.rubricas);}catch(e){aviso(e.message,'error');}
+}
+function mostrarImportacionBancoInstrumentos(lista){
+  if(ui.archivo)return;
+  try{
+    if(!Array.isArray(lista)||!lista.length||lista.length>500)return aviso('El archivo no contiene entre 1 y 500 instrumentos.','error');
+    const validos=[],errores=[],vistos=new Set(S.rubricas.map(huellaIntercambioInstrumento));
+    for(const x of lista){try{const r=validarInstrumentoImportado(x),h=huellaIntercambioInstrumento(r);if(vistos.has(h)){errores.push(r.nombre+': ya existe un instrumento idéntico.');continue;}vistos.add(h);validos.push(r);}catch(e){errores.push(textoCatalogoInstrumento(x?.nombre,200)+': '+e.message);}}
     ui.importacionInstrumentos={estado:S,validos};
     abrirModal('<h2>Importar instrumentos</h2><p>'+validos.length+' válidos · '+errores.length+' omitidos. Los seleccionados se agregan como copias; ningún instrumento ni nota se reemplaza.</p><div style="max-height:45vh;overflow:auto">'+validos.map((x,i)=>'<label><input type="checkbox" data-ins-import="'+i+'" checked> '+esc(x.nombre)+'</label>').join('')+'</div>'+ (errores.length?'<details><summary>Ver incompatibilidades</summary><ul>'+errores.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+'<div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button>'+(validos.length?'<button class="btn primario" onclick="confirmarImportacionInstrumentos()">Agregar seleccionados</button>':'')+'</div>',{ancho:true});
   }catch(e){aviso(e.message,'error');}
@@ -109,8 +129,9 @@ async function importarBancoInstrumentos(){
 function confirmarImportacionInstrumentos(){
   const d=ui.importacionInstrumentos;if(ui.archivo||!d||d.estado!==S)return;
   const lista=[...document.querySelectorAll('[data-ins-import]:checked')].map(e=>d.validos[+e.dataset.insImport]).filter(Boolean);if(!lista.length)return aviso('Selecciona al menos un instrumento.','error');
-  for(const r of lista){if(S.rubricas.some(x=>normalizar(x.nombre)===normalizar(r.nombre)))r.nombre+=' (importado)';S.rubricas.push(r);}
-  delete ui.importacionInstrumentos;guardar();cerrarModal();limpiarFiltrosInstrumentos();aviso(lista.length+' instrumentos importados','ok');
+  const existentes=new Set(S.rubricas.map(huellaIntercambioInstrumento));let n=0;
+  for(const r of lista){const h=huellaIntercambioInstrumento(r);if(existentes.has(h))continue;existentes.add(h);if(S.rubricas.some(x=>normalizar(x.nombre)===normalizar(r.nombre)))r.nombre+=' (importado)';S.rubricas.push(r);n++;}
+  delete ui.importacionInstrumentos;guardar();cerrarModal();limpiarFiltrosInstrumentos();aviso(n+' instrumentos importados','ok');
 }
 function dialogoIAInstrumento(){
   if(ui.archivo||sinIA())return;

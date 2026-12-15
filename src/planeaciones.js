@@ -420,7 +420,7 @@ function panelRubricasPlan(p) {
   const disponibles = S.rubricas.filter(r => !vinculadas.includes(r));
   return `<h3>Instrumentos de las actividades</h3>
     <p class="ayuda">Para calificar, elige el mismo instrumento al editar la actividad en la planilla de notas.</p>
-    <div class="fila"><select aria-label="Vincular rúbrica" onchange="if(this.value) vincularRubricaPlan('${p.id}',this.value)">
+    <div class="fila"><select aria-label="Vincular rúbrica" title="Vincular rúbrica, escala o lista de cotejo" onchange="if(this.value) vincularRubricaPlan('${p.id}',this.value)">
       ${opciones(disponibles,'',{vacio:'Elegir un instrumento del banco…'})}</select>
       <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}')">Crear instrumento</button></div>
     ${vinculadas.map(r => `<details><summary>${esc(r.nombre)}</summary>
