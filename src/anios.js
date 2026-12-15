@@ -3,6 +3,19 @@
 // observaciones, PIAR…). Se puede consultar en modo solo lectura con todas las vistas del programa
 // (planillas, consolidados, seguimiento, informes y exportaciones), mientras el año en curso sigue intacto.
 
+let cambioAnioEnCurso = false;
+// Finaliza los cambios pendientes antes de archivar. Si falla el guardado o el respaldo, no se cambia de año.
+async function archivarAntesDeCambiarAnio() {
+  cerrarPapelera();
+  clearTimeout(temporizadorGuardado); temporizadorGuardado = null;
+  cadenaGuardado = cadenaGuardado.then(pasoGuardado);
+  await cadenaGuardado;
+  if (reintentoGuardado.n) { aviso('No se pudieron guardar los cambios pendientes. No se cambió de año.', 'error'); return false; }
+  const r = await api.aniosArchivar(textoEstado());
+  if (!r?.ok) { aviso('No se pudo archivar el año: ' + (r?.error || 'error desconocido') + '. No se cambió de año.', 'error'); return false; }
+  return r;
+}
+
 function bandaArchivo() {
   const m = ui.archivo.meta;
   return `<div id="banda-archivo"><span>🗄️ Consultando el año <b>${esc(m.anio)}</b>${m.institucion ? ' · ' + esc(m.institucion) : ''} · <b>solo lectura</b>: lo que cambies aquí no se guarda.</span>
@@ -12,13 +25,15 @@ function bandaArchivo() {
 RENDERS.anios = () => {
   setTimeout(dibujarListaAnios, 0);
   return `<div class="cabecera"><div><h1>🗄️ Años anteriores</h1>
-    <p class="sub">Consulta notas, asistencia, observaciones, PIAR y seguimiento de años lectivos pasados: para reclamos (Decreto 1290), certificados o para comparar grupos.</p></div>
+    <p class="sub">Año activo: <b>${esc(estadoActual().config.anio)}</b>. Consulta años archivados sin modificar el activo o reactívalos para continuar trabajando.</p></div>
     <div class="acciones">
+      <button class="btn primario" onclick="nuevoAnio()">Cambiar o iniciar año…</button>
+      <button class="btn" onclick="dialogoRecuperarAnio()">Recuperar año de respaldos…</button>
       <button class="btn" onclick="archivarCopiaActual()" title="Guarda una copia del año en curso sin borrar nada">📸 Archivar una copia del año actual</button>
       <button class="btn" onclick="importarAnio()" title="Por ejemplo, el respaldo que se guardó al iniciar el año con una versión anterior del programa">📥 Importar un año desde un respaldo…</button>
     </div></div>
   <div class="tarjeta" id="lista-anios"><p class="ayuda">Cargando…</p></div>
-  <p class="ayuda">Los años se archivan solos al usar <b>Configuración → Nuevo año lectivo</b>. Se incluyen en los respaldos manuales y en la carpeta de la nube.</p>`;
+  <p class="ayuda">Los años se archivan al cambiar de año lectivo. Reactivar conserva una copia del activo y del archivo elegido. Si eliminaste un archivo, puedes intentar recuperarlo de los respaldos automáticos disponibles, sin reemplazar el año activo.</p>`;
 };
 async function dibujarListaAnios() {
   const el = document.getElementById('lista-anios');
@@ -28,6 +43,7 @@ async function dibujarListaAnios() {
     ${lista.map((m) => `<tr><td><b>${esc(m.anio)}</b>${m.nota ? `<br><span class="ayuda">${esc(m.nota)}</span>` : ''}</td><td>${esc(m.institucion)}</td><td class="num">${m.grupos}</td><td class="num">${m.estudiantes}</td><td class="num">${m.planeaciones}</td>
       <td>${esc(new Date(m.archivado).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }))}</td>
       <td style="white-space:nowrap"><button class="btn pequeno primario" onclick="consultarAnio('${esc(m.id)}')">👁️ Consultar</button>
+      ${+m.anio !== +estadoActual().config.anio && !ui.archivo ? `<button class="btn pequeno" onclick="reactivarAnio('${esc(m.id)}')">↩ Reactivar</button>` : ''}
       <button class="icono" title="Eliminar" onclick="eliminarAnio('${esc(m.id)}','${esc(m.anio)}')">🗑️</button></td></tr>`).join('')}
     </tbody></table>` : '<div class="vacio"><div class="grande">🗄️</div>Aún no hay años archivados.</div>';
 }
@@ -61,18 +77,60 @@ function reiniciarFiltros() { for (const k of Object.keys(ui)) if (!['vista', 'p
 
 async function archivarCopiaActual() {
   if (ui.archivo) return aviso('Primero vuelve al año en curso.', 'error');
-  cerrarPapelera();
-  const r = await api.aniosArchivar(textoEstado());
-  if (r.ok) { aviso(`Copia del año ${r.meta.anio} archivada`, 'ok'); dibujarListaAnios(); } else aviso('No se pudo archivar: ' + r.error, 'error');
+  if (cambioAnioEnCurso) return;
+  cambioAnioEnCurso = true;
+  try {
+    const r = await archivarAntesDeCambiarAnio();
+    if (r) { aviso(`Copia del año ${r.meta.anio} archivada`, 'ok'); dibujarListaAnios(); }
+  } catch (e) { aviso('No se pudo archivar: ' + e.message, 'error'); }
+  finally { cambioAnioEnCurso = false; }
 }
 async function importarAnio() {
   const r = await api.aniosImportar();
   if (r.ok) { aviso(`Año ${r.meta.anio} archivado desde el respaldo`, 'ok'); dibujarListaAnios(); } else if (r.error) aviso(r.error, 'error');
 }
+async function reactivarAnio(id) {
+  if (ui.archivo || cambioAnioEnCurso) return aviso('Primero vuelve al año en curso.', 'error');
+  cambioAnioEnCurso = true;
+  try {
+    const datos = await api.aniosLeer(id);
+    const anio = +datos.config?.anio;
+    if (!anioLectivoValido(anio) || anio === +S.config.anio) return aviso('Elige un archivo de otro año lectivo válido.', 'error');
+    if (!(await confirmar(`¿Reactivar el año ${anio}? Se archivará el año ${S.config.anio} con sus datos actuales. El archivo original de ${anio} también se conserva.`, { boton: 'Reactivar', peligro: false, papelera: false }))) return;
+    if (!(await archivarAntesDeCambiarAnio())) return;
+    aplicarRespaldo(datos);
+    aviso(`Año ${anio} reactivado. Puedes volver al otro año desde Años anteriores.`, 'ok');
+  } catch (e) { aviso('No se pudo reactivar: ' + e.message, 'error'); }
+  finally { cambioAnioEnCurso = false; }
+}
+function dialogoRecuperarAnio() {
+  if (ui.archivo || cambioAnioEnCurso) return aviso('Primero vuelve al año en curso.', 'error');
+  abrirModal(`<h2>Recuperar un año eliminado</h2><p>Se busca el año en los respaldos automáticos que aún estén disponibles. Si se encuentra, se guarda como archivo sin sustituir el año activo. No se pueden reconstruir datos que ya no existan en ningún respaldo.</p>
+    <label>Año a recuperar<input id="rec-anio" type="number" min="2000" max="2100" step="1" value="${new Date().getFullYear()}"></label>
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="recuperarAnioDeRespaldos()">Buscar y recuperar</button></div>`);
+}
+async function recuperarAnioDeRespaldos() {
+  if (ui.archivo || cambioAnioEnCurso) return;
+  const anio = +document.getElementById('rec-anio').value;
+  if (!anioLectivoValido(anio) || anio === +S.config.anio) return aviso('Elige un año distinto del activo, entre 2000 y 2100.', 'error');
+  cambioAnioEnCurso = true;
+  cerrarModal();
+  try {
+    const r = await api.aniosRecuperar(anio);
+    if (!r?.ok) return aviso(r?.error || 'No se encontró ese año.', 'error');
+    aviso(`Año ${anio} recuperado como archivo. Puedes consultarlo o reactivarlo.`, 'ok');
+    ir('anios');
+  } catch (e) { aviso('No se pudo recuperar: ' + e.message, 'error'); }
+  finally { cambioAnioEnCurso = false; }
+}
 async function eliminarAnio(id, anio) {
-  if (!(await confirmar(`¿Eliminar definitivamente el año ${anio} archivado? Sus notas, asistencia y observaciones ya no se podrán consultar (salvo desde un respaldo).`, { papelera: false }))) return;
+  if (cambioAnioEnCurso) return;
+  if (!(await confirmar(`¿Eliminar el archivo del año ${anio}? Se creará un respaldo automático antes de borrarlo; podrás recuperarlo mientras exista una copia. El año activo no cambiará.`, { papelera: false }))) return;
   if (ui.archivo?.meta.id === id) salirDeArchivo(false);
-  await api.aniosEliminar(id);
-  aviso('Año eliminado', 'ok');
-  render();
+  try {
+    const r = await api.aniosEliminar(id);
+    if (!r?.ok) return aviso(r?.error || 'No se pudo eliminar el año.', 'error');
+    aviso('Año eliminado. Puedes recuperarlo desde respaldos mientras estén disponibles.', 'ok');
+    render();
+  } catch (e) { aviso('No se pudo eliminar: ' + e.message, 'error'); }
 }

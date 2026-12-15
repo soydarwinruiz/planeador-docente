@@ -15,6 +15,17 @@ function cambiarNumeroConfig(k, input) {
   else if (['escalaMin', 'escalaMax', 'notaAprobacion'].includes(k) && !(prueba.escalaMin < prueba.escalaMax && prueba.notaAprobacion >= prueba.escalaMin && prueba.notaAprobacion <= prueba.escalaMax))
     error = 'La nota mínima debe ser menor que la máxima, y la aprobatoria debe estar entre las dos.';
   if (error) { aviso(error, 'error'); input.value = c[k]; return; }
+  if (k === 'anio' && v !== +c.anio) {
+    input.value = c.anio;
+    // Solo el asistente de una instalación vacía puede ajustar el año sin crear un archivo.
+    const inicial = !c.configurado && !S.grupos.length && !S.alumnos.length && !S.planeaciones.length &&
+      !S.planillas.length && !S.eventos.length && !Object.keys(S.cronograma || {}).length;
+    if (!inicial) { nuevoAnio(v); return; }
+    const delta = v - (+c.anio || new Date().getFullYear());
+    c.periodos.forEach(p => { p.inicio = correrAnio(p.inicio, delta); p.fin = correrAnio(p.fin, delta); });
+    delete ui.calMes;
+    input.value = v;
+  }
   c[k] = v;
   guardar(); renderNav();
 }
@@ -50,7 +61,7 @@ RENDERS.configuracion = () => {
       ${campoConfig('municipio', 'Municipio / ciudad')}
       ${campoConfig('docente', 'Nombre del docente')}
       ${campoConfig('coordinador', 'Coordinador(a) académico(a)')}
-      ${campoConfig('anio', 'Año lectivo', 'number', 'min="2020" max="2100"')}
+      ${campoConfig('anio', 'Año lectivo', 'number', 'min="2000" max="2100"')}
     </div>
   </div>
 
@@ -125,10 +136,10 @@ RENDERS.configuracion = () => {
   ${tarjetaNube()}${tarjetaActualizaciones()}${tarjetaCompartir()}`)}
 
   ${seccionConfig('anio', '🗓️', 'Año lectivo', 'Iniciar un nuevo año y elegir qué conservar', `
-  <div class="tarjeta"><h2>Nuevo año lectivo</h2>
+  <div class="tarjeta"><h2>Gestionar año lectivo · ${esc(c.anio)}</h2>
     <p class="ayuda">Prepara la aplicación para un nuevo año. <b>Tú eliges qué conservar</b>: planeaciones, planeación curricular, cronograma, plantillas, pruebas, fichas, tableros, grupos (y si suben de grado), estudiantes, PIAR, programación evaluativa, horario, eventos, pendientes y portafolio. Asistencia, notas, observaciones y demás datos del año se vacían.
-    <b>Antes, el año que termina se archiva completo</b> y queda para consultar en <a href="#" onclick="ir('anios');return false">Años anteriores</a>.</p>
-    <button class="btn peligro" onclick="nuevoAnio()">Iniciar nuevo año lectivo…</button>
+    <b>El año en curso se archiva antes del cambio.</b> Puedes elegir un año anterior o futuro, incluso si ya no existe su archivo. Para recuperar sus datos, consulta <a href="#" onclick="ir('anios');return false">Años anteriores</a>.</p>
+    <div class="fila"><button class="btn primario" onclick="nuevoAnio()">Cambiar o iniciar año lectivo…</button><button class="btn" onclick="ir('anios')">Reactivar o recuperar un año archivado…</button></div>
   </div>`)}`;
 };
 // Secciones desplegables de la configuración
@@ -318,7 +329,7 @@ const OPCIONES_NUEVO_ANIO = [
     ['promover', 'Subir cada grupo un grado', 'Ej.: 7.° A pasa a 8.° A; los de 11.° se retiran', false, 'grupos'],
     ['estudiantes', 'Estudiantes', 'Con acudiente, contactos, PIN y perfil de aprendizaje; quedan en su grupo (útil si sigues con los mismos)', false, 'grupos'],
     ['piar', 'PIAR', 'Como base para actualizarlos', false, 'estudiantes'],
-    ['programacion', 'Programación evaluativa', 'Componentes, porcentajes y actividades de cada grupo, sin notas (fechas corridas un año)', true, 'grupos'],
+    ['programacion', 'Programación evaluativa', 'Componentes, porcentajes y actividades de cada grupo, sin notas (fechas ajustadas al año elegido)', true, 'grupos'],
     ['planesAula', 'Planes de aula', '', false, 'grupos'],
     ['horario', 'Clases del horario', 'Las franjas horarias se conservan siempre', false, 'grupos'],
   ]],
@@ -328,17 +339,22 @@ const OPCIONES_NUEVO_ANIO = [
     ['portafolio', 'Evidencias del portafolio docente', '', false],
   ]],
 ];
-async function nuevoAnio() {
-  if (ui.archivo) return aviso('Primero vuelve al año en curso.', 'error');
-  const anio = (+S.config.anio || new Date().getFullYear()) + 1;
-  abrirModal(`<h2>🗓️ Iniciar el año lectivo ${anio}</h2>
-    <p>El año <b>${esc(S.config.anio)}</b> se archivará completo en <b>Años anteriores</b>, donde lo puedes consultar cuando quieras. Elige qué quieres <b>conservar</b> para el año nuevo:</p>
+function anioLectivoValido(anio) { return Number.isInteger(anio) && anio >= 2000 && anio <= 2100; }
+async function nuevoAnio(destino) {
+  if (ui.archivo || cambioAnioEnCurso) return aviso('Primero vuelve al año en curso o espera a que termine el cambio.', 'error');
+  const actual = +S.config.anio || new Date().getFullYear();
+  const anio = destino ?? (actual < 2100 ? actual + 1 : actual - 1);
+  abrirModal(`<h2>🗓️ Cambiar o iniciar año lectivo</h2>
+    <p>Año activo: <b>${esc(S.config.anio)}</b>. Se archivará antes de cambiar. Puedes ir hacia atrás o hacia adelante sin depender de que exista un archivo.</p>
+    <div class="campo"><label for="na-anio">Año lectivo de destino</label><input id="na-anio" type="number" min="2000" max="2100" step="1" value="${esc(anio)}"></div>
+    <p class="ayuda">Si hay un archivo de ese año, reactívalo desde Años anteriores para recuperar sus datos. Si no hay archivo, se inicia uno nuevo con lo que selecciones aquí; no se recuperan datos eliminados.</p>
+    <p>Elige qué quieres <b>conservar</b>:</p>
     ${OPCIONES_NUEVO_ANIO.map(([grupo, ops]) => `<h3 style="margin:12px 0 4px">${esc(grupo)}</h3>${ops.map(([k, t, d, def, req]) => `
       <label class="opcion-anio" style="display:flex;gap:8px;align-items:flex-start;font-weight:normal;color:inherit;font-size:14px;margin:5px 0 5px ${req ? '24px' : '0'}">
         <input type="checkbox" data-na="${k}" ${req ? `data-req="${req}"` : ''} ${def ? 'checked' : ''} onchange="dependenciasNuevoAnio()" style="width:auto;margin-top:3px">
         <span><b>${esc(t)}</b>${d ? `<br><span class="ayuda">${esc(d)}</span>` : ''}</span></label>`).join('')}`).join('')}
     <p class="ayuda" style="margin-top:12px">Siempre se conservan la configuración, las áreas, el banco pedagógico, los instrumentos de evaluación y las franjas del horario. Siempre se vacían los datos propios del año: asistencia, notas, recuperaciones, observaciones, anotaciones, diario de campo, comunicados, planes de apoyo, retroalimentaciones y gamificación. La papelera queda disponible para consulta en el año archivado y el nuevo año empieza con la suya vacía.</p>
-    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn peligro" onclick="ejecutarNuevoAnio()">Archivar ${esc(S.config.anio)} e iniciar ${anio}</button></div>`, { ancho: true });
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn peligro" onclick="ejecutarNuevoAnio()">Archivar ${esc(S.config.anio)} e iniciar año elegido</button></div>`, { ancho: true });
   dependenciasNuevoAnio();
 }
 // Una opción que depende de otra (p. ej. estudiantes → grupos) se desactiva si aquella no está marcada
@@ -354,26 +370,51 @@ function dependenciasNuevoAnio() {
   });
 }
 async function ejecutarNuevoAnio() {
+  if (ui.archivo || cambioAnioEnCurso) return;
+  const anio = Number(document.getElementById('na-anio')?.value);
+  const actual = +S.config.anio;
+  if (!anioLectivoValido(anio) || anio === actual) return aviso('Elige un año distinto entre 2000 y 2100.', 'error');
   const op = Object.fromEntries([...document.querySelectorAll('[data-na]')].map((c) => [c.dataset.na, c.checked && !c.disabled]));
-  cerrarModal();
-  registrarCambiosNotas(); await enviarRegistroPendiente().catch(() => {});
-  cerrarPapelera();
-  const arch = await api.aniosArchivar(textoEstado());
-  if (!arch?.ok) { aviso('No se pudo archivar el año: ' + (arch?.error || 'error desconocido') + '. No se borró nada.', 'error'); return; }
-  aplicarNuevoAnio(op);
-  reiniciarRegistroNotas();
-  guardar(); ir('inicio');
-  aviso(`Año lectivo ${S.config.anio} listo. El año anterior quedó en "Años anteriores". Revisa las fechas de los periodos en Configuración.`, 'ok');
+  cambioAnioEnCurso = true;
+  try {
+    const lista = await api.aniosListar();
+    if (lista.some(m => +m.anio === anio)) {
+      cerrarModal(); ir('anios');
+      aviso('Ya hay un archivo de ' + anio + '. Usa Reactivar para recuperar sus datos.', 'error');
+      return;
+    }
+    cerrarModal();
+    if (!(await archivarAntesDeCambiarAnio())) return;
+    aplicarNuevoAnio(op, anio);
+    reiniciarRegistroNotas();
+    guardar(); ir('inicio');
+    aviso(`Año lectivo ${S.config.anio} listo. El año anterior quedó en "Años anteriores". Revisa las fechas de los periodos en Configuración.`, 'ok');
+  } catch (e) { aviso('No se pudo completar el cambio de año: ' + e.message, 'error'); }
+  finally { cambioAnioEnCurso = false; }
 }
-function correrAnio(iso) { return iso ? String(iso).replace(/^(\d{4})/, (y) => String(+y + 1)) : iso; }
-function aplicarNuevoAnio(op) {
-  const anio = (+S.config.anio || new Date().getFullYear()) + 1;
+// Traslada una fecha civil por años completos, manteniendo mes y día si existe.
+// El 29 de febrero se ajusta al 28 cuando el año de destino no es bisiesto.
+function correrAnio(iso, delta = 1) {
+  if (!iso) return iso;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+  if (!m) return iso;
+  const anio = +m[1] + delta, mes = +m[2], dia = +m[3];
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return iso;
+  return isoLocal(new Date(anio, mes - 1, Math.min(dia, new Date(anio, mes, 0).getDate())));
+}
+function aplicarNuevoAnio(op, destino) {
+  const actual = +S.config.anio || new Date().getFullYear();
+  const anio = destino ?? actual + 1;
+  if (!anioLectivoValido(anio) || anio === actual) throw new Error('Año lectivo de destino no válido.');
+  const delta = anio - actual;
   // Planeaciones: recuerdan el grado para sugerirlas en el banco
   S.planeaciones.forEach((p) => { const g = porId(S.grupos, p.grupoId); if (g) p.gradoOrigen = g.grado; });
   if (op.planeaciones) S.planeaciones.forEach((p) => { p.enBanco = true; p.grupoId = ''; }); else S.planeaciones = [];
   if (!op.curricular) Object.assign(S, { planesArea: [], mallas: [], planesPeriodo: [] });
   S.cronograma = op.cronograma ? Object.fromEntries(Object.entries(S.cronograma || {}).map(([k, v]) => {
-    const partes = k.split('|'); partes[3] = sumarDias(partes[3], 364); // mismo lunes de la semana equivalente
+    const partes = k.split('|'), per = porId(S.config.periodos, partes[2]);
+    // Conserva la posición relativa a la primera semana del periodo, no un desplazamiento fijo de días.
+    partes[3] = per?.inicio && partes[3] ? sumarDias(lunesDe(correrAnio(per.inicio, delta)), difDias(lunesDe(per.inicio), partes[3])) : lunesDe(correrAnio(partes[3], delta));
     const { hecho, ...resto } = v || {}; return [partes.join('|'), resto];
   })) : {};
   if (!op.plantillas) S.plantillas = [];
@@ -395,7 +436,7 @@ function aplicarNuevoAnio(op) {
     S.piar = op.piar ? S.piar.filter((x) => porId(S.alumnos, x.alumnoId)) : [];
     if (op.programacion) {
       S.planillas = S.planillas.filter((pl) => porId(S.grupos, pl.grupoId) && !porId(S.areas, pl.areaId)?.archivada);
-      S.planillas.forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { a.fecha = correrAnio(a.fecha); })));
+      S.planillas.forEach((pl) => pl.criterios.forEach((c) => c.actividades.forEach((a) => { a.fecha = correrAnio(a.fecha, delta); })));
     } else S.planillas = [];
     if (!op.planesAula) S.planesAula = [];
     if (S.horario) S.horario.celdas = op.horario ? Object.fromEntries(Object.entries(S.horario.celdas || {}).filter(([, c]) => !c.grupoId || porId(S.grupos, c.grupoId))) : {};
@@ -406,7 +447,7 @@ function aplicarNuevoAnio(op) {
   (S.pizarras || []).forEach((t) => { t.grupoIds = (t.grupoIds || []).filter((id) => porId(S.grupos, id)); });
 
   // Otros
-  S.eventos = op.eventos ? S.eventos.filter((e) => e.tipo !== 'festivo').map((e) => ({ ...e, fecha: correrAnio(e.fecha), fechaFin: correrAnio(e.fechaFin) })) : [];
+  S.eventos = op.eventos ? S.eventos.filter((e) => e.tipo !== 'festivo').map((e) => ({ ...e, fecha: correrAnio(e.fecha, delta), fechaFin: correrAnio(e.fechaFin, delta) })) : [];
   S.pendientes = op.pendientes ? (S.pendientes || []).filter((p) => !p.hecho) : [];
   if (!op.portafolio) S.portafolio = { evidencias: [], reflexiones: {} };
 
@@ -420,11 +461,11 @@ function aplicarNuevoAnio(op) {
   for (const [fecha, titulo] of festivosDelAnio(anio)) {
     S.eventos.push({ id: uid(), fecha, fechaFin: '', titulo, tipo: 'festivo' });
   }
+  S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio, delta); p.fin = correrAnio(p.fin, delta); });
   limpiarHorario();
   const problemas = diagnosticoAcademico();
   if (problemas.length) aviso(`Revisa ${problemas.length} alertas de integridad en Grupos.`, 'error');
-  S.config.periodos.forEach((p) => { p.inicio = correrAnio(p.inicio); p.fin = correrAnio(p.fin); });
-}
+ }
 
 // ---------- Configuración de IA ----------
 function tarjetaIA() {

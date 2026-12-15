@@ -75,6 +75,55 @@ const caso = async (n, fn) => { try { await fn(); res.push('✓ ' + n); } catch 
     if (r.grupos !== 1 || r.actual !== 0) throw new Error(JSON.stringify(r));
     if (datos(d).grupos?.length) throw new Error('el año en curso debería estar vacío');
   });
+  await caso('D2. Calendario bisiesto, salto hacia atrás, eliminación, recuperación y reactivación', async () => {
+    const d = nuevaCarpeta(); let { app, w } = await abrir(d);
+    try {
+      await sembrar(w);
+      const fechas = await w.evaluate(() => {
+        S.config.anio = 2028;
+        S.config.periodos.forEach(p => { p.inicio = '2028' + p.inicio.slice(4); p.fin = '2028' + p.fin.slice(4); });
+        S.config.periodos[0].inicio = '2028-02-29';
+        S.eventos.push({ id: 'bisiesto', tipo: 'otro', titulo: 'Día bisiesto', fecha: '2028-02-29', fechaFin: '' });
+        S.notas.pruebaAnio = { al0: 4.8 };
+        const k = 'a1|7|' + S.config.periodos[0].id + '|2028-02-28'; S.cronograma[k] = { tema: 'Tema de prueba', hecho: true };
+        delete ui.calMes; ir('calendario');
+        const pred = ui.calMes.anio;
+        ui.calMes = { anio: 2028, mes: 1, grupoId: '' }; render();
+        const bisiesto = !!document.querySelector('.dia:not(.fuera)[onclick*="2028-02-29"]');
+        ui.calMes.anio = 2029; render();
+        const normal = !document.querySelector('.dia:not(.fuera)[onclick*="2029-02-29"]');
+        guardar();
+        return { pred, bisiesto, normal, salto: correrAnio('2028-02-29', -2), siglo: correrAnio('2096-02-29', 4), avance: sumarDias('2028-02-28', 1) };
+      });
+      if (JSON.stringify(fechas) !== JSON.stringify({pred:2028,bisiesto:true,normal:true,salto:'2026-02-28',siglo:'2100-02-28',avance:'2028-02-29'})) throw new Error(JSON.stringify(fechas));
+      await esperarGuardado(w);
+      await w.evaluate(() => nuevoAnio(2030));
+      await w.check('[data-na="eventos"]');
+      await w.click('#modal .btn.peligro');
+      await w.waitForFunction(() => S.config.anio === 2030);
+      await esperarGuardado(w);
+      const copia = await w.evaluate(async () => {
+        const m = (await api.aniosListar()).find(m => +m.anio === 2028);
+        const actual = { periodo: S.config.periodos[0].inicio, evento: S.eventos.find(e => e.id === 'bisiesto')?.fecha, cronograma: Object.entries(S.cronograma)[0], nota: S.notas.pruebaAnio };
+        const borrado = await api.aniosEliminar(m.id);
+        const r = await api.aniosRecuperar(2028);
+        return { actual, borrado, recuperado: r, lista: await api.aniosListar() };
+      });
+      if (copia.actual.periodo !== '2030-02-28' || copia.actual.evento !== '2030-02-28' || copia.actual.nota || !copia.actual.cronograma[0].endsWith('|2030-02-25') || copia.actual.cronograma[1].hecho || !copia.borrado.ok || !copia.recuperado.ok) throw new Error(JSON.stringify(copia));
+      await w.evaluate(() => nuevoAnio(2026));
+      await w.click('#modal .btn.peligro');
+      await w.waitForFunction(() => S.config.anio === 2026);
+      await esperarGuardado(w);
+      await w.evaluate(id => { reactivarAnio(id); }, copia.recuperado.meta.id);
+      await w.waitForFunction(() => document.querySelector('#modal .btn.primario')?.textContent === 'Reactivar');
+      await w.click('#modal .btn.primario');
+      await w.waitForFunction(() => S.config.anio === 2028);
+      await esperarGuardado(w);
+      const r = await w.evaluate(async () => ({ nota: S.notas.pruebaAnio.al0, fecha: S.config.periodos[0].inicio, registro: registro().length, anios: (await api.aniosListar()).map(m => +m.anio) }));
+      if (r.nota !== 4.8 || r.fecha !== '2028-02-29' || !r.registro || ![2026, 2028, 2030].every(a => r.anios.includes(a))) throw new Error(JSON.stringify(r));
+    } finally { await app.close(); }
+    if (datos(d).config.anio !== 2028 || datos(d).notas.pruebaAnio.al0 !== 4.8) throw new Error('No se conservó el año reactivado al cerrar.');
+  });
   await caso('E. Cerrar justo después de poner una nota: la nota queda guardada', async () => {
     const d = nuevaCarpeta(); let { app, w } = await abrir(d); await sembrar(w);
     await w.evaluate(() => { S.notas.rapida = { al0: 4.9 }; guardar(); }); // sin esperar los 400 ms

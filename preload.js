@@ -89,5 +89,6 @@ contextBridge.exposeInMainWorld('api', {
   aniosLeer: (id) => ipcRenderer.invoke('anios:leer', id),
   aniosArchivar: (texto) => ipcRenderer.invoke('anios:archivar', texto),
   aniosEliminar: (id) => ipcRenderer.invoke('anios:eliminar', id),
+  aniosRecuperar: (anio) => ipcRenderer.invoke('anios:recuperar', anio),
   aniosImportar: () => ipcRenderer.invoke('anios:importar'),
 });

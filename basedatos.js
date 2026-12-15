@@ -183,6 +183,30 @@ function leerEstadoDeArchivo(ruta) {
   const base = new DatabaseSync(ruta, { readOnly: true });
   try { verificar(base); return leerDe(base, llave()).estado; } finally { base.close(); }
 }
+// Busca un año en una copia SQLite sin modificar la base actual. Incluye el registro de notas del año activo.
+function leerAnioDeArchivo(ruta, anio) {
+  const base = new DatabaseSync(ruta, { readOnly: true });
+  try {
+    const k = llave();
+    const config = base.prepare("SELECT datos FROM filas WHERE coleccion = 'config' AND clave = ''").get();
+    if (config && +JSON.parse(descifrar(config.datos, k)).anio === anio) {
+      verificar(base);
+      const d = leerDe(base, k).estado;
+      d.registroNotas = base.prepare('SELECT datos FROM registro ORDER BY n').all().map(f => JSON.parse(descifrar(f.datos, k)));
+      return d;
+    }
+    const filas = base.prepare('SELECT id, meta FROM anios').all().map(f => ({ id: f.id, ...JSON.parse(f.meta) }))
+      .filter(m => +m.anio === anio).sort((a, b) => String(b.archivado).localeCompare(String(a.archivado)));
+    for (const m of filas) {
+      try {
+        const f = base.prepare('SELECT datos FROM anios WHERE id = ?').get(m.id);
+        const d = JSON.parse(descifrar(f.datos, k));
+        if (+d.config?.anio === anio) return d;
+      } catch { /* probar otra copia del mismo año */ }
+    }
+    return null;
+  } finally { base.close(); }
+}
 // Guarda el estado: solo las filas que cambiaron, en una transacción
 function escribirEstado(E, { parcial = false, quitar = [] } = {}) {
   const base = abrir();
@@ -276,7 +300,7 @@ function leerAnioBD(id) { const f = abrir().prepare('SELECT datos FROM anios WHE
 function eliminarAnioBD(id) { abrir().prepare('DELETE FROM anios WHERE id = ?').run(id); return true; }
 
 module.exports = {
-  BD, LLAVE_ARCHIVO, LLAVE_COPIA, existe, legible, sinLlave, apartarSiNoHayLlave, tieneDatos, abrir, cerrar, reiniciar, leerEstado, leerEstadoDeArchivo, escribirEstado, copiarA,
+  BD, LLAVE_ARCHIVO, LLAVE_COPIA, existe, legible, sinLlave, apartarSiNoHayLlave, tieneDatos, abrir, cerrar, reiniciar, leerEstado, leerEstadoDeArchivo, leerAnioDeArchivo, escribirEstado, copiarA,
   llave, llaveConClave, abrirLlaveConClave, abrirLlaveConCodigo, protegerLlaveConClave, protegerLlaveSinClave,
   leerRegistro, agregarRegistro, reemplazarRegistro, podarRegistro, guardarAnioBD, listarAniosBD, leerAnioBD, eliminarAnioBD,
 };

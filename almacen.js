@@ -273,8 +273,8 @@ function guardarAnio(datos, meta, { conRegistroActual = false } = {}) {
   if (!d || typeof d !== 'object' || !d.config) throw new Error('Datos no válidos para archivar.');
   quitarClaves(d);
   delete d.__recuperado; delete d.aniosAnteriores;
-  if (conRegistroActual) d.registroNotas = leerRegistro(); // al archivar el año en curso
-  const id = meta?.id && idValido(meta.id) ? meta.id : `anio-${String(d.config.anio || 'sin-anio').replace(/[^\w-]/g, '')}-${Date.now().toString(36)}`;
+  if (conRegistroActual) { d.registroNotas = leerRegistro(); incrustarRecursos(d); } // foto del año y sus tableros
+  const id = meta?.id && idValido(meta.id) ? meta.id : `anio-${String(d.config.anio || 'sin-anio').replace(/[^\w-]/g, '')}-${require('crypto').randomUUID()}`;
   const m = { ...metaAnio(id, d), ...(meta || {}), id };
   bd.guardarAnioBD(m, d);
   marcarCambios();
@@ -286,6 +286,24 @@ function listarAnios() {
 }
 function leerAnio(id) { if (!idValido(id)) throw new Error('Año no válido'); return bd.leerAnioBD(id); }
 function eliminarAnio(id) { if (!idValido(id)) throw new Error('Año no válido'); bd.eliminarAnioBD(id); marcarCambios(); return true; }
+// Busca solo el año solicitado, sin restaurar ni mezclar los datos del año activo.
+function recuperarAnioDeRespaldos(anio) {
+  if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) throw new Error('Año no válido.');
+  for (const nombre of listarRespaldos()) {
+    let d;
+    try {
+      if (nombre.endsWith('.db')) d = bd.leerAnioDeArchivo(path.join(RESPALDOS(), nombre), anio);
+      else {
+        const copia = leerRespaldoAuto(nombre);
+        if (+copia.config?.anio === anio) d = copia;
+        else d = (copia.aniosAnteriores || []).filter(a => +a.datos?.config?.anio === anio)
+          .sort((a, b) => String(b.meta?.archivado).localeCompare(String(a.meta?.archivado)))[0]?.datos;
+      }
+    } catch { continue; } // respaldo ilegible: probar el siguiente
+    if (d && +d.config?.anio === anio) return guardarAnio(d);
+  }
+  throw new Error('No se encontró el año en los respaldos automáticos disponibles. Si tienes un respaldo manual, usa Importar un año desde un respaldo.');
+}
 // Los respaldos traen los años archivados: se recuperan los que no estén en este equipo
 function restaurarAniosDeRespaldo(datos) {
   const lista = Array.isArray(datos?.aniosAnteriores) ? datos.aniosAnteriores : [];
@@ -312,5 +330,5 @@ function textoRespaldoCompleto(textoDatos, sangria) {
 module.exports = {
   DIR, DATOS, RESPALDOS, fechaArchivo, escribirSeguro, leerJSON, respaldoAutomatico, listarRespaldos, cargarDatos, guardarEstado, guardarPartes, estadoTexto, leerRespaldoAuto, infoAlmacen, borrarAntes2,
   leerClaves, guardarClaves, cifradoDisponible, leerRecursosTablero, guardarRecursosTablero, limpiarRecursosTableros,
-  textoRespaldoCompleto, quitarClaves, leerRegistro, agregarRegistro, reemplazarRegistro, podarRegistro, guardarAnio, listarAnios, leerAnio, eliminarAnio, restaurarAniosDeRespaldo,
+  textoRespaldoCompleto, quitarClaves, leerRegistro, agregarRegistro, reemplazarRegistro, podarRegistro, guardarAnio, listarAnios, leerAnio, eliminarAnio, recuperarAnioDeRespaldos, restaurarAniosDeRespaldo,
 };

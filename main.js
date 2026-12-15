@@ -155,9 +155,19 @@ ipcMain.handle('tablero:leerRecursos', (_e, id) => { exigirDesbloqueo(); return 
 ipcMain.handle('anios:listar', () => { exigirDesbloqueo(); return almacen.listarAnios(); });
 ipcMain.handle('anios:leer', (_e, id) => { exigirDesbloqueo(); return almacen.leerAnio(id); });
 ipcMain.handle('anios:archivar', (_e, texto) => {
-  try { exigirDesbloqueo(); respaldoAutomatico({ forzar: true }); return { ok: true, meta: almacen.guardarAnio(texto, undefined, { conRegistroActual: true }) }; } catch (e) { return { ok: false, error: e.message }; }
+  try { exigirDesbloqueo(); if (!respaldoAutomatico({ forzar: true })) throw new Error('No se pudo crear el respaldo previo.'); return { ok: true, meta: almacen.guardarAnio(texto, undefined, { conRegistroActual: true }) }; } catch (e) { return { ok: false, error: e.message }; }
 });
-ipcMain.handle('anios:eliminar', (_e, id) => { exigirDesbloqueo(); return almacen.eliminarAnio(id); });
+ipcMain.handle('anios:eliminar', (_e, id) => {
+  try {
+    exigirDesbloqueo();
+    if (!respaldoAutomatico({ forzar: true })) throw new Error('No se pudo respaldar el archivo. No se eliminó nada.');
+    return { ok: almacen.eliminarAnio(id) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('anios:recuperar', (_e, anio) => {
+  try { exigirDesbloqueo(); return { ok: true, meta: almacen.recuperarAnioDeRespaldos(anio) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
 // Importar un año desde un respaldo (por ejemplo, el que se guardó al iniciar el año con una versión anterior)
 ipcMain.handle('anios:importar', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(ventana, { title: 'Elegir el respaldo del año que quieres archivar', properties: ['openFile'], filters: [{ name: 'Respaldo del Planeador', extensions: ['json'] }] });

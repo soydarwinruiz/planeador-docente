@@ -61,18 +61,24 @@ function sesionesDelDia(iso) {
   return r;
 }
 
+function fechaCalendarioLectivo() {
+  const hoy = new Date(), anio = +S.config.anio || hoy.getFullYear();
+  const inicio = S.config.periodos.find(p => String(p.inicio || '').startsWith(anio + '-'))?.inicio;
+  return { anio, mes: anio === hoy.getFullYear() ? hoy.getMonth() : inicio ? deISO(inicio).getMonth() : 0 };
+}
 RENDERS.calendario = () => {
-  const c = ui.calMes || (ui.calMes = { anio: new Date().getFullYear(), mes: new Date().getMonth(), grupoId: '' });
+  const c = ui.calMes || (ui.calMes = { ...fechaCalendarioLectivo(), grupoId: '' });
   const primero = new Date(c.anio, c.mes, 1);
   const inicio = lunesDe(isoLocal(primero));
   const hoy = hoyISO();
   const tituloBase = primero.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
   const titulo = tituloBase.charAt(0).toUpperCase() + tituloBase.slice(1);
   let celdas = '';
-  for (let i = 0; i < 42; i++) {
+  const diasMes = new Date(c.anio, c.mes + 1, 0).getDate();
+  const total = Math.ceil(((primero.getDay() + 6) % 7 + diasMes) / 7) * 7;
+  for (let i = 0; i < total; i++) {
     const iso = sumarDias(inicio, i);
     const d = deISO(iso);
-    if (i >= 35 && d.getMonth() !== c.mes) break;
     const finde = d.getDay() === 0 || d.getDay() === 6;
     const {evs,ses,evals,franjas,pendientes,perIni,perFin} = agendaDia(iso);
     celdas += `<div class="dia ${d.getMonth() !== c.mes ? 'fuera' : ''} ${iso === hoy ? 'hoy' : ''} ${finde ? 'finde' : ''}" onclick="dialogoDia('${iso}')">
@@ -89,23 +95,31 @@ RENDERS.calendario = () => {
   }
   return `
   <div class="cabecera"><div><h1>Calendario</h1><p class="sub">Eventos, pendientes, periodos académicos y clases. Haz clic en un día para agregar un evento o planear.</p></div>
-    <div class="acciones"><button class="btn" onclick="festivosColombia()">🇨🇴 Agregar festivos de Colombia</button></div></div>
+    <div class="acciones"><button class="btn" onclick="festivosColombia()">🇨🇴 Agregar festivos de ${esc(S.config.anio)}</button></div></div>
   <div class="filtros tarjeta" style="align-items:center">
     <button class="btn" onclick="moverMes(-1)">◀</button>
     <h2 style="margin:0;min-width:200px;text-align:center">${esc(titulo)}</h2>
     <button class="btn" onclick="moverMes(1)">▶</button>
     <button class="btn" onclick="ui.calMes.anio=new Date().getFullYear();ui.calMes.mes=new Date().getMonth();render()">Hoy</button>
+    <button class="btn" onclick="Object.assign(ui.calMes,fechaCalendarioLectivo());render()">Año lectivo ${esc(S.config.anio)}</button>
+    <div><label for="cal-anio">Año del calendario</label><input id="cal-anio" type="number" min="2000" max="2100" step="1" value="${esc(c.anio)}" onchange="cambiarAnioCalendario(this)"></div>
+    <div><label for="cal-mes">Mes</label><select id="cal-mes" onchange="ui.calMes.mes=+this.value;render()">${Array.from({length:12},(_,m)=>`<option value="${m}" ${m===c.mes?'selected':''}>${esc(new Date(2028,m,1).toLocaleDateString('es-CO',{month:'long'}))}</option>`).join('')}</select></div>
     <div style="margin-left:auto"><label>Mostrar</label><select onchange="ui.calMes.vista=this.value;render()">${[['','Todo'],['general','Calendario general'],['clases','Clases y evaluaciones'],['pendientes','Mis pendientes']].map(([k,t])=>`<option value="${k}" ${(c.vista || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div><label>Clases del grupo</label><select onchange="ui.calMes.grupoId=this.value;if(this.value)ui.calMes.vista='clases';render()">${opcionesGrupos(c.grupoId, 'Todos los grupos')}</select></div>
   </div>
   <div class="cal">${DIAS_SEMANA.map((d) => `<div class="dsem">${d}</div>`).join('')}${celdas}</div>
   <div class="fila" style="margin-top:10px">${tiposAgenda().filter(t => t.visible).map((t) => `<span class="item ${esc(t.id)}">${esc(t.nombre)}</span>`).join('')}<span class="item plan">Clase planeada</span><span class="item institucional">📝 Actividad evaluativa</span><span class="item periodo">Periodo académico</span></div>`;
 };
 
+function cambiarAnioCalendario(input) {
+  const anio = +input.value;
+  if (!anioLectivoValido(anio)) { input.value = ui.calMes.anio; return aviso('Elige un año entre 2000 y 2100.', 'error'); }
+  ui.calMes.anio = anio;
+  render();
+}
 function moverMes(d) {
-  const c = ui.calMes;
-  c.mes += d;
-  if (c.mes < 0) { c.mes = 11; c.anio--; }
-  if (c.mes > 11) { c.mes = 0; c.anio++; }
+  const c = ui.calMes, fecha = new Date(c.anio, c.mes + d, 1);
+  if (!anioLectivoValido(fecha.getFullYear())) return;
+  c.anio = fecha.getFullYear(); c.mes = fecha.getMonth();
   render();
 }
 

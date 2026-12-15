@@ -528,7 +528,7 @@ function renderNav() {
   document.getElementById('nav').innerHTML = vistasMenu().map((v) =>
     `<button class="${ui.vista === v.id || (ui.vista === 'menuDocente' && v.id === 'personal-' + S.config.menusDocente?.[ui.params.indice]?.id) || (ui.vista === 'editor' && v.id === 'planeaciones') || ((ui.vista === 'alumnos' || ui.vista === 'perfil') && v.id === 'grupos') || (ui.vista === 'piarEditor' && v.id === 'piar') || ((ui.vista === 'pruebaEditor' || ui.vista === 'bancoPreguntas') && v.id === 'pruebas') || (ui.vista === 'pizarra' && v.id === 'pizarras') ? 'activo' : ''}" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}" title="${esc(v.nombre)}"><span class="ico">${v.ico}</span><span class="nom">${esc(v.nombre)}</span>${v.id === 'inicio' && insignia ? `<span class="insignia" title="Alertas y pendientes">${insignia}</span>` : ''}</button>`
   ).join('');
-  document.getElementById('marca-sub').textContent = S.config.institucion || 'Planeador docente';
+  document.getElementById('marca-sub').textContent = (S.config.institucion || 'Planeador docente') + ' · ' + S.config.anio;
 }
 
 const RENDERS = {};
