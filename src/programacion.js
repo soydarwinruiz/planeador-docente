@@ -285,6 +285,7 @@ function dialogoCopiarProgramacion(plId) {
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="copiarProgramacion('${plId}')">Copiar</button></div>`);
 }
 function copiarProgramacion(plId) {
+  if(!permitirPlanillaDocente(plId))return;
   const pl = porId(S.planillas, plId);
   let ok = 0; const omitidos = [];
   for (const el of document.querySelectorAll('.m-g:checked')) {

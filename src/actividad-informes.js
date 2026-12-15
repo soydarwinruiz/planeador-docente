@@ -396,6 +396,7 @@ function cambiosPlanilla(p,act) {
 function enviarActividad(p,act) {
   const destino=buscarActividad(act);
   if (!destino || p.anonima) return aviso('Selecciona una actividad de la planilla.','error');
+  if(!permitirActividadDocente(act))return;
   const {cambios,pendientes,retirados}=cambiosPlanilla(p,act);
   if (!cambios.length) return aviso('No hay notas nuevas o distintas listas para enviar.');
   const nuevas=cambios.filter(x=>x.anterior==null).length;
@@ -422,6 +423,7 @@ function enviarActividad(p,act) {
     if (buscarActividad(act)!==destino || JSON.stringify(cambiosPlanilla(p,act).cambios)!==JSON.stringify(cambios)) {
       cerrarModal(); return aviso('Los datos cambiaron. Revisa de nuevo el envío.','error');
     }
+    if(!permitirActividadDocente(act))return;
     const elegidos=cambios.filter(x=>x.anterior==null || reemplazar());
     for (const x of elegidos) registrarNota(act,x.id,x.nueva);
     p.actividadId=act; tocarPrueba(p); cerrarModal(); render();

@@ -134,6 +134,7 @@ function seleccionParaRestaurar(r, valor, historial, indice) {
   return n != null && redondear(n) === valor ? sel : null;
 }
 function restaurarNotaRegistro(actId, alumnoId, valor, indice) {
+  if(actId.startsWith('rec:')?!permitirPeriodoDocente(actId.slice(4).split('|')[2]):!permitirActividadDocente(actId))return;
   let avisoCriterios = '';
   if (actId.startsWith('rec:')) {
     const k = actId.slice(4);

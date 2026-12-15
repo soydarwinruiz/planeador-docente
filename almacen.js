@@ -162,9 +162,14 @@ function recuperar(error, archivo) {
 // Guarda el estado que envía la interfaz. Se lleva en memoria el texto de cada parte (para los respaldos en la nube)
 // y en la base de datos solo cambian las filas modificadas.
 const PARTES = new Map();
+const {cierresAlteradosDocente}=require('./src/proteccion-periodos');
+function validarCierresPersistencia(E){
+  if(E.cierresPeriodos&&Object.values(E.cierresPeriodos).some(c=>c?.cerrado)&&cierresAlteradosDocente(E).length)throw Error('No se pueden guardar modificaciones de un periodo cerrado.');
+}
 function guardarEstado(texto) {
   const E = JSON.parse(texto);
   if (!E || typeof E !== 'object' || !E.config) throw new Error('Estado no válido');
+  validarCierresPersistencia(E);
   PARTES.clear();
   for (const k of Object.keys(E)) if (!k.startsWith('__')) PARTES.set(k, JSON.stringify(E[k]));
   if (bd.escribirEstado(E)) marcarCambios();
@@ -174,6 +179,9 @@ function guardarPartes(cambios, quitar) {
   for (const [k, v] of Object.entries(cambios || {})) { if (typeof v !== 'string' || k.startsWith('__')) continue; E[k] = JSON.parse(v); }
   if (E.config === null || (Object.hasOwn(E, 'config') && typeof E.config !== 'object')) throw new Error('Estado no válido');
   const q = (quitar || []).filter((k) => typeof k === 'string' && k !== 'config');
+  if(E.cierresPeriodos||PARTES.get('cierresPeriodos')&&PARTES.get('cierresPeriodos')!=='{}'){
+    const candidato={...Object.fromEntries([...PARTES].map(([k,v])=>[k,JSON.parse(v)])),...E};for(const k of q)delete candidato[k];validarCierresPersistencia(candidato);
+  }
   if (bd.escribirEstado(E, { parcial: true, quitar: q })) marcarCambios();
   for (const k of Object.keys(E)) PARTES.set(k, cambios[k]);
   for (const k of q) PARTES.delete(k);

@@ -582,3 +582,10 @@ body.oscuro #selector-modulos :is(legend, strong) { color:var(--texto); }
 .tiza-contextual{position:fixed;z-index:9999;min-width:190px;padding:5px;border:1px solid var(--borde);background:var(--tarjeta,#fff);color:var(--texto,#172b3d);border-radius:9px;box-shadow:0 8px 24px #0003}
 .tiza-contextual button{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:9px 12px;border-radius:5px;cursor:pointer}
 .tiza-contextual button:hover,.tiza-contextual button:focus{background:#dce9f3;color:#183b56}
+
+.doc-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.doc-papel{background:#fff;color:#172b3d;padding:20px;box-shadow:0 2px 8px #0002;min-height:260px;overflow-wrap:anywhere}
+.doc-papel table{width:100%;border-collapse:collapse;table-layout:fixed}
+.doc-papel th,.doc-papel td{border:1px solid #abb9c6;padding:5px;vertical-align:top}
+.doc-papel th{background:#e5edf4}
+@media(max-width:850px){.doc-editor-grid{grid-template-columns:1fr}}

@@ -213,6 +213,10 @@ function notaDefinitiva(planilla, alumnoId) {
 }
 // Nota del periodo que vale (con la recuperación aplicada según el SIEE)
 function notaFinal(planilla, alumnoId) {
+  if(periodoCerradoDocente(planilla.periodoId)){
+    const foto=S.cierresPeriodos[planilla.periodoId].definitivas?.find(pl=>pl.id===planilla.id);
+    if(foto)return foto.alumnos.find(a=>a.id===alumnoId)?.nota??null;
+  }
   return aplicarRecuperacion(notaDefinitiva(planilla, alumnoId), recuperacion(planilla.grupoId, planilla.areaId, planilla.periodoId, alumnoId));
 }
 function notaAnualSinRecuperacion(grupoId, areaId, alumnoId) {

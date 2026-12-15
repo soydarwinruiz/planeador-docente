@@ -476,7 +476,7 @@ function aplicarNuevoAnio(op, destino) {
   reiniciarFiltros();
   S.config.anio = anio;
   S.config.identidadAnio = uid();
-  S.cierresPeriodos = {}; S.historialCierres = []; S.competenciasDocente = [];
+  S.cierresPeriodos = {}; S.historialCierres = []; S.competenciasDocente = []; S.documentosDocente = (S.documentosDocente||[]).filter(d=>d.plantilla===true);
   S.versionesPlaneacion = {}; S.citasDocente = []; S.puestosAula = {};
   for (const [fecha, titulo] of festivosDelAnio(anio)) {
     S.eventos.push({ id: uid(), fecha, fechaFin: '', titulo, tipo: 'festivo' });
