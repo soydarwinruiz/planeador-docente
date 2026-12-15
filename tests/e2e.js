@@ -165,15 +165,23 @@ const { fs, os, path, assert, abrir, esperarGuardado, datos, nuevaCarpeta, prueb
       for (let i = 0; i < 150; i++) S.planeaciones.push({ id: uid(), titulo: 'Plan ' + i, grupoId: 'g1', areaId: 'a1', sesiones: [{ id: uid(), fecha: hoyISO(), exploracion: 'x'.repeat(1500) }] });
       guardar(); await new Promise((r) => setTimeout(r, 450)); await cadenaGuardado;
       const t0 = performance.now(); await pasoGuardado(); const sinCambios = performance.now() - t0;
-      S.planeaciones[0].titulo = 'cambio';
-      const t1 = performance.now(); await pasoGuardado(); const conCambio = performance.now() - t1;
-      return { sinCambios, conCambio };
+      // Tres cambios reales e independientes. La mediana evita que una pausa aislada del runner
+      // (I/O o planificación de CPU) invalide la medición; se conserva además un límite por operación.
+      const tiempos = [];
+      for (let i = 0; i < 3; i++) {
+        S.planeaciones[0].titulo = 'cambio ' + i;
+        const t1 = performance.now(); await pasoGuardado(); tiempos.push(performance.now() - t1);
+        if (reintentoGuardado.n) throw Error('No se guardó el cambio');
+      }
+      return { sinCambios, conCambio: [...tiempos].sort((a,b)=>a-b)[1], tiempos };
     });
     await app.close();
     const tam = fs.statSync(path.join(dir, 'tiza.db')).size;
-    console.log(`   tiza.db: ${(tam / 1e6).toFixed(2)} MB · guardado con cambio: ${Math.round(r.conCambio)} ms · sin cambios: ${Math.round(r.sinCambios)} ms`);
+    console.log(`   tiza.db: ${(tam / 1e6).toFixed(2)} MB · guardado con cambio (mediana): ${Math.round(r.conCambio)} ms · sin cambios: ${Math.round(r.sinCambios)} ms`);
     assert.ok(tam < 2e6, 'la base de datos sigue incluyendo las imágenes');
-    assert.ok(r.conCambio < 150, 'guardar tarda demasiado');
+    assert.ok(r.conCambio < 150, 'la mediana de guardado supera 150 ms: ' + r.tiempos.map(Math.round).join(', '));
+    assert.ok(r.tiempos.every(t => t < 500), 'un guardado individual supera 500 ms');
+    assert.ok(r.sinCambios < 150, 'guardar sin cambios tarda demasiado');
   });
 
   terminar();

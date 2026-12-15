@@ -659,7 +659,13 @@ async function iniciar() {
   if (S.config.actualizaciones?.auto !== false) setTimeout(() => buscarActualizaciones(true), 6000);
   guardar();
   // El asistente no tapa lo que el docente ya abrió (por ejemplo "Acerca de" desde el menú): saldrá la próxima vez
-  if (!datos || (!S.config.configurado && !S.config.institucion)) setTimeout(() => { if (document.getElementById('modal-fondo').classList.contains('oculto')) abrirAsistente(); }, 300);
+  if (!datos || (!S.config.configurado && !S.config.institucion)) {
+    const estadoInicio = S;
+    setTimeout(() => {
+      // La configuración puede completarse o el docente puede navegar antes de que venza el temporizador.
+      if (S === estadoInicio && !ui.archivo && ui.vista === 'inicio' && !S.config.configurado && !S.config.institucion && document.getElementById('modal-fondo').classList.contains('oculto')) abrirAsistente();
+    }, 300);
+  }
   render();
   if (recuperado) {
     abrirModal(`<h2>🛟 Datos recuperados</h2>

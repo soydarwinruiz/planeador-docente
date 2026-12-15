@@ -26,7 +26,7 @@ async function enviarRegistroPendiente() {
   const lote = REG.pend.splice(0);
   try { await api.registroAgregar(lote); } catch (e) { REG.pend.unshift(...lote); throw e; }
 }
-const ORIGENES_REG = { computador: '💻 Computador', celular: '📱 Celular', importacion: '📥 Importación', rubrica: '📋 Rúbrica', retro: '✍️ Retroalimentación', lote: '👥 Nota por lote', restaurada: '↩️ Restaurada', papelera: '🗑️ Papelera' };
+const ORIGENES_REG = { computador: '💻 Computador', celular: '📱 Celular', importacion: '📥 Importación', rubrica: '📋 Rúbrica', 'instrumento-flexible': '📋 Instrumento flexible', retro: '✍️ Retroalimentación', lote: '👥 Nota por lote', restaurada: '↩️ Restaurada', papelera: '🗑️ Papelera' };
 
 // Lo llaman las funciones que cambian notas desde un lugar especial (celular, importación…)
 function origenNotas(o) { REG.origen = o; }
