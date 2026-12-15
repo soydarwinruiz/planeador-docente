@@ -34,9 +34,9 @@ const pedidos = (app) => app.evaluate(() => global.__pedidos);
     await esperarGuardado(w);
     await app.close();
     for (const [nombre, c] of [['planeación', plan.contexto], ['rúbrica', rubrica.contexto]]) {
-      for (const t of ['IDENTIFICACIÓN', 'Aula sin internet', 'Tablero y regletas', '2 horas', '25 estudiantes', 'DIVERSIDAD DEL AULA', 'manipulando material', 'Fútbol y música', 'dificultades de lectura', 'Instrucciones de una en una', 'Baja visión'])
+      for (const t of ['IDENTIFICACIÓN', 'Aula sin internet', 'Tablero y regletas', '2 horas', '25 estudiantes', 'DIVERSIDAD DEL AULA', 'manipulando material', 'Fútbol y música', 'dificultades de lectura', 'Instrucciones de una en una', 'apoyos inclusivos'])
         assert.ok(c.includes(t), `${nombre}: falta "${t}" en el contexto`);
-      assert.ok(!/Nombre3|Apellido3/.test(c), `${nombre}: se envió el nombre de un estudiante`);
+      assert.ok(!/Nombre3|Apellido3|Baja visión/.test(c), `${nombre}: se envió el nombre de un estudiante`);
     }
     assert.deepStrictEqual(errores, []);
   });

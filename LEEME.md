@@ -70,7 +70,7 @@ Al abrir la app por primera vez aparece el **asistente de configuración** (inst
 | Asistencia | Presente / ausente / tarde / excusa por clase, con resumen y % de asistencia |
 | Mi clase ahora | La clase que toca según el horario: asistencia en un clic, la sesión con avance por momentos, proyección en pantalla completa, herramientas de aula, tablero y cierre con el diario de campo |
 | Celular del docente | El celular como extensión del PC en la misma red, sin internet: asistencia, notas, entregas, anotaciones, puntos, la clase de hoy, estudiante al azar, pendientes y **cámara** (hojas de respuesta calificadas al instante y fotos de trabajos para la retroalimentación con IA). Vinculación con QR y PIN; el docente elige cuánto dura la autorización |
-| Años anteriores | Cada año lectivo se archiva completo al iniciar el siguiente y se consulta en solo lectura con todas las vistas (notas, asistencia, seguimiento, informes) |
+| Años anteriores | Cambia de año, consulta archivos en solo lectura, reactiva años archivados y recupera archivos enviados a la papelera de años |
 | Portafolio docente | Evidencias por competencia para la evaluación de desempeño (Decreto 1278), armadas con el trabajo registrado en el programa, más las propias; exporta a Word |
 | Configuración | Datos institucionales, **hoja membrete** (logos, color, lema y pie de página para todos los Word), SIEE (con **recuperaciones**: reemplaza, promedia o pondera, con nota máxima), periodos, IA, **clave de acceso** con bloqueo por inactividad, apariencia (modo oscuro y tamaño de letra), actualizaciones, respaldos y cambio de año lectivo |
 
@@ -133,3 +133,16 @@ Sin firma, Windows SmartScreen muestra *"Windows protegió su PC"*. Para quitarl
 1. Conviértelo a base64 (`certutil -encode cert.pfx cert.txt` y quita las líneas BEGIN/END).
 2. En GitHub → *Settings → Secrets and variables → Actions* crea los secretos `CSC_LINK` (el texto base64) y `CSC_KEY_PASSWORD`.
 3. Vuelve a ejecutar el flujo: electron-builder firmará el instalador y la portable automáticamente.
+
+## Novedades 2.9.0
+
+- Papelera de años lectivos: restaura archivos eliminados o bórralos definitivamente de forma explícita. Los respaldos automáticos recuperan también archivos históricos y registros.
+- Respaldo portable con adjuntos referenciados, vista previa y cifrado opcional con contraseña (.tizaseguro).
+- Agenda diaria, semanal, mensual y anual, exportación ICS, eventos y tareas recurrentes, traslado de sesiones y propuestas de reprogramación.
+- Historial de versiones de cada planeación y biblioteca de recursos reutilizables. Adjunta archivos a las evidencias del portafolio.
+- Analítica académica por grupo y periodo, comparación de años archivados, Excel y borradores para la comisión de evaluación.
+- Caracterización pedagógica basada en observaciones, citas con acudientes, mapa de puestos y conciliación de matrícula desde SIMAT/Excel.
+- Desde el celular califica con rúbricas, escalas y listas de cotejo; las solicitudes y pendientes quedan vinculados al año lectivo correspondiente.
+- Centro de datos, atajos configurables, aplicación de planes de apoyo a recuperaciones según el SIEE y asistente de refuerzo a partir de resultados.
+
+El respaldo portable incluye recursos referenciados disponibles (hasta 128 MB en total); avisa sobre archivos faltantes. Guarda una copia adicional de los recursos externos. La contraseña del respaldo cifrado no se puede recuperar. El respaldo automático de SQLite no sustituye el respaldo portable de adjuntos. La comparación académica no decide automáticamente la promoción, y las sugerencias de refuerzo requieren revisión docente.

@@ -174,7 +174,8 @@ async function sembrarNotas(w) {
     await w.evaluate(() => { ir('configuracion'); dialogoVincularCelular(); document.getElementById('cel-duracion').value = '7d'; return generarVinculo(); });
     const { puerto, pin } = await w.evaluate(() => ({ puerto: CEL.conexion.puerto, pin: CEL.pin }));
     const base = `http://127.0.0.1:${puerto}/cel`;
-    const post = async (accion, cuerpo) => { const r = await fetch(`${base}/api/${accion}`, { method: 'POST', body: JSON.stringify(cuerpo) }); return { status: r.status, d: await r.json() }; };
+    const contexto = await w.evaluate(() => ({anio:S.config.anio, contextoAnio:S.config.identidadAnio}));
+    const post = async (accion, cuerpo) => { const r = await fetch(`${base}/api/${accion}`, { method: 'POST', body: JSON.stringify({...contexto,...cuerpo}) }); return { status: r.status, d: await r.json() }; };
     assert.strictEqual((await post('vincular', { pin: '000000' === pin ? '111111' : '000000' })).status, 401);
     const v = await post('vincular', { pin, nombre: 'Mi Android' });
     assert.strictEqual(v.status, 200, JSON.stringify(v.d));
@@ -182,6 +183,9 @@ async function sembrarNotas(w) {
     assert.strictEqual((await post('vincular', { pin })).status, 403, 'el PIN debe servir una sola vez');
     const ini = await post('inicio', { token });
     assert.strictEqual(ini.d.grupos.length, 1);
+    assert.strictEqual(ini.d.contextoAnio, contexto.contextoAnio);
+    assert.strictEqual((await post('nota', { token, contextoAnio:'otro', actividadId:'act1', alumnoId:'al5', valor:'5' })).status, 409);
+    assert.strictEqual((await post('nota', { token, contextoAnio:undefined, actividadId:'act1', alumnoId:'al5', valor:'5' })).status, 409);
     const fecha = await w.evaluate(() => porId(S.config.periodos,S.planillas[0].periodoId).inicio);
     const fuera = await post('clase',{token,grupoId:'g1',areaId:'a1',fecha:'1999-12-31'});
     assert.strictEqual(fuera.d.periodo,'');

@@ -64,7 +64,7 @@ function sesionesDelDia(iso) {
 function fechaCalendarioLectivo() {
   const hoy = new Date(), anio = +S.config.anio || hoy.getFullYear();
   const inicio = S.config.periodos.find(p => String(p.inicio || '').startsWith(anio + '-'))?.inicio;
-  return { anio, mes: anio === hoy.getFullYear() ? hoy.getMonth() : inicio ? deISO(inicio).getMonth() : 0 };
+  return { anio, mes: anio === hoy.getFullYear() ? hoy.getMonth() : inicio ? deISO(inicio).getMonth() : 0, dia: anio===hoy.getFullYear()?hoy.getDate():inicio?deISO(inicio).getDate():1 };
 }
 RENDERS.calendario = () => {
   const c = ui.calMes || (ui.calMes = { ...fechaCalendarioLectivo(), grupoId: '' });
@@ -101,7 +101,7 @@ RENDERS.calendario = () => {
     <button class="btn" onclick="moverMes(-1)">◀</button>
     <h2 style="margin:0;min-width:200px;text-align:center">${esc(titulo)}</h2>
     <button class="btn" onclick="moverMes(1)">▶</button>
-    <button class="btn" onclick="ui.calMes.anio=new Date().getFullYear();ui.calMes.mes=new Date().getMonth();render()">Hoy</button>
+    <button class="btn" onclick="ui.calMes.anio=new Date().getFullYear();ui.calMes.mes=new Date().getMonth();ui.calMes.dia=new Date().getDate();render()">Hoy</button>
     <button class="btn" onclick="Object.assign(ui.calMes,fechaCalendarioLectivo());render()">Año lectivo ${esc(S.config.anio)}</button>
     <div><label for="cal-anio">Año del calendario</label><input id="cal-anio" type="number" min="2000" max="2100" step="1" value="${esc(c.anio)}" onchange="cambiarAnioCalendario(this)"></div>
     <div><label for="cal-mes">Mes</label><select id="cal-mes" onchange="ui.calMes.mes=+this.value;ui.calMes.dia=1;render()">${Array.from({length:12},(_,m)=>`<option value="${m}" ${m===c.mes?'selected':''}>${esc(new Date(2028,m,1).toLocaleDateString('es-CO',{month:'long'}))}</option>`).join('')}</select></div>

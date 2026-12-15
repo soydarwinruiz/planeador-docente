@@ -1,4 +1,14 @@
 {
+  "2.9.0": [
+    "Papelera de años lectivos: restaura archivos eliminados o bórralos definitivamente de forma explícita. Los respaldos automáticos recuperan también archivos históricos y registros.",
+    "Respaldo portable con adjuntos referenciados, vista previa y cifrado opcional con contraseña (.tizaseguro).",
+    "Agenda diaria, semanal, mensual y anual, exportación ICS, eventos y tareas recurrentes, traslado de sesiones y propuestas de reprogramación.",
+    "Historial de versiones de cada planeación y biblioteca de recursos reutilizables. Adjunta archivos a las evidencias del portafolio.",
+    "Analítica académica por grupo y periodo, comparación de años archivados, Excel y borradores para la comisión de evaluación.",
+    "Caracterización pedagógica basada en observaciones, citas con acudientes, mapa de puestos y conciliación de matrícula desde SIMAT/Excel.",
+    "Desde el celular califica con rúbricas, escalas y listas de cotejo; las solicitudes y pendientes quedan vinculados al año lectivo correspondiente.",
+    "Centro de datos, atajos configurables, aplicación de planes de apoyo a recuperaciones según el SIEE y asistente de refuerzo a partir de resultados."
+  ],
   "2.8.2": [
     "El calendario permite seleccionar mes y año, respeta los años bisiestos y abre el año lectivo activo.",
     "Cambia a cualquier año lectivo entre 2000 y 2100, incluso hacia atrás. Reactiva años archivados sin perder el año en curso.",

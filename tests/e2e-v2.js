@@ -90,6 +90,14 @@ const caso = async (n, fn) => { try { await fn(); res.push('✓ ' + n); } catch 
         const pred = ui.calMes.anio;
         ui.calMes = { anio: 2028, mes: 1, grupoId: '' }; render();
         const bisiesto = !!document.querySelector('.dia:not(.fuera)[onclick*="2028-02-29"]');
+        ui.calMes.modo='anual'; render();
+        if (!document.querySelector('.mini-dias button[onclick*="2028-02-29"]')) throw new Error('La agenda anual omite el 29 de febrero.');
+        ui.calMes.modo='semana'; ui.calMes.dia=29; render();
+        if (document.querySelectorAll('[data-agenda-dia]').length!==7) throw new Error('La semana no tiene siete días.');
+        ui.calMes.modo='dia'; render();
+        if (!document.querySelector('[data-agenda-dia="2028-02-29"]')) throw new Error('La agenda diaria no abre el día elegido.');
+        if (!agendaICS().includes('20280229')) throw new Error('El calendario exportado omite el evento bisiesto.');
+        ui.calMes.modo='mes'; render();
         ui.calMes.anio = 2029; render();
         const normal = !document.querySelector('.dia:not(.fuera)[onclick*="2029-02-29"]');
         guardar();
@@ -106,7 +114,10 @@ const caso = async (n, fn) => { try { await fn(); res.push('✓ ' + n); } catch 
         const m = (await api.aniosListar()).find(m => +m.anio === 2028);
         const actual = { periodo: S.config.periodos[0].inicio, evento: S.eventos.find(e => e.id === 'bisiesto')?.fecha, cronograma: Object.entries(S.cronograma)[0], nota: S.notas.pruebaAnio };
         const borrado = await api.aniosEliminar(m.id);
+        const papelera = await api.aniosPapelera();
+        if (!papelera.some(x=>x.id===m.id) || (await api.aniosListar()).some(x=>x.id===m.id)) throw new Error('La papelera no separa el archivo eliminado.');
         const r = await api.aniosRecuperar(2028);
+        if ((await api.aniosPapelera()).some(x=>x.id===m.id)) throw new Error('El archivo recuperado sigue en papelera.');
         return { actual, borrado, recuperado: r, lista: await api.aniosListar() };
       });
       if (copia.actual.periodo !== '2030-02-28' || copia.actual.evento !== '2030-02-28' || copia.actual.nota || !copia.actual.cronograma[0].endsWith('|2030-02-25') || copia.actual.cronograma[1].hecho || !copia.borrado.ok || !copia.recuperado.ok) throw new Error(JSON.stringify(copia));
