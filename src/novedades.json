@@ -1,4 +1,10 @@
 {
+  "2.13.0": [
+    "Banco de instrumentos flexibles: 25 plantillas adaptables de observación, rúbricas alternativas, escalas, listas, entrevistas, diarios, evidencias, seguimiento, matrices y formularios mixtos.",
+    "Constructor con texto libre, opciones puntuadas y puntaje manual; ponderación opcional, sugerencias de campos con IA y exportación de plantillas a Word, Excel y PDF.",
+    "Valoraciones individuales con copia de la plantilla, modalidad, periodo y fecha. Nota opcional y envío explícito a casillas vacías de actividades de nota directa. Las plantillas se conservan al cambiar de año; las valoraciones quedan en su archivo anual.",
+    "Los instrumentos clásicos y los flujos de QR conservan sus funciones. Los nuevos formularios flexibles se aplican desde el computador."
+  ],
   "2.12.0": [
     "Núcleo IA compartido: Tiza y Trazo compatibles usan una sola instancia del motor local con cola de solicitudes, sin volver a descargar el modelo instalado.",
     "IA directamente en los tableros de Tiza: crea mapas conceptuales y mentales, diagramas, actividades, explicaciones y planes de clase; revisa el borrador e insértalo como objetos editables.",
