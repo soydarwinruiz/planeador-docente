@@ -628,10 +628,12 @@ if (require.main === module) (async () => {
     }, per);
     await w.evaluate(() => { dialogoVincularCelular(); return generarVinculo(); });
     const { puerto, pin } = await w.evaluate(() => ({ puerto: CEL.conexion.puerto, pin: CEL.pin }));
-    const post = async (accion, cuerpo) => { const r = await fetch(`http://127.0.0.1:${puerto}/cel/api/${accion}`, { method: 'POST', body: JSON.stringify(cuerpo) }); return { status: r.status, d: await r.json() }; };
+    const contexto = await w.evaluate(() => ({anio:S.config.anio,contextoAnio:S.config.identidadAnio}));
+    const post = async (accion, cuerpo) => { const r = await fetch(`http://127.0.0.1:${puerto}/cel/api/${accion}`, { method: 'POST', body: JSON.stringify({...contexto,...cuerpo}) }); return { status: r.status, d: await r.json() }; };
     const token = (await post('vincular', { pin })).d.token;
     const ini = await post('inicio', { token });
     assert.ok(ini.d.frases.length >= 3, 'las frases rápidas llegan al celular');
+    assert.strictEqual((await post('entrega',{token,contextoAnio:'otro-anio',actividadId:'act1',alumnoId:'al5',estado:'N'})).status,409);
     assert.strictEqual((await post('entrega', { token, actividadId: 'act1', alumnoId: 'al5', estado: 'N' })).status, 200);
     const cl = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha: ini.d.fecha });
     assert.strictEqual(cl.d.entregas.act1.al5, 'N');
@@ -687,7 +689,8 @@ if (require.main === module) (async () => {
     });
     await w.evaluate(() => { dialogoVincularCelular(); return generarVinculo(); });
     const { puerto, pin } = await w.evaluate(() => ({ puerto: CEL.conexion.puerto, pin: CEL.pin }));
-    const post = async (accion, cuerpo) => { const r = await fetch(`http://127.0.0.1:${puerto}/cel/api/${accion}`, { method: 'POST', body: JSON.stringify(cuerpo) }); return { status: r.status, d: await r.json() }; };
+    const contexto = await w.evaluate(() => ({anio:S.config.anio,contextoAnio:S.config.identidadAnio}));
+    const post = async (accion, cuerpo) => { const r = await fetch(`http://127.0.0.1:${puerto}/cel/api/${accion}`, { method: 'POST', body: JSON.stringify({...contexto,...cuerpo}) }); return { status: r.status, d: await r.json() }; };
     const token = (await post('vincular', { pin })).d.token;
     const r = await post('foto', { token, tipo: 'omr', pruebaId: 'pq', imagen: foto });
     const esperado = await w.evaluate(() => nombreAlumno(alumnosDe('g1')[3]));

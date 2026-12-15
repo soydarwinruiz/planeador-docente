@@ -136,15 +136,20 @@ const celFalla = (codigo, error, extra = {}) => ({ codigo, datos: { error, ...ex
 
 async function atenderCelular(accion, b, ip) {
   if (typeof S === 'undefined' || !S) return celFalla(423, 'El programa está bloqueado o cargando en el computador. Ábrelo para continuar.');
+  if (cambioAnioEnCurso) return celFalla(409, 'Cambio de año en curso. Reintenta después.');
   if (accion === 'vincular') return vincularCelular(b, ip);
-  const cfg = conAnioActual(() => configCelular());
   const h = await resumenToken(b.token || '');
+  if (!S || cambioAnioEnCurso) return celFalla(409, 'Cambio de año en curso.');
+  const actual = estadoActual();
+  const cfg = conAnioActual(() => configCelular());
   const disp = (cfg.dispositivos || []).find((d) => d.hash === h);
   if (!disp) return celFalla(401, 'Este celular no está autorizado. Vincúlalo de nuevo desde el computador.', { revincular: true });
   if (disp.expira && disp.expira < new Date().toISOString()) return celFalla(401, 'La autorización de este celular venció. Vincúlalo de nuevo desde el computador.', { revincular: true });
   if (!disp.ultimo || Date.now() - Date.parse(disp.ultimo) > 10 * 60000) { disp.ultimo = new Date().toISOString(); conAnioActual(() => guardar()); }
-  const fn = ACCIONES_CEL[accion];
+  const fn = Object.hasOwn(ACCIONES_CEL, accion) ? ACCIONES_CEL[accion] : null;
   if (!fn) return celFalla(404, 'Acción desconocida');
+  if (!['inicio','desvincular'].includes(accion) && (b.contextoAnio !== actual.config.identidadAnio || +b.anio !== +actual.config.anio))
+    return celFalla(409, 'La solicitud pertenece a otro año lectivo o a una sesión antigua. Abre Inicio y revisa los pendientes.', { otroAnio:true });
   if (accion === 'foto') return ui.archivo ? celFalla(409, 'En el computador se está consultando un año anterior: vuelve al año en curso.') : fn(b, disp);
   return conAnioActual(() => fn(b, disp));
 }
@@ -191,7 +196,7 @@ const ACCIONES_CEL = {
     const ahora = new Date().toTimeString().slice(0, 5);
     const per = periodoDeFecha(hoy);
     return celOk({
-      docente: S.config.docente || '', institucion: S.config.institucion || '', fecha: hoy, fechaTexto: fechaLarga(hoy), periodo: per?.nombre || '',
+      anio:S.config.anio, contextoAnio:S.config.identidadAnio, docente: S.config.docente || '', institucion: S.config.institucion || '', fecha: hoy, fechaTexto: fechaLarga(hoy), periodo: per?.nombre || '',
       dispositivo: { nombre: disp.nombre, expira: disp.expira, vence: textoVence(disp.expira) },
       clases: clasesDelDia(hoy).map(({ b: bl, c }) => {
         const plan = planDeClase(c.grupoId, c.areaId, hoy);
@@ -247,7 +252,10 @@ const ACCIONES_CEL = {
   notas({ actividadId }) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
-    return celOk({ notas: S.notas[actividadId] || {}, actividad: { nombre: x.a.nombre, componente: x.cr.nombre, rubrica: !!x.a.rubricaId } });
+    const r = porId(S.rubricas, x.a.rubricaId);
+    const instrumento = r ? { id:r.id, nombre:r.nombre, tipo:tipoInstrumento(r), criterios:r.criterios, niveles:r.niveles, descriptores:r.descriptores, firma:JSON.stringify([r.id,r.tipo,r.nombre,r.criterios,r.niveles,r.descriptores]) } : null;
+    const selecciones = r ? Object.fromEntries(Object.entries(S.notasRubrica[actividadId] || {}).map(([al,sel]) => [al,Object.fromEntries(r.criterios.filter(c => Number.isInteger(sel[c.id])).map(c => [c.id,sel[c.id]]))])) : {};
+    return celOk({ notas: S.notas[actividadId] || {}, instrumento, selecciones, actividad: { nombre: x.a.nombre, componente: x.cr.nombre, rubrica: !!x.a.rubricaId } });
   },
   nota({ actividadId, alumnoId, valor }) {
     const x = actividadPorId(actividadId);
@@ -264,6 +272,19 @@ const ACCIONES_CEL = {
     }
     guardar(); refrescarPorCelular(['calificaciones', 'seguimiento']);
     return celOk();
+  },
+  rubrica({actividadId, alumnoId, seleccion, firma, notaAnterior, seleccionAnterior}) {
+    const x = actividadPorId(actividadId), r = x && porId(S.rubricas,x.a.rubricaId);
+    if (!r || !alumnoDeGrupo(x.pl.grupoId,alumnoId)) return celFalla(404,'Instrumento o estudiante no disponible.');
+    if (firma !== JSON.stringify([r.id,r.tipo,r.nombre,r.criterios,r.niveles,r.descriptores])) return celFalla(409,'El instrumento cambió. Vuelve a abrir las notas.',{conflicto:true});
+    const actual = S.notasRubrica[actividadId]?.[alumnoId] || {};
+    const previo = Object.fromEntries(r.criterios.filter(c => Number.isInteger(actual[c.id])).map(c => [c.id,actual[c.id]]));
+    if (nota(actividadId,alumnoId) !== notaAnterior || JSON.stringify(previo) !== JSON.stringify(seleccionAnterior || {})) return celFalla(409,'La valoración cambió en el computador. Revisa antes de calificar.',{conflicto:true});
+    if (!seleccion || typeof seleccion !== 'object' || r.criterios.some(c => !Number.isInteger(seleccion[c.id]) || seleccion[c.id]<0 || seleccion[c.id]>=(tipoInstrumento(r)==='cotejo' ? 2 : r.niveles.length))) return celFalla(400,'Completa todos los criterios.');
+    const sel = Object.fromEntries(r.criterios.map(c => [c.id,seleccion[c.id]])), n = notaDesdeRubrica(r,sel);
+    if (n == null || !nivelesEnEscala(r)) return celFalla(400,'Instrumento no válido para la escala.');
+    origenNotas('celular'); registrarValoracion(actividadId,alumnoId,r,sel,redondear(n));
+    guardar(); refrescarPorCelular(['calificaciones','seguimiento']); return celOk({nota:redondear(n)});
   },
   anotacion({ grupoId, areaId, alumnoId, tipo, texto }) {
     texto = String(texto || '').trim().slice(0, 2000);
@@ -301,11 +322,13 @@ const ACCIONES_CEL = {
     return celOk();
   },
   // Foto tomada con el celular: hoja de respuestas (se califica al instante) o trabajo de un estudiante (va a la retroalimentación)
-  async foto({ tipo, imagen, pruebaId, alumnoId, actividadId, grupoId }) {
+  async foto({ tipo, imagen, pruebaId, alumnoId, actividadId, grupoId, contextoAnio }) {
+    const anterior = S;
     if (typeof imagen !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imagen)) return celFalla(400, 'La imagen no es válida.');
     const img = new Image();
     img.src = imagen;
     try { await img.decode(); } catch { return celFalla(400, 'No se pudo abrir la foto.'); }
+    if (S !== anterior || ui.archivo || cambioAnioEnCurso || S.config.identidadAnio !== contextoAnio) return celFalla(409,'El año lectivo cambió.',{otroAnio:true});
     if (tipo === 'omr') {
       const p = porId(S.pruebas, pruebaId);
       if (!p) return celFalla(404, 'La prueba ya no existe.');

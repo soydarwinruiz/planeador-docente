@@ -62,12 +62,12 @@ let actividadSel = '', notasAct = {}, anot = { alumnoId: '', tipo: 'positiva' },
 function aviso(t, ms = 2600) { const a = $('#aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.style.display = 'none'; }, ms); }
 async function api(accion, cuerpo = {}) {
   let r;
-  try { r = await fetch('/cel/api/' + accion, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cuerpo, token }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
+  try { r = await fetch('/cel/api/' + accion, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(info ? {anio:info.anio,contextoAnio:info.contextoAnio} : {}), ...cuerpo, token }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
   catch (e) { throw Object.assign(new Error('Sin conexión con el computador.'), { red: true }); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (d.revincular) { token = ''; localStorage.removeItem(LS.token); pantallaVincular(d.error); }
-    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500 });
+    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, conflicto:d.conflicto });
   }
   return d;
 }
@@ -75,18 +75,30 @@ async function api(accion, cuerpo = {}) {
 // ---------- Cola de envíos: lo que se marca sin señal se envía al volver la conexión ----------
 let cola = JSON.parse(localStorage.getItem(LS.cola) || '[]'), enviando = false;
 function guardarCola() { localStorage.setItem(LS.cola, JSON.stringify(cola)); const c = $('#cola'); c.style.display = cola.length ? 'inline' : 'none'; c.textContent = '⏳ ' + cola.length + ' por enviar'; }
-function enviar(accion, cuerpo) { cola.push({ accion, cuerpo }); guardarCola(); procesarCola(); }
+function enviar(accion, cuerpo) {
+  if (!info || !info.contextoAnio) return aviso('Abre Inicio para verificar el año lectivo.');
+  cola.push({ accion, cuerpo:{...cuerpo,anio:info.anio,contextoAnio:info.contextoAnio} }); guardarCola(); procesarCola();
+}
+function mismaCola(x) { return info && x.cuerpo.contextoAnio === info.contextoAnio && +x.cuerpo.anio === +info.anio; }
+function revisarCola() {
+  const n = cola.filter(x => !mismaCola(x) || x.conflicto).length;
+  if (!n) return aviso('No hay registros de otros años ni conflictos.');
+  if (confirm(n+' registros de otro año o con conflicto. ¿Descartarlos? Si cancelas se conservan sin enviarse.')) {
+    cola=cola.filter(x => mismaCola(x) && !x.conflicto); guardarCola();
+  }
+}
 async function procesarCola() {
-  if (enviando || !cola.length || !token) return;
+  if (enviando || !cola.length || !token || !info) return;
   enviando = true;
   try {
-    while (cola.length) {
-      const x = cola[0];
-      try { await api(x.accion, x.cuerpo); cola.shift(); guardarCola(); }
+    while (cola.some(x => mismaCola(x) && !x.conflicto)) {
+      const x = cola.find(x => mismaCola(x) && !x.conflicto);
+      try { await api(x.accion, x.cuerpo); cola=cola.filter(a=>a!==x); guardarCola(); }
       catch (e) {
+        if (e.otroAnio || e.conflicto) { if(e.conflicto)x.conflicto=true; guardarCola(); aviso(e.message,6000); break; }
         // Sin conexión, computador ocupado o bloqueado, o permiso vencido: lo marcado se conserva y se envía después
         if (e.red || [401, 409, 423, 429].includes(e.codigo)) { if (e.codigo !== 401) setTimeout(procesarCola, 5000); break; }
-        cola.shift(); guardarCola(); aviso(e.message, 4000);
+        x.conflicto = true; guardarCola(); aviso(e.message, 4000);
       }
     }
   } finally { enviando = false; }
@@ -113,7 +125,7 @@ async function vincular() {
     const d = await api('vincular', { pin: $('#pin').value, nombre: $('#nombre').value });
     token = d.token; localStorage.setItem(LS.token, token);
     aviso('Celular vinculado ✔');
-    procesarCola(); // lo que quedó pendiente con el permiso anterior se envía ahora
+    info = null;
     cargarInicio();
   } catch (e) { $('#err').textContent = e.message; }
 }
@@ -124,9 +136,11 @@ async function cargarInicio() {
   if (!token) return pantallaVincular();
   try { info = await api('inicio'); } catch (e) { if (token) pantallaError(e.message, cargarInicio); return; }
   $('#titulo').textContent = info.docente ? 'Hola, ' + info.docente.split(' ')[0] : 'Tiza';
-  $('#sub').textContent = info.fechaTexto + (info.periodo ? ' · ' + info.periodo : '');
+  $('#sub').textContent = 'Año ' + info.anio + ' · ' + info.fechaTexto + (info.periodo ? ' · ' + info.periodo : '');
+  guardarCola(); procesarCola();
   const grupos = info.grupos;
   $('#app').innerHTML = `
+    ${cola.length ? '<div class="tarjeta"><p>Hay '+cola.length+' operaciones pendientes. Las de otro año o con conflicto no se envían.</p><button class="sec" onclick="revisarCola()">Revisar pendientes</button></div>' : ''}
     <div class="tarjeta"><h2>Mis clases de hoy</h2>
       ${info.clases.length ? info.clases.map((c, i) => `<button class="clase ${c.actual ? 'actual' : ''}" onclick="abrirClase('${c.grupoId}','${c.areaId}')">
         <b>${esc(c.inicio)}–${esc(c.fin)} · ${esc(c.grupo)}</b>${c.actual ? '<span class="chip">Ahora</span>' : ''}${c.asistencia ? '<span class="chip ok">✔ Asistencia</span>' : ''}<br>
@@ -165,8 +179,8 @@ async function recargarClase() {
   try { ctx.datos = await api('clase', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha }); }
   catch (e) { pantallaError(e.message, recargarClase); return; }
   // aplica lo que aún está en la cola para no mostrar datos viejos
-  for (const x of cola) if (x.accion === 'asistencia' && x.cuerpo.grupoId === ctx.grupoId && x.cuerpo.areaId === ctx.areaId && x.cuerpo.fecha === ctx.fecha) { if (x.cuerpo.estado) ctx.datos.asistencia[x.cuerpo.alumnoId] = x.cuerpo.estado; else delete ctx.datos.asistencia[x.cuerpo.alumnoId]; }
-  for (const { accion, cuerpo } of cola) {
+  for (const x of cola.filter(x => mismaCola(x) && !x.conflicto)) if (x.accion === 'asistencia' && x.cuerpo.grupoId === ctx.grupoId && x.cuerpo.areaId === ctx.areaId && x.cuerpo.fecha === ctx.fecha) { if (x.cuerpo.estado) ctx.datos.asistencia[x.cuerpo.alumnoId] = x.cuerpo.estado; else delete ctx.datos.asistencia[x.cuerpo.alumnoId]; }
+  for (const { accion, cuerpo } of cola.filter(x => mismaCola(x) && !x.conflicto)) {
     if (accion === 'entrega' && ctx.datos.entregas[cuerpo.actividadId]) aplicarEntregaLocal(cuerpo);
   }
   $('#atras').hidden = false;
@@ -216,15 +230,34 @@ async function vNotas() {
   if (!actividadSel || !d.actividades.some((a) => a.id === actividadSel)) actividadSel = d.actividades[0].id;
   $('#app').innerHTML = `<div class="tarjeta"><label>Actividad (${esc(d.periodo)})</label><select id="act" onchange="actividadSel=this.value;vNotas()">${d.actividades.map((a) => `<option value="${a.id}" ${a.id === actividadSel ? 'selected' : ''}>${esc(a.componente)} · ${esc(a.nombre)}${a.rubrica ? ' (rúbrica)' : ''}</option>`).join('')}</select></div>
     <div class="tarjeta" id="lista-notas">Cargando notas…</div>`;
-  try { notasAct = (await api('notas', { actividadId: actividadSel })).notas; } catch (e) { $('#lista-notas').innerHTML = esc(e.message); return; }
+  let datosRubrica;
+  try { datosRubrica = await api('notas', { actividadId: actividadSel }); notasAct = datosRubrica.notas; } catch (e) { if ($('#lista-notas')) $('#lista-notas').innerHTML = esc(e.message); return; }
+  if (!$('#lista-notas')) return;
+  rubricaMovil = datosRubrica;
   const act = d.actividades.find((a) => a.id === actividadSel);
-  for (const x of cola) if (x.accion === 'nota' && x.cuerpo.actividadId === actividadSel) notasAct[x.cuerpo.alumnoId] = x.cuerpo.valor;
+  for (const x of cola.filter(x => mismaCola(x) && !x.conflicto)) if (x.accion === 'nota' && x.cuerpo.actividadId === actividadSel) notasAct[x.cuerpo.alumnoId] = x.cuerpo.valor;
   const esc_ = info.escala;
-  $('#lista-notas').innerHTML = act.rubrica ? '<p class="ayuda">Esta actividad se califica con rúbrica: hazlo en el computador.</p>'
+  $('#lista-notas').innerHTML = act.rubrica ? (rubricaMovil.instrumento ? d.alumnos.map((a,i)=>`<div class="est"><div class="n">${i+1}. ${esc(a.nombre)}<br><small>Nota: ${esc(notasAct[a.id] == null ? '—' : notasAct[a.id])}</small></div>${botonEntrega(a.id)}<button class="sec" onclick="editarRubricaMovil('${a.id}')">Valorar</button></div>`).join('') : '<p>El instrumento no está disponible.</p>')
     : d.alumnos.map((a, i) => { const n = notasAct[a.id]; return `<div class="est"><div class="n">${i + 1}. ${esc(a.nombre)}</div>${botonEntrega(a.id)}
       <input class="nota ${n !== '' && n != null && +String(n).replace(',', '.') < esc_.aprobacion ? 'bajo' : ''}" inputmode="decimal" value="${n == null ? '' : n}" data-i="${i}" placeholder="—"
         onchange="ponerNota('${a.id}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();var s=document.querySelector('[data-i=&quot;${i + 1}&quot;]');if(s)s.focus()}"></div>`; }).join('')
       + `<p class="ayuda">Escala ${esc_.min} a ${esc_.max}. Se guarda al salir de cada casilla. El botón de la izquierda marca la entrega: — sin marcar, ✔ entregó, ⏰ tarde, ✖ no entregó.</p>`;
+}
+let rubricaMovil = null;
+function editarRubricaMovil(alumnoId) {
+  const r=rubricaMovil.instrumento, al=ctx.datos.alumnos.find(a=>a.id===alumnoId), sel=rubricaMovil.selecciones[alumnoId]||{};
+  if (!al || !r) return;
+  const niveles=r.tipo==='cotejo' ? [{nombre:'No'},{nombre:'Sí'}] : r.niveles;
+  $('#app').innerHTML=`<div class="tarjeta"><h2>${esc(al.nombre)} · ${esc(r.nombre)}</h2>${r.criterios.map((c,i)=>`<label>${esc(c.nombre)}</label><select id="rub-m-${i}"><option value="">Seleccionar nivel</option>${niveles.map((n,j)=>`<option value="${j}" ${sel[c.id]===j?'selected':''}>${esc(n.nombre)}${n.valor==null?'':' ('+esc(n.valor)+')'}${r.descriptores && r.descriptores[c.id] && r.descriptores[c.id][j]?' · '+esc(r.descriptores[c.id][j]):''}</option>`).join('')}</select>`).join('')}
+  <div class="fila"><button class="sec" onclick="vNotas()">Cancelar</button><button class="primario" onclick="guardarRubricaMovil('${alumnoId}')">Guardar valoración</button></div></div>`;
+}
+async function guardarRubricaMovil(alumnoId) {
+  const r=rubricaMovil.instrumento, sel={};
+  for(let i=0;i<r.criterios.length;i++){const v=$('#rub-m-'+i).value;if(v==='')return aviso('Completa todos los criterios.');sel[r.criterios[i].id]=+v;}
+  try {
+    await api('rubrica',{actividadId:actividadSel,alumnoId,seleccion:sel,firma:r.firma,notaAnterior:notasAct[alumnoId]==null?null:+notasAct[alumnoId],seleccionAnterior:rubricaMovil.selecciones[alumnoId]||{}});
+    aviso('Valoración guardada');vNotas();
+  } catch(e) { aviso(e.message,6000); }
 }
 const CICLO_ENTREGA = ['', 'E', 'T', 'N'], ICONO_ENTREGA = { '': '—', E: '✔', T: '⏰', N: '✖' };
 function botonEntrega(alumnoId) {
