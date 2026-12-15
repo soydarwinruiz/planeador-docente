@@ -1,5 +1,5 @@
 // Banco único de instrumentos: catálogo, búsqueda, versiones, importación y exportación.
-RENDERS.instrumentos = () => '<div class="cabecera"><div><h1>Banco de instrumentos</h1><p class="sub">Crea una vez y reutiliza en cualquier grupo, área, periodo o año nuevo.</p></div></div>'+vistaBancoInstrumentos();
+RENDERS.instrumentos = () => '<div class="cabecera"><div><h1>Banco de instrumentos</h1><p class="sub">Crea una vez y reutiliza en cualquier grupo, área, periodo o año nuevo.</p></div></div>'+flexLista()+vistaBancoInstrumentos();
 function ordenInstrumentosBanco(a,b){return Number(!!b.favorito)-Number(!!a.favorito)||String(a.nombre).localeCompare(String(b.nombre),'es');}
 function textoBusquedaInstrumento(r){return [r.nombre,r.tecnicas,r.descripcion,r.categoria,r.areaCatalogo,r.gradoCatalogo,r.competenciaCatalogo,...(Array.isArray(r.etiquetas)?r.etiquetas:[]),...(r.criterios||[]).map(c=>c.nombre)].filter(Boolean).join(' ');}
 function filtrosBancoInstrumento(){return ui.bancoInstrumentos||={texto:'',tipo:'',area:'',grado:'',categoria:'',favoritos:false};}

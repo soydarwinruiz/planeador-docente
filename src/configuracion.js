@@ -470,7 +470,7 @@ function aplicarNuevoAnio(op, destino) {
 
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
   cancelarPapelera();
-  Object.assign(S, { papelera: [], traslados: [], proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
+  Object.assign(S, { papelera: [], traslados: [], proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, valoracionesFlexibles: [], recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
   delete S.config.filtrosDocente;
   reiniciarFiltros();

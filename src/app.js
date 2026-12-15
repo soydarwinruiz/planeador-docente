@@ -47,6 +47,8 @@ function estadoInicial() {
     notas: {},
     notasRubrica: {},
     rubricas: [],
+    instrumentosFlexibles: [],
+    valoracionesFlexibles: [],
     historialInstrumentos: {},
     cierresPeriodos: {},
     historialCierres: [],
