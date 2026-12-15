@@ -155,6 +155,7 @@ function informeActividad(p,revisar) {
   const titulo=`<div class="tarjeta act-fila"><strong>${filas.length} entregas · ${pendientes.length} pendientes de revisión</strong>
     <button class="btn" onclick="exportarActividad('${p.id}')" ${filas.length?'':'disabled'}>Informe grupal en Word</button></div>`;
   if (!filas.length) return titulo+'<div class="tarjeta vacio">Cuando entreguen la actividad aparecerán aquí sus respuestas.</div>';
+  const panelFormativo=p.instrumentoFormativo?informeFormativoDocente(p):'';
   const lista=filas.map(({a,r})=>`<div class="act-fila"><div><b>${esc(nombreParticipante(a))}</b>
     ${a.equipo?`<p>${esc(a.miembros.map(nombreAlumno).join(', '))}</p>`:''}
     <p>${r.max?`${r.total} / ${r.max} puntos · ${estadoNotaPrueba(r)}`:'Sin nota'}</p></div>
@@ -163,7 +164,7 @@ function informeActividad(p,revisar) {
   const detalle=estadisticasActividad(p,filas).map(({q,porcentaje,reforzar},i)=>`<details class="tarjeta">
     <summary>${i+1}. ${esc(q.enunciado)} ${porcentaje==null?'':`<span class="chip">${porcentaje}% de los puntos${reforzar?' · Reforzar':''}</span>`}</summary>
     <p class="ayuda">${esc([q.competencia,q.dba,q.evidencia].filter(Boolean).join(' · '))}</p>${distribucionAula(p,q)}</details>`).join('');
-  return titulo+(revisar?'':panelAprendizajes(p,filas)+detalle)+`<div class="tarjeta">${lista}</div>`+
+  return titulo+panelFormativo+(revisar?'':panelAprendizajes(p,filas)+detalle)+`<div class="tarjeta">${lista}</div>`+
     (revisar && filas.some(x=>x.r.max) ? tarjetaEnviarPlanilla(p) : '');
 }
 function verEntregaAula(id,aid) {

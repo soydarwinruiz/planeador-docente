@@ -117,3 +117,71 @@ async function consultarAsistenteDocente(){
   }catch(e){if(out.isConnected)out.textContent=e.message;}finally{if(b.isConnected)b.disabled=false;}
 }
 function documentoDesdeAsistente(){const r=ui.respuestaAsistenteDocente;if(!r||r.estado!==S||ui.archivo)return;const texto=document.getElementById('ad-texto')?.value||'';abrirBorradorDocumentoDocente({id:'',titulo:r.titulo,subtitulo:'Borrador revisable de IA local',horizontal:false,plantilla:false,secciones:[{tipo:'texto',titulo:'Análisis y acciones',texto},...r.secciones]});}
+
+// Diario móvil con firma del último contenido, sin sobrescribir cambios concurrentes.
+function diarioMovilDocente(grupoId,areaId,fecha){
+  const d=entradaDiario(grupoId,areaId,fecha)||{},r=Object.fromEntries(['logrado','pendiente','novedades','clima'].map(k=>[k,d[k]||'']));return {...r,firma:JSON.stringify(r)};
+}
+// Auto/coevaluación QR desde el banco. Se congela el instrumento y la escala de esta actividad.
+function nivelesFormativosDocente(f){return tipoInstrumento(f.instrumento)==='cotejo'?[{nombre:'No',valor:f.min},{nombre:'Sí',valor:f.max}]:f.instrumento.niveles;}
+function opcionesFormativasDocente(f,c){const r=f.instrumento;return nivelesFormativosDocente(f).map((n,i)=>n.nombre+' ('+n.valor+')'+(tipoInstrumento(r)==='rubrica'&&r.descriptores?.[c.id]?.[i]?' · '+r.descriptores[c.id][i]:''));}
+function preguntasDesdeInstrumentoDocente(f){
+  return f.instrumento.criterios.map(c=>({...preguntaAula(f.modo),enunciado:c.nombre,criterioFormativo:c.id,opciones:opcionesFormativasDocente(f,c),puntos:0}));
+}
+function dialogoFormativoDocente(id){
+  if(ui.archivo)return;const r=porId(S.rubricas,id);if(!r||!nivelesEnEscala(r)||!pesosInstrumentoValidos(r))return aviso('Revisa la escala y los pesos del instrumento.','error');
+  abrirModal('<h2>Autoevaluación y coevaluación por QR</h2><p>'+esc(r.nombre)+' · Una pregunta por criterio. En coevaluación cada estudiante valora al siguiente del listado. Se requieren PIN y revisión docente; no se envían notas automáticamente.</p><label>Tipo<select id="fd-modo"><option value="auto">Autoevaluación</option><option value="co">Coevaluación</option></select></label><label>Grupo<select id="fd-grupo">'+opcionesGrupos(S.grupos[0]?.id,'Selecciona')+'</select></label><label>Área<select id="fd-area">'+opcionesAreas(S.areas[0]?.id,'Selecciona')+'</select></label><label>Periodo<select id="fd-per">'+opcionesPeriodos(periodoActual()?.id,'Selecciona')+'</select></label><div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="crearFormativoDocente(\''+esc(id)+'\')">Crear actividad</button></div>');
+}
+function crearFormativoDocente(id){
+  if(ui.archivo)return;const r=porId(S.rubricas,id),modo=document.getElementById('fd-modo').value,grupoId=document.getElementById('fd-grupo').value,areaId=document.getElementById('fd-area').value,periodoId=document.getElementById('fd-per').value,g=porId(S.grupos,grupoId);
+  if(!r||!g||!porId(areasDeGrupo(grupoId),areaId)||!porId(S.config.periodos,periodoId)||!['auto','co'].includes(modo)||!nivelesEnEscala(r)||!pesosInstrumentoValidos(r))return aviso('Completa grupo, área, periodo e instrumento válido.','error');
+  if(alumnosDe(grupoId).length<(modo==='co'?2:1))return aviso('No hay suficientes participantes.','error');
+  const f={modo,instrumento:structuredClone(r),min:+S.config.escalaMin,max:+S.config.escalaMax};
+  const p={id:uid(),titulo:(modo==='auto'?'Autoevaluación · ':'Coevaluación · ')+r.nombre,grupoId,areaId,periodoId,grado:+g.grado,creada:new Date().toISOString(),modificada:new Date().toISOString(),respuestas:{},abiertas:{},preguntas:preguntasDesdeInstrumentoDocente(f),instrumentoFormativo:f,actividadId:''};
+  configurarActividad(p,'actividad');p.instrucciones='Responde todos los criterios con sinceridad. La valoración es formativa y se revisa con tu docente. No se convierte automáticamente en nota.';
+  S.pruebas.push(p);guardar();cerrarModal();ui.qrOp={pin:true,barajar:false};abrirActividad(p.id,'celulares');
+}
+function preguntasFormativasValidas(p){
+  const f=p.instrumentoFormativo;if(!f)return true;const r=f.instrumento;
+  return p.preguntas.length===r.criterios.length&&r.criterios.every(c=>p.preguntas.filter(q=>q.criterioFormativo===c.id&&q.tipo===f.modo&&q.enunciado===c.nombre&&q.puntos===0&&JSON.stringify(q.opciones)===JSON.stringify(opcionesFormativasDocente(f,c))).length===1);
+}
+function resultadosFormativosDocente(p){
+  const f=p.instrumentoFormativo;if(!f||!preguntasFormativasValidas(p))return [];
+  const r=f.instrumento,rs=[],niv=nivelesFormativosDocente(f);
+  for(const [id,ent] of Object.entries(p.registros||{})){
+    if(!ent.entregado)continue;const destino=f.modo==='co'?p.paresActividad?.[id]:id;if(!destino||(f.modo==='co'&&destino===id))continue;
+    let sum=0,pesos=0,completa=true;
+    for(const c of r.criterios){const q=p.preguntas.find(q=>q.criterioFormativo===c.id),v=ent.valores?.[q.id],i=typeof v==='string'&&v!==''?+v:NaN;
+      if(!Number.isInteger(i)||i<0||i>=niv.length){completa=false;break;}
+      const valor=niv[i].valor,peso=pesoInstrumento(c);if(!Number.isFinite(valor)||!Number.isFinite(peso)||peso<=0){completa=false;break;}sum+=valor*peso;pesos+=peso;}
+    rs.push({evaluador:id,destino,nota:completa&&pesos>0?sum/pesos:null});
+  }return rs;
+}
+function informeFormativoDocente(p){
+  const rs=resultadosFormativosDocente(p),f=p.instrumentoFormativo;
+  if(!preguntasFormativasValidas(p))return '<div class="alerta error">La actividad no coincide con la fotografía del instrumento.</div>';
+  const nombre=id=>porId(S.alumnos,id)?nombreAlumno(porId(S.alumnos,id)):'Participante no disponible';
+  return '<div class="tarjeta"><h2>'+esc(f.modo==='auto'?'Autoevaluación':'Coevaluación')+' · propuestas</h2><p class="ayuda">Promedio ponderado con la escala congelada. No es una nota oficial. Las respuestas incompletas no generan propuesta.</p><div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Evaluador</th><th>Evaluado</th><th>Propuesta</th></tr></thead><tbody>'+rs.map(r=>'<tr><td>'+esc(nombre(r.evaluador))+'</td><td>'+esc(nombre(r.destino))+'</td><td>'+esc(r.nota==null?'Incompleta':r.nota.toFixed(2))+'</td></tr>').join('')+'</tbody></table></div><button class="btn" onclick="exportarFormativoDocente(\''+esc(p.id)+'\')">Excel</button>'+(!ui.archivo?'<button class="btn primario" onclick="revisarFormativoDocente(\''+esc(p.id)+'\')">Revisar y aplicar notas</button>':'')+'</div>';
+}
+function exportarFormativoDocente(id){
+  const p=porId(S.pruebas,id);if(!p)return;const nombre=id=>porId(S.alumnos,id)?nombreAlumno(porId(S.alumnos,id)):'No disponible';
+  exportarExcel(p.titulo,[['Evaluador','Evaluado','Propuesta'],...resultadosFormativosDocente(p).map(r=>[nombre(r.evaluador),nombre(r.destino),r.nota??''])]);
+}
+function revisarFormativoDocente(id){
+  if(ui.archivo)return;const p=porId(S.pruebas,id),pl=p&&buscarPlanilla(p.grupoId,p.areaId,p.periodoId);if(!pl||!permitirPeriodoDocente(p.periodoId))return aviso('Configura una planilla abierta para este grupo, área y periodo.','error');
+  if(p.instrumentoFormativo.min!==+S.config.escalaMin||p.instrumentoFormativo.max!==+S.config.escalaMax)return aviso('La escala cambió; revisa las propuestas manualmente.','error');
+  const rs=resultadosFormativosDocente(p).filter(r=>r.nota!=null&&alumnoDeGrupo(p.grupoId,r.destino)),acts=pl.criterios.flatMap(c=>c.actividades).filter(a=>!a.rubricaId);
+  ui.revisionFormativa={estado:S,p,rs};abrirModal('<h2>Revisión docente de valoraciones</h2><p>Solo se guardarán las filas que apruebes en una actividad de nota directa del mismo periodo. Las notas previas se conservan.</p><label>Actividad<select id="rf-act"><option value="">Selecciona…</option>'+acts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nombre)+'</option>').join('')+'</select></label><div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Estudiante</th><th>Propuesta</th><th>Aprobación</th></tr></thead><tbody>'+rs.map((r,i)=>'<tr><td>'+esc(nombreAlumno(porId(S.alumnos,r.destino)))+'</td><td>'+esc(r.nota.toFixed(2))+'</td><td><label><input type="checkbox" data-rf="'+i+'"> Aprobar</label></td></tr>').join('')+'</tbody></table></div><div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="aplicarFormativoDocente()">Aplicar seleccionadas</button></div>',{ancho:true});
+}
+async function aplicarFormativoDocente(){
+  const d=ui.revisionFormativa;if(!d||d.estado!==S||ui.archivo)return;const act=document.getElementById('rf-act').value,p=d.p;
+  const valido=()=>{const x=actividadPorId(act);return x&&!x.a.rubricaId&&x.pl.grupoId===p.grupoId&&x.pl.areaId===p.areaId&&x.pl.periodoId===p.periodoId&&!periodoCerradoDocente(p.periodoId)&&p.instrumentoFormativo.min===+S.config.escalaMin&&p.instrumentoFormativo.max===+S.config.escalaMax;};
+  if(!valido())return aviso('Selecciona una actividad válida.','error');
+  const sel=[...document.querySelectorAll('[data-rf]:checked')].map(e=>d.rs[+e.dataset.rf]).filter(Boolean);if(!sel.length)return aviso('Aprueba al menos una propuesta.','error');
+  if(new Set(sel.map(r=>r.destino)).size!==sel.length)return aviso('Selecciona una sola propuesta por estudiante.','error');
+  if(!await confirmar('¿Aplicar '+sel.length+' propuestas a casillas vacías? Las notas existentes no se reemplazan.',{boton:'Aplicar',peligro:false,papelera:false}))return;
+  if(!await respaldarAntesDeCambiar()||S!==d.estado||!valido())return;
+  const ahora=resultadosFormativosDocente(p);let n=0;
+  for(const r of sel)if(ahora.some(a=>a.evaluador===r.evaluador&&a.destino===r.destino&&a.nota===r.nota)&&nota(act,r.destino)==null&&alumnoDeGrupo(p.grupoId,r.destino)){origenNotas('formativa-qr');registrarNota(act,r.destino,redondear(r.nota));n++;}
+  guardar();cerrarModal();render();aviso(n+' notas aprobadas aplicadas a casillas vacías','ok');
+}

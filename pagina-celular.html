@@ -189,7 +189,7 @@ async function recargarClase() {
   dibujarPestanas(); dibujar();
 }
 function volver() { cargarInicio(); }
-const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['azar', '🎲', 'Azar']];
+const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['diario', '📓', 'Diario'], ['progreso', '🎯', 'Progreso'], ['azar', '🎲', 'Azar']];
 function dibujarPestanas() {
   const p = $('#pestanas'); p.hidden = false;
   p.innerHTML = PESTANAS.map(([k, i, t]) => `<button class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
@@ -197,7 +197,7 @@ function dibujarPestanas() {
 function dibujar() {
   const d = ctx.datos;
   if (!d.alumnos.length) { $('#app').innerHTML = '<div class="tarjeta">Este grupo no tiene estudiantes.</div>'; return; }
-  ({ asistencia: vAsistencia, notas: vNotas, camara: vCamara, anotar: vAnotar, puntos: vPuntos, clase: vClase, azar: vAzar })[pestana]();
+  ({ asistencia: vAsistencia, notas: vNotas, camara: vCamara, anotar: vAnotar, puntos: vPuntos, clase: vClase, diario:vDiarioMovil, progreso:vProgresoMovil, azar: vAzar })[pestana]();
 }
 
 function vAsistencia() {
@@ -225,6 +225,7 @@ function todosPresentes() {
 
 async function vNotas() {
   const d = ctx.datos;
+  if(d.periodoCerrado){$('#app').innerHTML='<div class="tarjeta"><h2>Periodo cerrado</h2><p>Las notas están protegidas. Reabre el periodo desde el computador si necesitas corregirlas.</p></div>';return;}
   if (!d.periodo) { $('#app').innerHTML = '<div class="tarjeta">Esta fecha está fuera de los períodos configurados. Elige una fecha del período para consultar sus actividades.</div>'; return; }
   if (!d.actividades.length) { $('#app').innerHTML = `<div class="tarjeta">No hay actividades en la programación evaluativa de ${esc(d.periodo || 'este periodo')} para esta área. Créalas en el computador (Evaluación y notas).</div>`; return; }
   if (!actividadSel || !d.actividades.some((a) => a.id === actividadSel)) actividadSel = d.actividades[0].id;
@@ -376,6 +377,27 @@ function vClase() {
     : '<div class="tarjeta">No hay una planeación con sesión en esta fecha para este grupo y área.</div>';
 }
 
+function vDiarioMovil(){
+  const d=ctx.datos.diario||{logrado:'',pendiente:'',novedades:'',clima:'',firma:''};
+  $('#app').innerHTML='<div class="tarjeta"><h2>Diario de campo</h2><p>Registra la clase seleccionada. Si se editó en el computador, se revisa el conflicto antes de guardar.</p><label>Clima<select id="dm-clima">'+[['','Sin registrar'],['bien','Bien'],['regular','Regular'],['dificil','Difícil']].map(function(x){return '<option value="'+x[0]+'" '+(d.clima===x[0]?'selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></label>'+[['logrado','Qué se alcanzó'],['pendiente','Qué quedó pendiente'],['novedades','Novedades']].map(function(x){return '<label>'+x[1]+'<textarea id="dm-'+x[0]+'" rows="4">'+esc(d[x[0]]||'')+'</textarea></label>';}).join('')+'<button class="primario ancho" id="dm-guardar">Guardar diario</button></div>';
+  $('#dm-guardar').onclick=async function(){
+    const btn=this,antes=ctx,body={grupoId:ctx.grupoId,areaId:ctx.areaId,fecha:ctx.fecha,base:d.firma,operacionId:'mov-'+Date.now()+'-'+Math.random().toString(36).slice(2)};
+    ['clima','logrado','pendiente','novedades'].forEach(function(k){body[k]=$('#dm-'+k).value;});btn.disabled=true;
+    try{const r=await api('diario',body);if(ctx!==antes)return;ctx.datos.diario=r.diario;aviso('Diario guardado');if(btn.isConnected)vDiarioMovil();}
+    catch(e){if(btn.isConnected){btn.disabled=false;aviso(e.message,6000);}}
+  };
+}
+function vProgresoMovil(){
+  const d=ctx.datos;
+  $('#app').innerHTML='<div class="tarjeta"><h2>Progreso por estudiante</h2><p>Resultados registrados, no predicciones.</p><label>Estudiante<select id="pm-al"><option value="">Seleccionar…</option>'+d.alumnos.map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.nombre)+'</option>';}).join('')+'</select></label><div id="pm-datos"></div></div>';
+  $('#pm-al').onchange=async function(){
+    const select=this,id=this.value,el=$('#pm-datos');if(!id){el.textContent='';return;}if(!d.periodoId){el.textContent='La fecha no tiene periodo asignado.';return;}
+    el.textContent='Consultando…';
+    try{const r=await api('progreso',{grupoId:ctx.grupoId,areaId:ctx.areaId,alumnoId:id,periodoId:d.periodoId});if(!el.isConnected||select.value!==id)return;
+      el.innerHTML='<p><b>Nota del periodo:</b> '+esc(r.nota==null?'Sin nota':r.nota.toFixed(1))+'</p><p><b>Asistencia:</b> '+esc(r.asistencia?r.asistencia.pct+'%':'Sin registros')+'</p>'+r.competencias.map(function(c){return '<div class="momento"><b>'+esc(c.nombre)+'</b>'+esc(c.promedio==null?'Sin evidencia':c.promedio.toFixed(2)+' · '+c.evaluadas+'/'+c.total+' actividades')+'</div>';}).join('');
+    }catch(e){if(el.isConnected)el.textContent=e.message;}
+  };
+}
 function vAzar() {
   const d = ctx.datos;
   const presentes = d.alumnos.filter((a) => !['A', 'E'].includes(d.asistencia[a.id]));

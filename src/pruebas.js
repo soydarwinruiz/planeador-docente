@@ -495,6 +495,7 @@ async function abrirPruebaQR(id) {
   }
   if (!p.anonima) asegurarPines(p.grupoId);
   const op = ui.qrOp || (ui.qrOp={pin:true,barajar:true});
+  if(p.instrumentoFormativo){op.pin=true;if(p.anonima||p.modalidad!=='individual')return aviso('Los instrumentos formativos requieren participación individual con PIN.','error');if(!preguntasFormativasValidas(p))return aviso('El instrumento cambió. Crea una nueva actividad desde el banco.','error');}
   let interactiva;
   if (p.interactiva) {
     try { interactiva=datosSesionAula(p,op); }

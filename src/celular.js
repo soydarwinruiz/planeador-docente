@@ -223,13 +223,15 @@ const ACCIONES_CEL = {
     const plan = areaId ? planDeClase(grupoId, areaId, fecha) : null;
     const ses = plan?.sesiones.find((s) => s.fecha === fecha);
     return celOk({
-      grupo: nombreGrupo(g), area: areaId ? nombreArea(areaId) : '', fecha, fechaTexto: fechaLarga(fecha), periodo: per?.nombre || '', periodoCerrado:periodoCerradoDocente(per?.id),
+      grupo: nombreGrupo(g), area: areaId ? nombreArea(areaId) : '', fecha, fechaTexto: fechaLarga(fecha), periodo: per?.nombre || '', periodoId:per?.id||'', periodoCerrado:periodoCerradoDocente(per?.id),
       alumnos: alumnosDe(grupoId).map((a) => ({ id: a.id, nombre: nombreAlumno(a), corto: `${primerNombre(a)} ${String(a.apellidos || '').split(/\s+/)[0] || ''}`.trim(), piar: !!a.piar, puntos: jg ? puntosAlumno(jg, a.id) : 0 })),
       asistencia: areaId ? S.asistencia[`${grupoId}|${areaId}`]?.[fecha] || {} : {},
       actividades: pl ? pl.criterios.flatMap((cr) => cr.actividades.map((a) => ({ id: a.id, nombre: a.nombre, componente: cr.nombre, fecha: a.fecha || '', rubrica: !!a.rubricaId }))) : [],
       entregas: pl ? Object.fromEntries(pl.criterios.flatMap((cr) => cr.actividades.map((a) => [a.id, S.entregas?.[a.id] || {}]))) : {},
       fechasEntregas: pl ? Object.fromEntries(pl.criterios.flatMap((cr) => cr.actividades.map((a) => [a.id, S.fechasEntregas?.[a.id] || {}]))) : {},
       pruebas: (S.pruebas || []).filter((p) => p.grupoId === grupoId && preguntasCerradas(p).length).map((p) => ({ id: p.id, titulo: p.titulo || 'Prueba', n: preguntasCerradas(p).length })),
+      diario: diarioMovilDocente(grupoId,areaId,fecha),
+      competencias: (S.competenciasDocente||[]).filter(c=>c.grupoId===grupoId&&c.areaId===areaId&&c.periodoId===per?.id).map(c=>({id:c.id,nombre:c.nombre,resultado:resumenCompetenciaDocente(c)})),
       sesion: plan ? { titulo: plan.titulo || '', sesion: ses?.titulo || '', objetivo: plan.objetivo || '', pregunta: plan.pregunta || '',
         momentos: ses ? MOMENTOS.map((m) => ({ t: m.t, texto: ses[m.k] || '', med: ses[m.k + 'Med'] || '' })).filter((m) => m.texto || m.med) : [] } : null,
     });
@@ -286,6 +288,24 @@ const ACCIONES_CEL = {
     if (n == null || !nivelesEnEscala(r)) return celFalla(400,'Instrumento no válido para la escala.');
     origenNotas('celular'); registrarValoracion(actividadId,alumnoId,r,sel,redondear(n));
     guardar(); refrescarPorCelular(['calificaciones','seguimiento']); return celOk({nota:redondear(n)});
+  },
+  diario({grupoId,areaId,fecha,logrado,pendiente,novedades,clima,base,operacionId}) {
+    if(!grupoValido(grupoId)||!porId(areasDeGrupo(grupoId),areaId)||!fechaActivaDocente(fecha))return celFalla(400,'Selecciona una clase del año activo.');
+    if(typeof operacionId!=='string'||!ID_SEGURO.test(operacionId))return celFalla(400,'Identificador de operación no válido.');
+    let d=entradaDiario(grupoId,areaId,fecha);
+    if(d?.ultimaOperacionMovil===operacionId)return celOk({diario:diarioMovilDocente(grupoId,areaId,fecha)});
+    const anterior=diarioMovilDocente(grupoId,areaId,fecha);
+    if(base!==anterior.firma)return celFalla(409,'El diario cambió en el computador. Actualiza y revisa antes de guardar.',{conflicto:true});
+    const datos={logrado:String(logrado||'').trim().slice(0,3000),pendiente:String(pendiente||'').trim().slice(0,3000),novedades:String(novedades||'').trim().slice(0,3000),clima:Object.hasOwn(CLIMA_DIARIO,clima)?clima:''};
+    if(!Object.values(datos).some(Boolean))return celFalla(400,'Registra al menos una observación.');
+    if(!d){d={id:uid(),creado:new Date().toISOString(),grupoId,areaId,fecha};S.diario.push(d);}
+    Object.assign(d,datos,{ultimaOperacionMovil:operacionId});const p=planDeClase(grupoId,areaId,fecha);if(p)d.planeacionId=p.id;
+    guardar();refrescarPorCelular(['diario','inicio','miClase']);return celOk({diario:diarioMovilDocente(grupoId,areaId,fecha)});
+  },
+  progreso({grupoId,areaId,alumnoId,periodoId}) {
+    if(!alumnoDeGrupo(grupoId,alumnoId)||!porId(areasDeGrupo(grupoId),areaId)||!porId(S.config.periodos,periodoId))return celFalla(404,'Estudiante, área o periodo no disponible.');
+    const pl=buscarPlanilla(grupoId,areaId,periodoId),per=porId(S.config.periodos,periodoId);
+    return celOk({nota:pl?notaFinal(pl,alumnoId):null,asistencia:asistenciaAlumno(alumnoId,grupoId,per),competencias:(S.competenciasDocente||[]).filter(c=>c.grupoId===grupoId&&c.areaId===areaId&&c.periodoId===periodoId).map(c=>({nombre:c.nombre,...resultadoCompetenciaDocente(c,alumnoId)}))});
   },
   anotacion({ grupoId, areaId, alumnoId, tipo, texto }) {
     texto = String(texto || '').trim().slice(0, 2000);
