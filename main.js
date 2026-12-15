@@ -104,6 +104,7 @@ Menu.setApplicationMenu(
       ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Herramientas de desarrollo' }]),
     ] },
     { label: 'Ayuda', submenu: [
+      { label: 'Acerca de Tiza', click: () => ventana?.webContents.send('menu:acerca') },
       { id:'pizarra-ia-share', label: 'Compartir IA local con Pizarra Local', type: 'checkbox', checked: false, click: async (item) => {
         try {
           if(!item.checked){await puentePizarra.stop();return;}
@@ -114,7 +115,6 @@ Menu.setApplicationMenu(
           await puentePizarra.start();
         }catch(e){item.checked=false;await puentePizarra.stop();dialog.showMessageBox(ventana,{type:'warning',message:'No se habilitó la IA compartida',detail:String(e.message||e)});}
       } },
-      { label: 'Acerca de Tiza', click: () => ventana?.webContents.send('menu:acerca') },
       { label: 'Página de descargas y novedades', click: () => shell.openExternal('https://github.com/soydarwinruiz/planeador-docente/releases') },
     ] },
   ])
