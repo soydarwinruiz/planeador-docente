@@ -32,6 +32,9 @@ const {fs,path,assert,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,te
         cerrarModal();const r=porId(S.rubricas,id),per=S.config.periodos[0];
         S.planillas.push({id:'pi',grupoId:'g1',areaId:'a1',periodoId:per.id,criterios:[{id:'ci',nombre:'Componente',peso:100,actividades:[{id:'actins',nombre:'Taller',rubricaId:id}]}]});
         registrarValoracion('actins','al0',r,{'crit-a':0,'crit-b':1},4);
+        const instrumento=ACCIONES_CEL.notas({actividadId:'actins'}).datos.instrumento;
+        const movil=ACCIONES_CEL.rubrica({actividadId:'actins',alumnoId:'al1',seleccion:{'crit-a':0,'crit-b':1},firma:instrumento.firma,notaAnterior:null,seleccionAnterior:{}});
+        if(movil.codigo!==200||movil.datos.nota!==4||nota('actins','al1')!==4)throw Error('El celular no calculó la ponderación: '+JSON.stringify(movil));
         editarRubrica(id);rubricaEnEdicion.criterios[0].peso=1;guardarRubrica();
       },resultados.id);
       const hist=await w.evaluate(id=>({nota:nota('actins','al0'),peso:S.historialInstrumentos[id][0].instrumento.criterios[0].peso,registro:S.notasRubrica.actins.al0._historial[0].instrumento.criterios[0].peso}),resultados.id);
@@ -54,6 +57,9 @@ const {fs,path,assert,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,te
       await esperarGuardado(w);
       const persistido=datos(dir);
       assert.ok(persistido.historialInstrumentos[resultados.id].length&&persistido.rubricas.find(r=>r.id===resultados.id).favorito);
+      const archivo=await w.evaluate(async()=>{const a=await api.aniosArchivar(textoEstado());if(!a.ok)throw Error(a.error);return a.meta.id;});
+      const recuperados=await w.evaluate(async id=>{const d=await api.aniosLeer(id),r=d.rubricas.find(x=>x.nombre.includes('versión recuperada'));S.rubricas=S.rubricas.filter(x=>x.id!==r.id);guardar();mostrarImportacionBancoInstrumentos([r]);confirmarImportacionInstrumentos();return S.rubricas.filter(x=>x.nombre===r.nombre).length;},archivo);
+      assert.strictEqual(recuperados,1,'Recuperación del instrumento desde archivo anual');
       assert.deepStrictEqual(errores,[]);
     } finally {await app.close();}
   });

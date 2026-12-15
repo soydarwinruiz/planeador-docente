@@ -31,7 +31,7 @@ function camposCatalogoInstrumento(r){
   return '<details open><summary>Organización en el banco</summary><div class="rejilla r2">'+campos.map(([k,t,ph])=>'<label>'+t+'<input value="'+esc(r[k]||'')+'" placeholder="'+esc(ph)+'" oninput="rubricaEnEdicion.'+k+'=this.value"></label>').join('')+'<label>Etiquetas separadas por coma<input value="'+esc(Array.isArray(r.etiquetas)?r.etiquetas.join(', '):r.etiquetas||'')+'" oninput="rubricaEnEdicion.etiquetas=this.value" placeholder="ABP, programación, proyecto"></label><label>Descripción / instrucciones<textarea oninput="rubricaEnEdicion.descripcion=this.value">'+esc(r.descripcion||'')+'</textarea></label></div></details>';
 }
 function campoPesoInstrumento(c,ci){return '<input type="number" min="0.01" max="1000" step="any" style="width:82px" aria-label="Peso del criterio '+(ci+1)+'" value="'+esc(pesoInstrumento(c))+'" oninput="rubricaEnEdicion.criterios['+ci+'].peso=this.valueAsNumber">';}
-function firmaCalculoInstrumento(r){return JSON.stringify([tipoInstrumento(r),r.nombre,r.criterios.map(c=>[c.id,c.nombre,pesoInstrumento(c)]),r.niveles,r.descriptores]);}
+function firmaCalculoInstrumento(r){return JSON.stringify([tipoInstrumento(r),r.criterios.map(c=>[c.id,c.nombre,pesoInstrumento(c)]),r.niveles,r.descriptores]);}
 function registrarVersionInstrumento(r){
   const h=(S.historialInstrumentos||={})[r.id]||[];
   h.unshift({id:uid(),fecha:new Date().toISOString(),instrumento:structuredClone(r)});h.splice(25);S.historialInstrumentos[r.id]=h;

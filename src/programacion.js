@@ -385,6 +385,7 @@ function guardarRubrica() {
   if (r.tipo !== 'cotejo' && r.niveles.some(n=>!String(n.nombre||'').trim())) return aviso('Pon un nombre a todos los niveles.','error');
   if(ui.archivo) return;
   normalizarCatalogoInstrumento(r);
+  if(r.tipo==='cotejo'){r.niveles=[];r.descriptores={};}
   r.descriptores=Object.fromEntries(r.criterios.filter(c=>r.descriptores?.[c.id]).map(c=>[c.id,r.descriptores[c.id]]));
   if (r.id) {
     const i = S.rubricas.findIndex((x) => x.id === r.id);
