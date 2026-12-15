@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('api', {
   cancelarRestauracion: () => ipcRenderer.invoke('respaldo:cancelarRestauracion'),
   confirmarRestauracion: () => ipcRenderer.invoke('respaldo:confirmarRestauracion'),
   listarRespaldosAuto: () => ipcRenderer.invoke('respaldo:listarAuto'),
+  leerRespaldoSelectivo: nombre => ipcRenderer.invoke('respaldo:leerSelectivo',nombre),
+  archivoRespaldoSelectivo: clave => ipcRenderer.invoke('respaldo:archivoSelectivo',clave),
   restaurarRespaldoAuto: (nombre) => ipcRenderer.invoke('respaldo:restaurarAuto', nombre),
   exportarWord: (payload) => ipcRenderer.invoke('word:planeacion', payload),
   exportarWordCurricular: (tipo, nombreArchivo, payload) => ipcRenderer.invoke('word:curricular', { tipo, nombreArchivo, payload }),

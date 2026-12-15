@@ -578,3 +578,7 @@ body.oscuro #selector-modulos :is(legend, strong) { color:var(--texto); }
 .ins-banco-grid .fila { flex-wrap:wrap; }
 .ins-meta { display:flex;gap:6px;flex-wrap:wrap;margin:8px 0; }
 .ins-banco-grid h3 { margin:0;overflow-wrap:anywhere; }
+
+.tiza-contextual{position:fixed;z-index:9999;min-width:190px;padding:5px;border:1px solid var(--borde);background:var(--tarjeta,#fff);color:var(--texto,#172b3d);border-radius:9px;box-shadow:0 8px 24px #0003}
+.tiza-contextual button{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:9px 12px;border-radius:5px;cursor:pointer}
+.tiza-contextual button:hover,.tiza-contextual button:focus{background:#dce9f3;color:#183b56}

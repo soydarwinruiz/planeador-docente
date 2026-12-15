@@ -48,6 +48,10 @@ function estadoInicial() {
     notasRubrica: {},
     rubricas: [],
     historialInstrumentos: {},
+    cierresPeriodos: {},
+    historialCierres: [],
+    competenciasDocente: [],
+    documentosDocente: [],
     eventos: [],
     cronograma: {},
     planesArea: [],
@@ -205,6 +209,7 @@ async function pasoGuardado() {
   try {
     await externalizarRecursos();
     await externalizarRegistro();
+    protegerCierresDocente(estadoActual());
     registrarCambiosNotas();
     // Solo viajan y se guardan las partes que cambiaron (en la base de datos, solo sus filas)
     const partes = partesEstado(), cambios = cambiosDesde(partes);
@@ -229,6 +234,7 @@ window.addEventListener('beforeunload', () => {
   if (typeof S === 'undefined' || !S) return;
   clearTimeout(temporizadorGuardado); temporizadorGuardado = null;
   if (typeof cerrarPapelera === 'function') cerrarPapelera();
+  protegerCierresDocente(estadoActual(),false);
   registrarCambiosNotas();
   const partes = partesEstado(), cambios = cambiosDesde(partes);
   if (cambios) { api.guardarAlCerrar(cambios); ultimasPartes = partes; }
@@ -244,6 +250,7 @@ async function respaldarAntesDeCambiar() {
   return false;
 }
 function guardar() {
+  if (S && (!ui.archivo || ui.archivo.guardandoActual)) protegerCierresDocente(estadoActual());
   if (ui.archivo && !ui.archivo.guardandoActual && !ui.archivo.avisado) { ui.archivo.avisado = true; aviso('Estás consultando un año anterior: los cambios que hagas aquí no se guardan.', 'error'); }
   if (typeof cerrarPapelera === 'function' && !ui.archivo) cerrarPapelera();
   clearTimeout(temporizadorGuardado);
@@ -418,6 +425,9 @@ const VISTAS = [
   { id: 'asistencia', ico: '✅', nombre: 'Asistencia' },
   { id: 'calificaciones', ico: '📊', nombre: 'Evaluación y notas' },
   { id: 'instrumentos', ico: '📋', nombre: 'Banco de instrumentos' },
+  { id: 'competenciasDocente', ico: '🎯', nombre: 'Competencias y evidencias' },
+  { id: 'documentosDocente', ico: '📄', nombre: 'Editor de documentos' },
+  { id: 'asistenteDocente', ico: '✨', nombre: 'Asistente de IA local' },
   { id: 'seguimiento', ico: '📈', nombre: 'Seguimiento del estudiante' },
   { id: 'comunicados', ico: '✉️', nombre: 'Comunicados a padres' },
   { id: 'anios', ico: '🗄️', nombre: 'Años anteriores' },

@@ -54,6 +54,7 @@ function guardarDatoEntrega(mapa, actId, alumnoId, valor) {
 }
 // Al cambiar entre entregada y tarde se conserva incluso una fecha antigua desconocida.
 function registrarEntrega(actId, alumnoId, estado, dia = hoyISO()) {
+  if(!permitirActividadDocente(actId))return false;
   const anterior = entrega(actId, alumnoId);
   const recibida = estado === 'E' || estado === 'T';
   const fecha = anterior === 'E' || anterior === 'T' ? fechaDeEntrega(actId, alumnoId) : dia;
@@ -61,6 +62,7 @@ function registrarEntrega(actId, alumnoId, estado, dia = hoyISO()) {
   guardarDatoEntrega(S.fechasEntregas ||= {}, actId, alumnoId, recibida ? fecha : '');
 }
 function cambioDeEntregas(actId, aplicar) {
+  if(!permitirActividadDocente(actId))return;
   cambioReversible('Entregas actualizadas',
     () => [S.entregas[actId], S.fechasEntregas[actId], !!buscarActividad(actId)], aplicar, ([estados, fechas]) => {
       if (estados) S.entregas[actId] = estados; else delete S.entregas[actId];

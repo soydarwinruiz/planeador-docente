@@ -169,13 +169,13 @@ function obtenerPlanilla(grupoId, areaId, periodoId) {
       actividades: (c.actividades || []).map((a) => ({ id: uid(), nombre: a.nombre, fecha: '', descripcion: '', tecnicaId: '', rubricaId: porId(S.rubricas, a.rubricaId) ? a.rubricaId : '' })),
     })) };
     if (per && !per.inicio) void 0;
-    S.planillas.push(p);
-    guardar();
+    if(!periodoCerradoDocente(periodoId)){ S.planillas.push(p); guardar(); }
   }
   return p;
 }
 // Las fechas de entrega solo cambian cuando el docente registra la entrega.
 function registrarNota(actId, alumnoId, valor, { desdeInstrumento = false } = {}) {
+  if(!permitirActividadDocente(actId))return false;
   // Una nota directa, importada o borrada no debe heredar criterios de otra valoración.
   const anterior = S.notasRubrica?.[actId]?.[alumnoId];
   if (anterior && !desdeInstrumento) {
@@ -256,6 +256,7 @@ function aplicarRecuperacion(def, rec) {
 }
 function necesitaRecuperacion(def) { return def != null && redondear(def) < +S.config.notaAprobacion; }
 function ponerRecuperacion(grupoId, areaId, periodoId, alumnoId, input) {
+  if(!permitirPeriodoDocente(periodoId)){input.value=recuperacion(grupoId,areaId,periodoId,alumnoId)??'';return;}
   const txt = input.value.replace(',', '.').trim();
   const k = claveRecuperacion(grupoId, areaId, periodoId);
   const reg = ((S.recuperaciones ||= {})[k] ||= {});
@@ -313,6 +314,7 @@ RENDERS.calificaciones = () => {
   const cab = `<div class="cabecera"><div><h1>Evaluación y notas</h1><p class="sub">Escala ${S.config.escalaMin} a ${S.config.escalaMax} · Aprobación desde ${S.config.notaAprobacion} · Decreto 1290 de 2009</p></div>
     <div class="acciones">${['planilla', 'anual', 'entregas'].includes(c.pestana) ? `<button class="btn" onclick="exportarCalificaciones()">⬇️ Exportar a Excel</button>` : ''}
       <button class="btn" onclick="ir('instrumentos')">Banco de instrumentos</button>
+      <button class="btn" onclick="gestionarCierresDocente()">🔒 Cierre de periodos</button>
       <button class="btn" onclick="dialogoInformeCierre()" title="Informe del periodo para coordinación">📑 Informe de cierre</button></div></div>`;
   if (c.pestana === 'rubricas') return cab + pestanas + vistaRubricas();
   if (!S.grupos.length || !S.config.periodos.length) return cab + pestanas + '<div class="tarjeta vacio">Configura primero tus grupos y los periodos académicos.</div>';
@@ -320,10 +322,10 @@ RENDERS.calificaciones = () => {
   if (c.pestana === 'riesgo') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaRiesgo(c);
   if (c.pestana === 'observaciones') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaObservaciones(c);
   if (c.pestana === 'apoyo') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaApoyo(c);
-  if (c.pestana === 'entregas') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaEntregas(c);
+  if (c.pestana === 'entregas') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + (periodoCerradoDocente(c.periodoId)?vistaCierrePeriodoDocente(c):vistaEntregas(c));
   if (c.pestana === 'registro') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaRegistroNotas(c);
-  if (c.pestana === 'programacion') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaProgramacion(c);
-  return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaPlanilla(c);
+  if (c.pestana === 'programacion') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + (periodoCerradoDocente(c.periodoId)?vistaCierrePeriodoDocente(c):vistaProgramacion(c));
+  return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + (periodoCerradoDocente(c.periodoId)?vistaCierrePeriodoDocente(c):vistaPlanilla(c));
 };
 
 function vistaPlanilla(c) {
@@ -375,6 +377,7 @@ function cambioDeNotas(actId, aplicar) {
     });
 }
 function ponerNota(actId, alumnoId, input) {
+  if(!permitirActividadDocente(actId)){input.value=nota(actId,alumnoId)??'';return;}
   const txt = input.value.replace(',', '.').trim();
   const anterior = nota(actId, alumnoId);
   if (entradaInvalida(input) || (txt !== '' && isNaN(+txt))) {
@@ -425,6 +428,7 @@ function navegarNotas(e, input) {
 }
 
 function agregarCriterio(plId) {
+  if(!permitirPlanillaDocente(plId))return;
   porId(S.planillas, plId).criterios.push({ id: uid(), nombre: 'Nuevo componente', peso: 0, actividades: [] });
   guardar(); render();
 }
@@ -444,6 +448,7 @@ function avisoNoEliminar(titulo, filas) {
     <div class="botones"><button class="btn primario" onclick="cerrarModal()">Entendido</button></div>`);
 }
 async function vaciarNotasActividad(plId, crId, actId) {
+  if(!permitirPlanillaDocente(plId))return;
   const a = porId(porId(porId(S.planillas, plId).criterios, crId).actividades, actId);
   const n = calificacionesDe(actId);
   if (!(await confirmar(`Se borrarán las ${n} calificación(es) de "${a.nombre}" (quedan en la papelera 30 días por si necesitas recuperarlas). ¿Vaciar las notas?`, { boton: 'Vaciar notas' }))) return;
@@ -451,6 +456,7 @@ async function vaciarNotasActividad(plId, crId, actId) {
   guardar(); render(); aviso('Notas vaciadas. Ahora puedes eliminar la actividad si lo necesitas.');
 }
 async function eliminarCriterio(plId, crId) {
+  if(!permitirPlanillaDocente(plId))return;
   const pl = porId(S.planillas, plId);
   const cr = porId(pl.criterios, crId);
   const conNotas = cr.actividades.map((a) => [a, calificacionesDe(a.id)]).filter(([, n]) => n);
@@ -461,6 +467,7 @@ async function eliminarCriterio(plId, crId) {
   guardar(); render();
 }
 function editarActividad(plId, crId, actId) {
+  if(!permitirPlanillaDocente(plId))return;
   const cr = porId(porId(S.planillas, plId).criterios, crId);
   const a = actId ? porId(cr.actividades, actId) : { nombre: '', fecha: hoyISO(), descripcion: '', rubricaId: '' };
   abrirModal(`<h2>${actId ? 'Editar' : 'Nueva'} actividad – ${esc(cr.nombre)}</h2>
@@ -480,6 +487,7 @@ function editarActividad(plId, crId, actId) {
       <button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="guardarActividad('${plId}','${crId}','${actId || ''}')">Guardar</button></div>`);
 }
 async function guardarActividad(plId, crId, actId) {
+  if(!permitirPlanillaDocente(plId))return;
   const cr = porId(porId(S.planillas, plId).criterios, crId);
   const datos = { nombre: document.getElementById('m-nombre').value.trim() || 'Actividad', fecha: document.getElementById('m-fecha').value, descripcion: document.getElementById('m-desc').value.trim(), rubricaId: document.getElementById('m-rub').value, tecnicaId: document.getElementById('m-tec').value };
   if (actId) {
@@ -494,6 +502,7 @@ async function guardarActividad(plId, crId, actId) {
   guardar(); cerrarModal(); render();
 }
 async function eliminarActividad(plId, crId, actId) {
+  if(!permitirPlanillaDocente(plId))return;
   const cr = porId(porId(S.planillas, plId).criterios, crId);
   const a = porId(cr.actividades, actId);
   const n = calificacionesDe(actId);
@@ -511,6 +520,7 @@ function copiarEstructura(plId) {
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="ejecutarCopiaEstructura('${plId}')">Copiar</button></div>`);
 }
 async function ejecutarCopiaEstructura(plId) {
+  if(!permitirPlanillaDocente(plId))return;
   const origen = porId(S.planillas, document.getElementById('m-origen').value);
   const pl = porId(S.planillas, plId);
   const conNotas = pl.criterios.flatMap((c) => c.actividades).map((a) => [a, calificacionesDe(a.id)]).filter(([, n]) => n);

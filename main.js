@@ -288,6 +288,23 @@ ipcMain.handle('respaldo:importar', async (_e, clave = '') => {
 });
 
 ipcMain.handle('respaldo:listarAuto', () => almacen.listarRespaldos());
+ipcMain.handle('respaldo:leerSelectivo', (_e, nombre) => {
+  exigirDesbloqueo();
+  if(!almacen.listarRespaldos().includes(nombre))return {ok:false,error:'Respaldo no disponible.'};
+  try {const d=almacen.leerRespaldoAuto(nombre);return {ok:true,datos:datosSelectivos(d)};}catch(e){return {ok:false,error:e.message};}
+});
+function datosSelectivos(d){
+  if(!d?.config || !Array.isArray(d.grupos) || !Array.isArray(d.alumnos) || !Array.isArray(d.planillas))throw Error('El archivo no contiene un estado académico válido.');
+  const c=d.config;
+  return {config:{anio:c.anio,identidadAnio:c.identidadAnio,periodos:c.periodos,escalaMin:c.escalaMin,escalaMax:c.escalaMax},grupos:d.grupos,areas:d.areas||[],alumnos:d.alumnos,planillas:d.planillas,notas:d.notas||{},planeaciones:d.planeaciones||[],rubricas:d.rubricas||[],documentosDocente:d.documentosDocente||[],competenciasDocente:d.competenciasDocente||[]};
+}
+ipcMain.handle('respaldo:archivoSelectivo', async (_e, clave='') => {
+  exigirDesbloqueo();
+  const {canceled,filePaths}=await dialog.showOpenDialog(ventana,{title:'Leer una copia sin restaurarla',properties:['openFile'],filters:[{name:'Respaldos Tiza',extensions:['json','tizaseguro']}]});
+  if(canceled||!filePaths.length)return {ok:false};
+  try{const d=almacen.leerJSON(filePaths[0]);if(d.tizaCifrado&&!clave)return {ok:false,requiereClave:true};return {ok:true,datos:datosSelectivos(portable.descifrar(d,clave))};}
+  catch(e){return {ok:false,error:e.message};}
+});
 
 ipcMain.handle('respaldo:restaurarAuto', (_e, nombre) => {
   try {

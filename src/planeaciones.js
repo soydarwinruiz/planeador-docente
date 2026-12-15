@@ -98,7 +98,7 @@ RENDERS.planeaciones = () => {
     <div><label>Estado</label><select onchange="ui.filtroPlan.estado=this.value;render();recordarFiltros('filtroPlan')"><option value="">Todos</option><option value="borrador" ${f.estado === 'borrador' ? 'selected' : ''}>Borrador</option><option value="terminada" ${f.estado === 'terminada' ? 'selected' : ''}>Terminada</option></select></div>
   </div>
   ${lista.length ? `<div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Fecha</th><th>Tema / título</th><th>Tipo</th><th>Grupo</th><th>Área</th><th>Periodo</th><th>Estado</th><th></th></tr></thead><tbody>
-  ${lista.map((p) => `<tr>
+  ${lista.map((p) => `<tr data-tiza-contexto="plan" data-tiza-id="${esc(p.id)}">
     <td style="white-space:nowrap">${esc(fechaCorta(p.fechaInicio))}</td>
     <td><a href="#" onclick="editarPlaneacion('${p.id}');return false"><b>${esc(p.titulo || 'Sin título')}</b></a>${p.enBanco ? ' <span title="En el banco">🗂️</span>' : ''}<br><span class="ayuda">${(p.sesiones || []).length} sesión(es)</span></td>
     <td><span class="chip ${p.tipo}">${esc(TIPOS_PLAN[p.tipo])}</span></td>

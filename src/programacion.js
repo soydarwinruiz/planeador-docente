@@ -156,6 +156,7 @@ function detalleInstrumento(r, seleccion, valor, fecha) {
   return {nombre:r.nombre, nota:valor, fecha, criterios, instrumento:structuredClone(r), seleccion:indices};
 }
 function archivarSeleccion(actId,r) {
+  if(periodoCerradoDocente(periodoActividadDocente(actId)))return;
   if (!r) return;
   for (const [al,sel] of Object.entries(S.notasRubrica[actId] || {})) {
     const historial = sel._historial || [];
@@ -166,6 +167,7 @@ function archivarSeleccion(actId,r) {
   }
 }
 function registrarValoracion(actId,al,r,sel,valor,usarSeleccion = true) {
+  if(!permitirActividadDocente(actId))return false;
   const notas = (S.notasRubrica[actId] ||= {});
   const previo = notas[al];
   const historial = previo?._historial || [];
@@ -248,15 +250,19 @@ function vistaProgramacion(c) {
   </div>`).join('')}
   <button class="btn" onclick="agregarCriterio('${pl.id}')">＋ Componente</button>`;
 }
-function cambiarComponente(plId, crId, k, v) { porId(porId(S.planillas, plId).criterios, crId)[k] = v; guardar(); }
-function moverComponente(plId, i, d) { const cs = porId(S.planillas, plId).criterios; const [x] = cs.splice(i, 1); cs.splice(i + d, 0, x); guardar(); render(); }
-function cambiarActividad(actId, k, v) { buscarActividad(actId)[k] = v; guardar(); }
+function cambiarComponente(plId, crId, k, v) {
+  if(!permitirPlanillaDocente(plId))return; porId(porId(S.planillas, plId).criterios, crId)[k] = v; guardar(); }
+function moverComponente(plId, i, d) {
+  if(!permitirPlanillaDocente(plId))return; const cs = porId(S.planillas, plId).criterios; const [x] = cs.splice(i, 1); cs.splice(i + d, 0, x); guardar(); render(); }
+function cambiarActividad(actId, k, v) {
+  if(!permitirActividadDocente(actId))return; buscarActividad(actId)[k] = v; guardar(); }
 async function cambiarInstrumentoActividad(actId, rubId) {
   const a = buscarActividad(actId);
   if (await asignarInstrumentoActividad(a,rubId)) guardar();
   render();
 }
 async function asignarInstrumentoActividad(a,rubId) {
+  if(!a||!permitirActividadDocente(a.id))return false;
   if (a.rubricaId === rubId) return true;
   if (calificacionesDe(a.id) && !(await confirmar('El nuevo instrumento se usará al volver a calificar. Las notas y valoraciones anteriores quedan en el historial. ¿Cambiarlo?',{boton:'Cambiar',peligro:false}))) return false;
   archivarSeleccion(a.id,porId(S.rubricas,a.rubricaId));
@@ -264,6 +270,7 @@ async function asignarInstrumentoActividad(a,rubId) {
   return true;
 }
 function agregarActividadProgramada(plId, crId) {
+  if(!permitirPlanillaDocente(plId))return;
   const cr = porId(porId(S.planillas, plId).criterios, crId);
   cr.actividades.push({ id: uid(), nombre: `${cr.nombre.split(' ')[0]} ${cr.actividades.length + 1}`, fecha: '', descripcion: '', rubricaId: '', tecnicaId: '' });
   guardar(); render();
@@ -391,6 +398,7 @@ function guardarRubrica() {
     const i = S.rubricas.findIndex((x) => x.id === r.id);
     const anterior = S.rubricas[i];
     if (i < 0) return aviso('El instrumento ya no existe.','error');
+    if(instrumentoCerradoDocente(r.id)&&firmaCalculoInstrumento(anterior)!==firmaCalculoInstrumento(r))return aviso('Este instrumento se usa en un periodo cerrado. Duplica para modificar sus criterios.','error');
     if (JSON.stringify(anterior) !== JSON.stringify(r)) {
       registrarVersionInstrumento(anterior);
       if (firmaCalculoInstrumento(anterior)!==firmaCalculoInstrumento(r)) {
@@ -412,6 +420,7 @@ function duplicarRubrica(id) {
   S.rubricas.push(r); guardar(); render();
 }
 async function eliminarRubrica(id) {
+  if(instrumentoCerradoDocente(id))return aviso('Este instrumento se usa en un periodo cerrado. Reábrelo antes de eliminarlo.','error');
   if(ui.archivo)return;
   const usos = S.planillas.flatMap((p) => p.criterios.flatMap((c) => c.actividades)).filter((a) => a.rubricaId === id);
   if (!(await confirmar(`¿Eliminar este instrumento?${usos.length ? ` Se usa en ${usos.length} actividad(es); sus notas se conservan como notas directas.` : ''}`))) return;
@@ -429,6 +438,7 @@ async function eliminarRubrica(id) {
 // ---------- Calificar con un instrumento ----------
 let seleccionRubrica = {};
 function calificarConRubrica(actId, alumnoId) {
+  if(!permitirActividadDocente(actId))return;
   const a = buscarActividad(actId);
   const r = porId(S.rubricas, a.rubricaId);
   if (!r) return aviso('El instrumento de esta actividad ya no existe', 'error');
@@ -456,6 +466,7 @@ function calificarConRubrica(actId, alumnoId) {
   dibujar();
 }
 function guardarNotaRubrica(actId, alumnoId, borrar = false) {
+  if(!permitirActividadDocente(actId))return;
   const r = porId(S.rubricas, buscarActividad(actId).rubricaId);
   S.notasRubrica[actId] ||= {};
   origenNotas('rubrica');

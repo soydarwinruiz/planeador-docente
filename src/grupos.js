@@ -16,7 +16,7 @@ RENDERS.grupos = () => {
     <div class="tarjeta">
       <div class="cabecera"><h2 style="margin:0">Grupos</h2><button class="btn pequeno primario" onclick="editarGrupo()">＋ Grupo</button></div>
       ${grupos.length ? `<table class="tabla"><thead><tr><th>Grupo</th><th>Jornada</th><th>Áreas que dictas (horas/semana)</th><th class="num">Estudiantes</th><th></th></tr></thead><tbody>
-      ${grupos.map((g) => `<tr>
+      ${grupos.map((g) => `<tr data-tiza-contexto="grupo" data-tiza-id="${esc(g.id)}">
         <td><b>${esc(nombreGrupo(g))}</b>${g.director ? '<br><span class="ayuda">Director(a) de grupo</span>' : ''}</td>
         <td>${esc(g.jornada || '')}</td>
         <td>${(g.areas || []).map((x) => `${esc(nombreArea(x.areaId))} <span class="ayuda">(${esc(x.horas || '?')} h · ${horasSemanales(g.id, x.areaId)} franjas)</span>`).join('<br>') || '<span class="ayuda">Sin áreas asignadas</span>'}</td>
@@ -60,6 +60,7 @@ function guardarArea(id) {
   guardar(); cerrarModal(); render();
 }
 async function eliminarArea(id) {
+  if(entidadCerradaDocente('areaId',id))return aviso('El área tiene registros en periodos cerrados. Reábralos antes de eliminarla.','error');
   const area = porId(S.areas, id);
   if (!area) return;
   if (area.archivada) {
@@ -151,6 +152,7 @@ function guardarGrupo(id) {
   guardar(); cerrarModal(); render();
 }
 async function eliminarGrupo(id) {
+  if(entidadCerradaDocente('grupoId',id))return aviso('El grupo tiene registros en periodos cerrados. Reábralos antes de eliminarlo.','error');
   const n = S.alumnos.filter(a => a.grupoId === id).length;
   const planillas = S.planillas.filter(p => p.grupoId === id);
   const cantidad = planillas.length;
@@ -227,6 +229,7 @@ async function retirarAlumno(id) {
   a.activo = false; guardar(); render();
 }
 async function eliminarAlumno(id) {
+  if(alumnoCerradoDocente(id))return aviso('El estudiante tiene registros en periodos cerrados. Puedes retirarlo sin borrar su historial.','error');
   const a = porId(S.alumnos, id);
   const n = Object.values(S.notas).filter(m => m[id] != null).length;
   const entregas = Object.values(S.entregas || {}).filter(m => m[id]).length;

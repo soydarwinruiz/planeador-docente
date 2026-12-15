@@ -150,6 +150,7 @@ async function atenderCelular(accion, b, ip) {
   if (!fn) return celFalla(404, 'Acción desconocida');
   if (!['inicio','desvincular'].includes(accion) && (b.contextoAnio !== actual.config.identidadAnio || +b.anio !== +actual.config.anio))
     return celFalla(409, 'La solicitud pertenece a otro año lectivo o a una sesión antigua. Abre Inicio y revisa los pendientes.', { otroAnio:true });
+  if (['nota','rubrica','entrega'].includes(accion) && periodoCerradoDocente(periodoActividadDocente(b.actividadId,actual),actual)) return celFalla(409,'El periodo de esta actividad está cerrado. Reábrelo desde Tiza.',{conflicto:true});
   if (accion === 'foto') return ui.archivo ? celFalla(409, 'En el computador se está consultando un año anterior: vuelve al año en curso.') : fn(b, disp);
   return conAnioActual(() => fn(b, disp));
 }
@@ -222,7 +223,7 @@ const ACCIONES_CEL = {
     const plan = areaId ? planDeClase(grupoId, areaId, fecha) : null;
     const ses = plan?.sesiones.find((s) => s.fecha === fecha);
     return celOk({
-      grupo: nombreGrupo(g), area: areaId ? nombreArea(areaId) : '', fecha, fechaTexto: fechaLarga(fecha), periodo: per?.nombre || '',
+      grupo: nombreGrupo(g), area: areaId ? nombreArea(areaId) : '', fecha, fechaTexto: fechaLarga(fecha), periodo: per?.nombre || '', periodoCerrado:periodoCerradoDocente(per?.id),
       alumnos: alumnosDe(grupoId).map((a) => ({ id: a.id, nombre: nombreAlumno(a), corto: `${primerNombre(a)} ${String(a.apellidos || '').split(/\s+/)[0] || ''}`.trim(), piar: !!a.piar, puntos: jg ? puntosAlumno(jg, a.id) : 0 })),
       asistencia: areaId ? S.asistencia[`${grupoId}|${areaId}`]?.[fecha] || {} : {},
       actividades: pl ? pl.criterios.flatMap((cr) => cr.actividades.map((a) => ({ id: a.id, nombre: a.nombre, componente: cr.nombre, fecha: a.fecha || '', rubrica: !!a.rubricaId }))) : [],

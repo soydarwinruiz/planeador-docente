@@ -6,6 +6,7 @@ function campoConfig(k, t, tipo = 'text', extra = '') {
 
 // Números de la configuración con validación (año lectivo y escala de valoración)
 function cambiarNumeroConfig(k, input) {
+  if(['escalaMin','escalaMax','notaAprobacion','decimales'].includes(k) && Object.values(S.cierresPeriodos||{}).some(c=>c.cerrado)){input.value=S.config[k];return aviso('Reabre los periodos antes de cambiar la escala.','error');}
   const v = +String(input.value).replace(',', '.');
   const c = S.config;
   const prueba = { escalaMin: +c.escalaMin, escalaMax: +c.escalaMax, notaAprobacion: +c.notaAprobacion, [k]: v };
@@ -97,7 +98,7 @@ RENDERS.configuracion = () => {
     ${tarjetaRecuperaciones()}
   </div>
 
-  <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">Periodos académicos</h2><button class="btn pequeno primario" onclick="agregarPeriodo()">＋ Periodo</button></div>
+  <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">Periodos académicos</h2><button class="btn" onclick="gestionarCierresDocente()">🔒 Cerrar o reabrir periodos</button><button class="btn pequeno primario" onclick="agregarPeriodo()">＋ Periodo</button></div>
     ${sumaPer !== 100 ? `<div class="alerta">Los porcentajes de los periodos suman <b>${sumaPer}%</b>. Deberían sumar 100%.</div>` : ''}
     ${problemasPeriodos().map((t) => `<div class="alerta">⚠️ ${esc(t)}</div>`).join('')}
     <table class="tabla"><thead><tr><th>Nombre</th><th>Inicio</th><th>Fin</th><th style="width:120px">Porcentaje</th><th></th></tr></thead><tbody>
@@ -127,6 +128,7 @@ RENDERS.configuracion = () => {
     <div class="fila">
       <button class="btn primario" onclick="crearRespaldo()">💾 Crear respaldo…</button>
       <button class="btn" onclick="dialogoRespaldoCifrado()">🔐 Respaldo cifrado portable…</button>
+      <button class="btn" onclick="dialogoRecuperacionSelectiva()">Recuperación selectiva</button>
       <button class="btn" onclick="restaurarRespaldo()">📂 Restaurar desde archivo…</button>
       <button class="btn" onclick="verRespaldosAuto()">🕘 Respaldos automáticos</button>
       <button class="btn" onclick="api.abrirCarpetaDatos()">Abrir carpeta de datos</button>
@@ -230,6 +232,7 @@ function bloquearRetiroPeriodos(periodos) {
 }
 
 async function eliminarPeriodo(i) {
+  if(!permitirPeriodoDocente(S.config.periodos[i]?.id))return;
   const p = S.config.periodos[i];
   if (bloquearRetiroPeriodos([p])) return;
   if (!(await confirmar(`¿Eliminar "${p.nombre}"?`, { papelera: false }))) return;
@@ -249,6 +252,7 @@ function editarPorcentaje(item, input, asistente) {
 }
 
 function editarPeriodo(i, campo, input, asistente) {
+  if(!permitirPeriodoDocente(S.config.periodos[i]?.id)){input.value=S.config.periodos[i][campo];return;}
   const p = S.config.periodos[i];
   if (campo === 'peso') return editarPorcentaje(p, input, asistente);
   if (!input.value) {
@@ -472,6 +476,7 @@ function aplicarNuevoAnio(op, destino) {
   reiniciarFiltros();
   S.config.anio = anio;
   S.config.identidadAnio = uid();
+  S.cierresPeriodos = {}; S.historialCierres = []; S.competenciasDocente = [];
   S.versionesPlaneacion = {}; S.citasDocente = []; S.puestosAula = {};
   for (const [fecha, titulo] of festivosDelAnio(anio)) {
     S.eventos.push({ id: uid(), fecha, fechaFin: '', titulo, tipo: 'festivo' });
