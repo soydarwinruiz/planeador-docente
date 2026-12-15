@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   exportarPaquete: (nombre, contenido) => ipcRenderer.invoke('paquete:exportar', { nombre, contenido }),
   abrirPaquete: () => ipcRenderer.invoke('paquete:abrir'),
   guardarExcel: (datos) => ipcRenderer.invoke('excel:guardar', datos),
+  exportarICS: (contenido) => ipcRenderer.invoke('agenda:exportarICS',contenido),
   guardarCSV: (nombre, contenido) => ipcRenderer.invoke('csv:guardar', { nombre, contenido }),
   sugerirIA: (payload) => ipcRenderer.invoke('ia:sugerir', payload),
   abrirTabla: () => ipcRenderer.invoke('tabla:abrir'),

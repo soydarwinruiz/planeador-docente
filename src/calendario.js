@@ -57,7 +57,7 @@ function evaluacionesDelDia(iso) {
 }
 function sesionesDelDia(iso) {
   const r = [];
-  for (const p of S.planeaciones) (p.sesiones || []).forEach((s, i) => { if (s.fecha === iso) r.push({ p, s, i }); });
+  for (const p of S.planeaciones.filter(p=>!p.enBanco)) (p.sesiones || []).forEach((s, i) => { if (s.fecha === iso) r.push({ p, s, i }); });
   return r;
 }
 
@@ -81,32 +81,33 @@ RENDERS.calendario = () => {
     const d = deISO(iso);
     const finde = d.getDay() === 0 || d.getDay() === 6;
     const {evs,ses,evals,franjas,pendientes,perIni,perFin} = agendaDia(iso);
-    celdas += `<div class="dia ${d.getMonth() !== c.mes ? 'fuera' : ''} ${iso === hoy ? 'hoy' : ''} ${finde ? 'finde' : ''}" onclick="dialogoDia('${iso}')">
+    celdas += `<div class="dia ${d.getMonth() !== c.mes ? 'fuera' : ''} ${iso === hoy ? 'hoy' : ''} ${finde ? 'finde' : ''}" data-agenda-dia="${iso}" onclick="dialogoDia('${iso}')">
       <span class="n">${d.getDate()}</span>
       ${perIni.map((p) => `<div class="item periodo">▶ Inicia ${esc(p.nombre)}</div>`).join('')}
       ${perFin.map((p) => `<div class="item periodo">■ Termina ${esc(p.nombre)}</div>`).join('')}
       ${evs.map((e) => `<div class="item ${esc(e.tipo)}" title="${esc(e.titulo)}">${suspendeClases(e) ? 'Sin clases · ' : ''}${esc(horaAgenda(e))} ${esc(e.titulo)}</div>`).join('')}
       ${pendientes.map((p) => `<div class="item otro">${p.hecho ? '☑' : '☐'} ${esc(horaAgenda(p))} ${esc(p.texto)}</div>`).join('')}
       ${franjas.filter(({c}) => !ses.some(({p}) => p.grupoId === c.grupoId && p.areaId === c.areaId)).map(({b,c}) => `<div class="item plan">${esc(b.inicio)} ${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</div>`).join('')}
-      ${ses.slice(0, 4).map(({ p, s }) => `<div class="item plan" title="${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))}: ${esc(s.titulo || p.titulo)}" onclick="event.stopPropagation();editarPlaneacion('${p.id}')">${esc(porId(S.grupos, p.grupoId)?.nombre || '')} ${esc(s.titulo || p.titulo || 'Clase')}</div>`).join('')}
+      ${ses.slice(0, 4).map(({ p, s }) => `<div class="item plan" draggable="${!ui.archivo}" data-agenda-plan="${esc(p.id)}" data-agenda-sesion="${esc(s.id)}" title="${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))}: ${esc(s.titulo || p.titulo)}" onclick="event.stopPropagation();editarPlaneacion('${p.id}')">${esc(porId(S.grupos, p.grupoId)?.nombre || '')} ${esc(s.titulo || p.titulo || 'Clase')}</div>`).join('')}
       ${ses.length > 4 ? `<div class="ayuda">+${ses.length - 4} más</div>` : ''}
       ${evals.slice(0, 3).map(({ pl, a }) => `<div class="item institucional" title="Evaluación: ${esc(a.nombre)} · ${esc(nombreGrupoId(pl.grupoId))} · ${esc(nombreArea(pl.areaId))}">📝 ${esc(porId(S.grupos, pl.grupoId)?.nombre || '')} ${esc(a.nombre)}</div>`).join('')}
     </div>`;
   }
   return `
   <div class="cabecera"><div><h1>Calendario</h1><p class="sub">Eventos, pendientes, periodos académicos y clases. Haz clic en un día para agregar un evento o planear.</p></div>
-    <div class="acciones"><button class="btn" onclick="festivosColombia()">🇨🇴 Agregar festivos de ${esc(S.config.anio)}</button></div></div>
+    <div class="acciones"><button class="btn" onclick="exportarAgendaICS()">Exportar agenda (.ics)</button><button class="btn" onclick="proponerReprogramacion()">Reprogramar clases</button><button class="btn" onclick="festivosColombia()">🇨🇴 Agregar festivos de ${esc(S.config.anio)}</button></div></div>
   <div class="filtros tarjeta" style="align-items:center">
+    <div><label>Vista</label><select id="agenda-modo" onchange="ui.calMes.modo=this.value;render()">${[['mes','Mes'],['semana','Semana'],['dia','Día'],['anual','Año']].map(([k,t])=>`<option value="${k}" ${(c.modo||'mes')===k?'selected':''}>${t}</option>`).join('')}</select></div>
     <button class="btn" onclick="moverMes(-1)">◀</button>
     <h2 style="margin:0;min-width:200px;text-align:center">${esc(titulo)}</h2>
     <button class="btn" onclick="moverMes(1)">▶</button>
     <button class="btn" onclick="ui.calMes.anio=new Date().getFullYear();ui.calMes.mes=new Date().getMonth();render()">Hoy</button>
     <button class="btn" onclick="Object.assign(ui.calMes,fechaCalendarioLectivo());render()">Año lectivo ${esc(S.config.anio)}</button>
     <div><label for="cal-anio">Año del calendario</label><input id="cal-anio" type="number" min="2000" max="2100" step="1" value="${esc(c.anio)}" onchange="cambiarAnioCalendario(this)"></div>
-    <div><label for="cal-mes">Mes</label><select id="cal-mes" onchange="ui.calMes.mes=+this.value;render()">${Array.from({length:12},(_,m)=>`<option value="${m}" ${m===c.mes?'selected':''}>${esc(new Date(2028,m,1).toLocaleDateString('es-CO',{month:'long'}))}</option>`).join('')}</select></div>
+    <div><label for="cal-mes">Mes</label><select id="cal-mes" onchange="ui.calMes.mes=+this.value;ui.calMes.dia=1;render()">${Array.from({length:12},(_,m)=>`<option value="${m}" ${m===c.mes?'selected':''}>${esc(new Date(2028,m,1).toLocaleDateString('es-CO',{month:'long'}))}</option>`).join('')}</select></div>
     <div style="margin-left:auto"><label>Mostrar</label><select onchange="ui.calMes.vista=this.value;render()">${[['','Todo'],['general','Calendario general'],['clases','Clases y evaluaciones'],['pendientes','Mis pendientes']].map(([k,t])=>`<option value="${k}" ${(c.vista || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div><label>Clases del grupo</label><select onchange="ui.calMes.grupoId=this.value;if(this.value)ui.calMes.vista='clases';render()">${opcionesGrupos(c.grupoId, 'Todos los grupos')}</select></div>
   </div>
-  <div class="cal">${DIAS_SEMANA.map((d) => `<div class="dsem">${d}</div>`).join('')}${celdas}</div>
+  ${!c.modo || c.modo==='mes' ? `<div class="cal">${DIAS_SEMANA.map((d) => `<div class="dsem">${d}</div>`).join('')}${celdas}</div>` : vistaAgendaAmpliada(c)}
   <div class="fila" style="margin-top:10px">${tiposAgenda().filter(t => t.visible).map((t) => `<span class="item ${esc(t.id)}">${esc(t.nombre)}</span>`).join('')}<span class="item plan">Clase planeada</span><span class="item institucional">📝 Actividad evaluativa</span><span class="item periodo">Periodo académico</span></div>`;
 };
 
@@ -117,9 +118,10 @@ function cambiarAnioCalendario(input) {
   render();
 }
 function moverMes(d) {
-  const c = ui.calMes, fecha = new Date(c.anio, c.mes + d, 1);
+  const c = ui.calMes;
+  const fecha = c.modo==='dia' || c.modo==='semana' ? deISO(sumarDias(isoLocal(new Date(c.anio,c.mes,Math.min(c.dia||1,new Date(c.anio,c.mes+1,0).getDate()))),d*(c.modo==='semana'?7:1))) : new Date(c.anio+(c.modo==='anual'?d:0),c.mes+(c.modo==='anual'?0:d),1);
   if (!anioLectivoValido(fecha.getFullYear())) return;
-  c.anio = fecha.getFullYear(); c.mes = fecha.getMonth();
+  c.anio = fecha.getFullYear(); c.mes = fecha.getMonth(); c.dia=fecha.getDate();
   render();
 }
 
@@ -143,6 +145,7 @@ function formularioEvento(iso, e = {}) {
       <div class="campo" style="grid-column: span 2"><label>Descripción</label><input id="m-tit" value="${esc(e.titulo || '')}" placeholder="Ej.: Día E, Semana de receso, Entrega de informes…"></div>
       <div class="campo"><label>Tipo</label><select id="m-tipo" onchange="document.getElementById('evento-suspende').checked=suspendeClases({tipo:this.value})">${tipo ? '' : '<option value="">Selecciona un tipo</option>'}${tipos.map(t => `<option value="${esc(t.id)}" ${tipo === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div>
       <div class="campo"><label>Hasta (opcional)</label><input type="date" id="m-fin" value="${esc(e.fechaFin || '')}" min="${iso}"></div>${camposHorasAgenda('evento',e)}
+      ${!e.id ? '<div class="campo"><label>Repeticiones semanales (incluida la primera)</label><input id="evento-repetir" type="number" min="1" max="52" value="1"></div>' : ''}
       <label style="grid-column:1/-1"><input type="checkbox" id="evento-suspende" ${suspendeClases({...e,tipo})?'checked':''}> Suspender clases durante todo el día o rango de fechas</label>
     </div>`;
 }
@@ -160,7 +163,14 @@ function guardarEvento(iso,id) {
   if (!horas) return;
   if (!document.getElementById('m-tipo').value) return aviso('Selecciona el tipo de evento.', 'error');
   const datos = { ...horas, suspendeClases: document.getElementById('evento-suspende').checked, fecha: iso, fechaFin: fin && fin > iso ? fin : '', titulo, tipo: document.getElementById('m-tipo').value };
-  if (id) Object.assign(porId(S.eventos,id), datos); else S.eventos.push({id:uid(), ...datos});
+  if (ui.archivo) return aviso('Año en solo lectura','error');
+  if (id) Object.assign(porId(S.eventos,id), datos);
+  else {
+    const n=+(document.getElementById('evento-repetir')?.value || 1);
+    if (!Number.isInteger(n)||n<1||n>52) return aviso('Elige de 1 a 52 repeticiones.','error');
+    if (n>1 && (+iso.slice(0,4)!==+S.config.anio || +sumarDias(datos.fechaFin||iso,(n-1)*7).slice(0,4)!==+S.config.anio)) return aviso('Las repeticiones deben quedar en el año lectivo activo.','error');
+    for(let i=0;i<n;i++) S.eventos.push({id:uid(),...datos,fecha:sumarDias(iso,i*7),fechaFin:datos.fechaFin?sumarDias(datos.fechaFin,i*7):''});
+  }
   guardar(); cerrarModal(); render();
 }
 function eliminarEvento(id, iso) {

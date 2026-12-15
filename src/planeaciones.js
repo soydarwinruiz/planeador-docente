@@ -206,7 +206,7 @@ function crearPlaneacion() {
   editarPlaneacion(p.id);
 }
 
-function editarPlaneacion(id) { ir('editor', { id }); }
+function editarPlaneacion(id) { if (!ui.archivo) guardarVersionPlan(id,'Antes de editar'); ir('editor', { id }); }
 
 async function eliminarPlaneacion(id) {
   const p = porId(S.planeaciones, id);
@@ -271,6 +271,7 @@ RENDERS.editor = ({ id }) => {
     <p class="sub"><span class="chip ${p.tipo}">${TIPOS_PLAN[p.tipo]}</span> · ${esc(nombreGrupoId(p.grupoId))} · ${esc(nombreArea(p.areaId))} · Se guarda automáticamente</p>
   </div><div class="acciones">
     <button class="btn" onclick="volverDesdeEditor('planeaciones')">← Volver</button>
+    <button class="btn" onclick="verVersionesPlan('${p.id}')">Historial</button>
     <button class="btn ia" onclick="dialogoIA('${p.id}')">✨ Sugerir con IA</button>
     <button class="btn" title="Proyectar objetivo, pregunta y consignas para estudiantes" onclick="aula.proy={tipo:'plan',id:'${p.id}',i:0,mostrar:false};abrirAula('${p.grupoId}','${p.areaId}','proyector')">📽️ Proyectar</button>
     <button class="btn" onclick="actividadDesdePlan('${p.id}')">Actividad interactiva</button>

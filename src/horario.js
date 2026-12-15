@@ -17,7 +17,7 @@ function esDiaSinClase(iso) {
 function clasesDelDia(iso) {
   const h = horario();
   const d = diaSemana(iso);
-  if (esDiaSinClase(iso) || (d === 6 && !h.sabado)) return [];
+  if (esDiaSinClase(iso) || d === 7 || (d === 6 && !h.sabado)) return [];
   return h.bloques.filter((b) => !b.descanso).map((b) => ({ b, c: h.celdas[`${d}|${b.id}`] })).filter((x) => x.c && x.c.grupoId);
 }
 // Fechas de las próximas clases de un grupo y área a partir de una fecha (incluida)

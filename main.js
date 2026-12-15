@@ -292,8 +292,10 @@ ipcMain.handle('respaldo:listarAuto', () => almacen.listarRespaldos());
 ipcMain.handle('respaldo:restaurarAuto', (_e, nombre) => {
   try {
     exigirDesbloqueo();
-    const datos = validarRespaldo(almacen.leerRespaldoAuto(nombre));
-    respaldoAutomatico({ forzar: true });
+    const copia = almacen.leerRespaldoAuto(nombre);
+    const bd = require('./basedatos');
+    if (!bd.sinLlave() && bd.tieneDatos() && !respaldoAutomatico({ forzar:true })) throw new Error('No se pudo respaldar el año actual.');
+    const datos = validarRespaldo(copia);
     return { ok: true, datos };
   } catch (e) { return { ok: false, error: 'No se pudo leer ese respaldo: ' + e.message }; }
 });
@@ -376,6 +378,13 @@ ipcMain.handle('excel:guardar', async (_e, { nombre, filas, institucion, docente
   }
 });
 
+ipcMain.handle('agenda:exportarICS', async (_e, contenido) => {
+  exigirDesbloqueo();
+  if (typeof contenido !== 'string' || contenido.length > 8*1024*1024 || !contenido.startsWith('BEGIN:VCALENDAR')) return {ok:false,error:'Calendario no válido.'};
+  const {canceled,filePath} = await dialog.showSaveDialog(ventana,{title:'Exportar agenda',defaultPath:'Tiza-agenda.ics',filters:[{name:'Calendario',extensions:['ics']}]});
+  if(canceled||!filePath)return {ok:false};
+  try { escribirSeguro(filePath,contenido);return {ok:true,ruta:filePath}; } catch(e){return {ok:false,error:e.message};}
+});
 ipcMain.handle('csv:guardar', async (_e, { nombre, contenido }) => {
   const { canceled, filePath } = await dialog.showSaveDialog(ventana, {
     title: 'Exportar a Excel (CSV)',

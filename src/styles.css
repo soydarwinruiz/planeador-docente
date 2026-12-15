@@ -561,3 +561,13 @@ body:has(#modal-fondo:not(.oculto) #modal.act-proyectando, .qr-pantalla) #avisos
 #modal:has(#selector-modulos) { scroll-padding-bottom:6em; }
 #modal:has(#selector-modulos) .btn { white-space:normal; }
 body.oscuro #selector-modulos :is(legend, strong) { color:var(--texto); }
+
+/* Agenda y herramientas de productividad */
+.agenda-columnas { display:grid;grid-template-columns:repeat(7,minmax(125px,1fr));gap:8px;overflow:auto; }
+.agenda-col { min-height:190px;border:1px solid var(--borde);border-radius:8px;padding:8px; }
+.agenda-col .item { margin:5px 0;padding:6px;white-space:normal;cursor:pointer; }
+[data-agenda-dia].arrastre { outline:2px dashed #31835c; }
+.agenda-anual { display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px; }
+.agenda-anual .mini-dias { display:grid;grid-template-columns:repeat(7,1fr);gap:3px; }
+.agenda-anual .mini-dias button { padding:4px 2px;min-width:0;font-size:11px; }
+.puestos-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px; }
