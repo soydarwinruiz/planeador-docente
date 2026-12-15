@@ -1,4 +1,10 @@
 {
+  "2.12.0": [
+    "Núcleo IA compartido: Tiza y Trazo compatibles usan una sola instancia del motor local con cola de solicitudes, sin volver a descargar el modelo instalado.",
+    "IA directamente en los tableros de Tiza: crea mapas conceptuales y mentales, diagramas, actividades, explicaciones y planes de clase; revisa el borrador e insértalo como objetos editables.",
+    "Se elimina el permiso de Ayuda para compartir IA con Pizarra Local. Núcleo IA arranca al usarlo y libera la memoria después de cinco minutos sin actividad.",
+    "Configuración de IA: comprobar núcleo y liberar memoria cuando esté inactivo. Se conservan los modelos existentes al cambiar de modelo; la retirada explícita avisa a las aplicaciones que reutilizan esos archivos."
+  ],
   "2.11.0": [
     "Cierre de periodos evaluativos con fotografía de definitivas, protección de programación, notas, recuperaciones, entregas y escala, y motivos de reapertura.",
     "Restauración selectiva desde respaldos automáticos, archivos anuales o respaldos portables: recupera notas individuales, estudiantes faltantes, planeaciones al banco y documentos.",

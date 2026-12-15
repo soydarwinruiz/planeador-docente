@@ -1,6 +1,6 @@
 // IA local: el motor llama.cpp (licencia MIT) y un modelo Qwen3 (Apache 2.0) se descargan una sola vez a la carpeta
 // de datos y desde entonces la IA funciona sin internet. El motor solo escucha en este equipo (127.0.0.1), se enciende
-// cuando se usa la IA y se apaga al cerrar Tiza o tras un rato sin uso.
+// cuando se usa la IA. Núcleo IA comparte una sola instancia entre las aplicaciones de este perfil.
 //
 // Las descargas se verifican con su huella SHA-256 (fijada aquí, de la versión exacta) y se reanudan si se cortan.
 // También se puede instalar desde una carpeta (por ejemplo, una USB con los archivos que otro docente ya descargó).
@@ -9,7 +9,17 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
+const {createClient,sharedRoot}=require('./nucleo-ia');
+let clienteCompartido=null,ultimoNucleo={running:false};
+function clienteNucleo(){
+  return clienteCompartido||=createClient({root:process.env.PLANEADOR_DATA_DIR?path.join(app.getPath('userData'),'nucleo-pruebas'):sharedRoot(app.getPath('appData'))});
+}
+async function estadoNucleo(){
+  try{ultimoNucleo=await clienteNucleo().status();}catch(e){ultimoNucleo={running:false,error:e.message};}
+  return {...estado(),nucleo:ultimoNucleo};
+}
+async function comprobarNucleo(){await clienteNucleo().ensure();return estadoNucleo();}
 
 const VERSION_MOTOR = 'b12815';
 const MOTORES = {
@@ -49,7 +59,7 @@ function estado() {
     ramGB, libre: libreEnDisco(BASE()), carpeta: BASE(), descargando: !!tarea,
     recomendado: ramGB >= 15 ? 'completo' : 'ligero',
     modelos: Object.fromEntries(Object.entries(MODELOS).filter(([k, m]) => !m.oculto || process.env.TIZA_PRUEBAS).map(([k, m]) => [k, { nombre: m.nombre, descripcion: m.descripcion, tam: m.tam + (motorPlataforma()?.tam || 0), ram: m.ram }])),
-    encendida: !!(servidor && !servidor.terminado),
+    encendida: !!ultimoNucleo.running,
   };
 }
 
@@ -154,88 +164,37 @@ async function instalar({ modelo, carpeta } = {}, progreso = () => {}) {
   const ctl = new AbortController();
   tarea = { cancelar: ctl };
   try {
-    const total = motor.tam + m.tam;
-    const zip = await obtener({ url: urlMotor(motor), nombre: motor.archivo, tam: motor.tam, sha256: motor.sha256 }, { origenes, senal: ctl.signal, progreso: (h) => progreso({ fase: 'motor', hechos: h, total }) });
-    await obtener({ url: urlModelo(m), nombre: m.archivo, tam: m.tam, sha256: m.sha256 }, { origenes, senal: ctl.signal, progreso: (h) => progreso({ fase: 'modelo', hechos: motor.tam + h, total }) });
-    progreso({ fase: 'preparando', hechos: total, total });
-    if (!fs.existsSync(rutaEjecutable())) descomprimir(zip, MOTOR_DIR());
-    if (!fs.existsSync(rutaEjecutable())) throw new Error('No se pudo preparar el motor de la IA local.');
-    // Otros modelos ya no se usan: se borran para liberar espacio (con el motor apagado)
-    await detener();
-    for (const [k, o] of Object.entries(MODELOS)) if (k !== modelo) borrar(path.join(ARCHIVOS(), o.archivo));
-    require('./almacen').escribirSeguro(ESTADO(), JSON.stringify({ modelo, motor: VERSION_MOTOR, instalado: new Date().toISOString() }));
-    return estado();
+    return await clienteNucleo().withMaintenance(async reserva=>{
+      const signal=AbortSignal.any([ctl.signal,reserva]),total=motor.tam+m.tam;
+      const zip=await obtener({url:urlMotor(motor),nombre:motor.archivo,tam:motor.tam,sha256:motor.sha256},{origenes,senal:signal,progreso:h=>progreso({fase:'motor',hechos:h,total})});
+      await obtener({url:urlModelo(m),nombre:m.archivo,tam:m.tam,sha256:m.sha256},{origenes,senal:signal,progreso:h=>progreso({fase:'modelo',hechos:motor.tam+h,total})});
+      signal.throwIfAborted();progreso({fase:'preparando',hechos:total,total});
+      if(!fs.existsSync(rutaEjecutable()))descomprimir(zip,MOTOR_DIR());
+      if(!fs.existsSync(rutaEjecutable()))throw Error('No se pudo preparar el motor de la IA local.');
+      // Los modelos anteriores permanecen disponibles para otras aplicaciones del usuario.
+      require('./almacen').escribirSeguro(ESTADO(),JSON.stringify({modelo,motor:VERSION_MOTOR,instalado:new Date().toISOString()}));
+      ultimoNucleo={running:false};return estado();
+    });
   } finally { tarea = null; }
 }
 function cancelar() { if (tarea) tarea.cancelar.abort(); return true; }
 async function quitar() {
-  cancelar();
-  await detener();
-  borrar(BASE(), { recursive: true });
-  return estado();
+  if(tarea)throw Error('Cancela y espera a que termine la instalación antes de quitar la IA.');
+  await clienteNucleo().withMaintenance(async signal=>{signal.throwIfAborted();borrar(BASE(),{recursive:true});});
+  await detener();return estado();
+}
+// Núcleo independiente: se reutiliza la instalación existente y nunca se inicia un segundo
+// llama-server desde Tiza. La solicitud incluye solo los archivos autorizados y el texto.
+const borrar=(r,opciones={})=>fs.rmSync(r,{force:true,maxRetries:10,retryDelay:300,...opciones});
+async function detener(){const r=await clienteNucleo().stopIfIdle();ultimoNucleo=await clienteNucleo().status().catch(()=>({running:false}));return r;}
+async function asegurar(signal,informar=()=>{}){
+  signal?.throwIfAborted();const e=leerEstado();
+  if(!estado().instalado)throw Error('La IA local no está instalada. Configúrala en Inteligencia artificial.');
+  const engine=rutaEjecutable(),model=path.join(ARCHIVOS(),MODELOS[e.modelo].archivo);
+  const es=fs.statSync(engine),ms=fs.statSync(model);
+  const seleccion={engine,model,engineSize:es.size,engineMtime:es.mtimeMs,modelSize:ms.size,modelMtime:ms.mtimeMs};
+  informar('Conectando al Núcleo IA compartido');await clienteNucleo().ensure(signal);
+  return {chat:(body,signalChat)=>clienteNucleo().chat(seleccion,body,signalChat)};
 }
 
-// ---------- Servidor local (se enciende al usarse) ----------
-let servidor = null; // { proc, url, listo: Promise, terminado, modelo, salida }
-let apagarPorInactividad = null;
-function puertoLibre() {
-  return new Promise((ok, mal) => { const s = require('net').createServer(); s.unref(); s.on('error', mal); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-}
-// Apaga el motor y espera a que el proceso termine (en Windows sus archivos quedan bloqueados mientras corre)
-function detener() {
-  clearTimeout(apagarPorInactividad);
-  const s = servidor;
-  servidor = null;
-  if (!s || s.terminado) return Promise.resolve();
-  return new Promise((ok) => {
-    const t = setTimeout(ok, 8000);
-    s.proc.once('exit', () => { clearTimeout(t); ok(); });
-    try { s.proc.kill(); } catch { clearTimeout(t); ok(); }
-  });
-}
-// Borra con reintentos: en Windows el antivirus o un proceso que acaba de cerrarse pueden bloquear un archivo un instante
-const borrar = (r, opciones = {}) => fs.rmSync(r, { force: true, maxRetries: 10, retryDelay: 300, ...opciones });
-// Devuelve la dirección del motor encendido (lo enciende y espera a que cargue el modelo)
-async function asegurar(signal, informar = () => {}) {
-  signal?.throwIfAborted();
-  clearTimeout(apagarPorInactividad);
-  apagarPorInactividad = setTimeout(() => { detener(); }, 20 * 60000); // libera la memoria si no se usa en 20 minutos
-  const e = leerEstado();
-  if (!estado().instalado) throw new Error('La IA local no está instalada. Instálala en Configuración → Inteligencia artificial.');
-  if (servidor && !servidor.terminado && servidor.modelo === e.modelo) { await servidor.listo; return servidor.url; }
-  await detener();
-  const puerto = await puertoLibre();
-  signal?.throwIfAborted();
-  informar('Iniciando el motor y cargando ' + MODELOS[e.modelo].nombre);
-  const exe = rutaEjecutable();
-  const proc = spawn(exe, ['-m', path.join(ARCHIVOS(), MODELOS[e.modelo].archivo), '--host', '127.0.0.1', '--port', String(puerto), '-c', '8192', '--parallel', '1', '--jinja', '--reasoning-budget', '0'],
-    { cwd: path.dirname(exe), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, LD_LIBRARY_PATH: path.dirname(exe) } });
-  const s = { proc, url: `http://127.0.0.1:${puerto}/v1`, modelo: e.modelo, terminado: false, salida: '' };
-  servidor = s;
-  proc.stderr.on('data', (d) => { s.salida = (s.salida + d).slice(-3000); });
-  proc.on('exit', (codigo) => {
-    s.terminado = true;
-    if (codigo === 3221225781 || codigo === -1073741515) s.salida += ' FALTA_DLL'; // 0xC0000135: falta una biblioteca de Windows
-  });
-  proc.on('error', (err) => { s.terminado = true; s.salida += String(err.message); });
-  s.listo = (async () => {
-    const limite = Date.now() + 240000; // cargar el modelo desde un disco lento puede tardar
-    while (Date.now() < limite) {
-      if (signal?.aborted) { await detener(); throw new Error('Solicitud cancelada.'); }
-      if (s.terminado) {
-        if (/FALTA_DLL/.test(s.salida)) throw new Error('La IA local no pudo arrancar porque a Windows le falta "Microsoft Visual C++ Redistributable". Instálalo gratis desde aka.ms/vs/17/release/vc_redist.x64.exe y vuelve a intentarlo.');
-        throw new Error('La IA local no pudo arrancar. ' + (/memory|alloc/i.test(s.salida) ? 'Parece que falta memoria: cierra otros programas o instala el modelo ligero.' : 'Detalle: ' + s.salida.slice(-300)));
-      }
-      try { const r = await net.fetch(`http://127.0.0.1:${puerto}/health`, { signal: AbortSignal.timeout(2000) }); if (r.ok) return; } catch { /* aún cargando */ }
-      await new Promise((ok) => setTimeout(ok, 500));
-    }
-    await detener();
-    throw new Error('La IA local no terminó de cargar el modelo en 4 minutos. Cierra otros programas o cambia al modelo ligero en Configuración.');
-  })();
-  try { await s.listo; } catch (err) { if (servidor === s) servidor = null; throw err; }
-  return s.url;
-}
-
-app.on('will-quit', () => { if (servidor && !servidor.terminado) { try { servidor.proc.kill(); } catch { /* */ } } });
-
-module.exports = { estado, instalar, cancelar, quitar, asegurar, detener, MODELOS };
+module.exports={estado,estadoNucleo,comprobarNucleo,instalar,cancelar,quitar,asegurar,detener,MODELOS};

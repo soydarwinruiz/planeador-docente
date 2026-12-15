@@ -68,7 +68,7 @@ function priorEngine(root){
 function createEngineManager(root,{spawnImpl=spawn,fetchImpl=fetch,portImpl=freePort}={}){
   let current=null;
   async function stop(){
-    const s=current;if(!s)return;
+    const s=current;if(!s){priorEngine(root);return;}
     if(!s.done){
       const ended=await new Promise(resolve=>{
         let ended=false;const fin=ok=>{if(ended)return;ended=true;clearTimeout(timer);s.child.removeListener('exit',onExit);s.child.removeListener('error',onError);resolve(ok);};
@@ -94,7 +94,7 @@ function createEngineManager(root,{spawnImpl=spawn,fetchImpl=fetch,portImpl=free
     catch(e){fs.rmSync(path.join(root,'motor-v1.json'),{force:true});throw e;}
     const s={child,pid:child.pid,sig:sel.sig,model:path.basename(sel.model),url:'http://'+HOST+':'+port,token,done:false,log:''};current=s;
     child.stderr?.on('data',d=>{s.log=(s.log+String(d)).slice(-2000);});
-    child.on('error',e=>{s.done=true;s.log=String(e.message);});
+    child.on('error',e=>{s.done=!s.pid||!alive(s.pid);s.log=String(e.message);});
     child.on('exit',code=>{s.done=true;if(code===3221225781||code===-1073741515)s.log+=' FALTA_DLL';});
     try{
       if(child.pid)writeMarker(root,{pending:false,pid:child.pid,broker:process.pid});
@@ -174,7 +174,7 @@ function createBroker({root,key,port=portFor(root),idleMs=IDLE,manager=null}){
     }
     if(u.pathname==='/idle-stop'){
       if(active||queue.length||maintenance){json(res,200,{ok:true,stopped:false});return;}
-      json(res,200,{ok:true,stopped:true});shutdown().catch(()=>schedule());return;
+      json(res,200,{ok:true,stopped:true});setTimeout(()=>shutdown().catch(()=>schedule()),50);return;
     }
     if(u.pathname!=='/chat'){json(res,404,{error:'Ruta no válida.'});return;}
     if(maintenance){json(res,409,{error:'Otra aplicación está actualizando los archivos de IA.'});return;}

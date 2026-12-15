@@ -3,8 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const { generarDocxInforme, generarDocxTabla, generarDocxComunicados, generarDocxPrueba, generarDocxPlaneacion, generarDocxMalla, generarDocxPlanArea, generarDocxPlanPeriodo, generarDocxPlanAula, generarDocxProgramacion, generarDocxApoyo, generarDocxPiar } = require('./exportar-word');
-const { sugerirConIA, transcribirAudio, listarModelos, generarParaPizarra } = require('./ia');
-const { createBridge } = require('./puente-pizarra');
+const { sugerirConIA, transcribirAudio, listarModelos } = require('./ia');
 const { abrirDictadoWindows } = require('./dictado-windows');
 const { iniciarActualizaciones } = require('./actualizaciones');
 const { iniciarAplicacionMovil, detenerAplicacionMovil } = require('./servidor-aula');
@@ -106,16 +105,6 @@ Menu.setApplicationMenu(
     ] },
     { label: 'Ayuda', submenu: [
       { label: 'Acerca de Tiza', click: () => ventana?.webContents.send('menu:acerca') },
-      { id:'pizarra-ia-share', label: 'Compartir IA local con Pizarra Local', type: 'checkbox', checked: false, click: async (item) => {
-        try {
-          if(!item.checked){await puentePizarra.stop();return;}
-          exigirDesbloqueo();
-          if(!iaLocal.estado().instalado)throw Error('Instala la IA local en Configuración → Inteligencia artificial.');
-          const choice=await dialog.showMessageBox(ventana,{type:'question',buttons:['Cancelar','Compartir IA en este equipo'],defaultId:0,cancelId:0,message:'¿Permitir que Pizarra Local use la IA local de Tiza mientras Tiza esté abierto?',detail:'Solo escucha en 127.0.0.1 y requiere un token de sesión. No comparte la base de datos, estudiantes, notas ni claves. Desactiva esta opción cuando termines.'});
-          if(choice.response!==1){item.checked=false;return;}
-          await puentePizarra.start();
-        }catch(e){item.checked=false;await puentePizarra.stop();dialog.showMessageBox(ventana,{type:'warning',message:'No se habilitó la IA compartida',detail:String(e.message||e)});}
-      } },
       { label: 'Página de descargas y novedades', click: () => shell.openExternal('https://github.com/soydarwinruiz/planeador-docente/releases') },
     ] },
   ])
@@ -135,7 +124,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
-  puentePizarra.stop().catch(()=>{});
+  solicitudLocal?.abort();
   respaldarEnCarpeta();
 });
 
@@ -591,7 +580,9 @@ ipcMain.handle('voz:windows', async (e) => {
 // ---------- IA ----------
 let solicitudLocal = null;
 ipcMain.handle('ia:sugerir', async (evento, payload) => {
+  if(payload?.tarea==='pizarra')payload={...payload,ia:{proveedor:'local'},imagenes:[]};
   if (payload.ia?.proveedor !== 'local') return sugerirConIA(payload);
+  try{exigirDesbloqueo();}catch(e){return {ok:false,error:e.message};}
   if (solicitudLocal) return { ok: false, error: 'Ya hay una solicitud de IA local en curso. Espera o cancélala.' };
   const control = new AbortController();
   solicitudLocal = control;
@@ -608,27 +599,13 @@ ipcMain.handle('ialocal:cancelarSolicitud', () => solicitudLocal?.abort());
 ipcMain.handle('ia:transcribir', async (_e, payload) => transcribirAudio(payload));
 // IA local (motor y modelo descargados una vez; funciona sin internet)
 const iaLocal = require('./ia-local');
-const puentePizarra=createBridge({
-  directory:path.join(app.getPath('userData'),'ia-local'),
-  allowed:()=>!estaBloqueado(),
-  modelState:()=>iaLocal.estado(),
-  generate:async(sistema,prompt,control)=>{
-    exigirDesbloqueo();
-    if(solicitudLocal)throw Error('La IA local de Tiza está ocupada. Termina o cancela la solicitud actual.');
-    solicitudLocal=control;
-    try{return await generarParaPizarra(sistema,prompt,control.signal);}
-    finally{if(solicitudLocal===control)solicitudLocal=null;}
-  }
-});
-async function cerrarPuentePizarra(){
-  await puentePizarra.stop();
-  const item=Menu.getApplicationMenu()?.getMenuItemById('pizarra-ia-share');if(item)item.checked=false;
-}
-ipcMain.handle('ialocal:estado', () => iaLocal.estado());
+ipcMain.handle('ialocal:estado', () => iaLocal.estadoNucleo());
+ipcMain.handle('ialocal:comprobarNucleo',async()=>{try{exigirDesbloqueo();return {ok:true,estado:await iaLocal.comprobarNucleo()};}catch(e){return {ok:false,error:e.message};}});
+ipcMain.handle('ialocal:detenerNucleo',async()=>{try{exigirDesbloqueo();return {ok:true,...await iaLocal.detener()};}catch(e){return {ok:false,error:e.message};}});
 ipcMain.handle('ialocal:instalar', async (_e, { modelo, desdeCarpeta } = {}) => {
   try {
     if(solicitudLocal)throw Error('Cancela la solicitud de IA antes de cambiar el modelo.');
-    await cerrarPuentePizarra();
+    exigirDesbloqueo();
     let carpeta = null;
     if (desdeCarpeta) {
       const r = await dialog.showOpenDialog(ventana, { title: 'Carpeta con los archivos de la IA local (por ejemplo, una USB)', properties: ['openDirectory'] });
@@ -645,7 +622,7 @@ ipcMain.handle('ialocal:instalar', async (_e, { modelo, desdeCarpeta } = {}) => 
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('ialocal:cancelar', () => iaLocal.cancelar());
-ipcMain.handle('ialocal:quitar', async () => { if(solicitudLocal)throw Error('Cancela la solicitud de IA antes de quitar el modelo.'); await cerrarPuentePizarra();return iaLocal.quitar(); });
+ipcMain.handle('ialocal:quitar',async()=>{try{exigirDesbloqueo();if(solicitudLocal)throw Error('Cancela la solicitud de IA antes de quitar el modelo.');return {ok:true,estado:await iaLocal.quitar()};}catch(e){return {ok:false,error:e.message};}});
 ipcMain.handle('ialocal:abrirCarpeta', () => { const d = iaLocal.estado().carpeta; fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 ipcMain.handle('ia:modelos', async (_e, payload) => (process.env.TIZA_PRUEBAS ? { ok: false, error: 'Sin red en las pruebas.' } : listarModelos(payload)));
 

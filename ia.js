@@ -212,25 +212,21 @@ async function llamarGemini({ clave, modelo }, sistema, prompt, imagenes = []) {
 }
 
 // llama.cpp envía eventos SSE. Solo se muestra el avance del texto de respuesta.
-async function generarLocal(url, sistema, prompt, signal, informar) {
+async function generarLocal(nucleo, sistema, prompt, signal, informar) {
   const limite = AbortSignal.timeout(900000);
   // El límite de inactividad se renueva solo cuando llega texto útil.
   const inactivo = new AbortController();
   const cancelar = AbortSignal.any([signal,limite,inactivo.signal].filter(Boolean));
   const inicio = Date.now();
-  let ultimoTexto = 0;
+  let ultimoTexto = 0, ultimoEstado = 0;
   const vigilar = setInterval(() => {
-    const segundos = Math.floor((Date.now()-(ultimoTexto || inicio))/1000);
+    const segundos = Math.floor((Date.now()-(ultimoTexto || ultimoEstado || inicio))/1000);
     if (segundos >= (ultimoTexto ? 90 : 150)) inactivo.abort();
     else if (segundos >= 15) informar(ultimoTexto ? `Sin texto nuevo durante ${segundos} s · esperando al modelo` :
       `Procesando la solicitud · ${segundos} s sin recibir el primer texto. Si tarda demasiado, prueba con menos campos.`);
   }, 3000);
   try {
-    const respuesta = await fetch(url + '/chat/completions', {
-      method: 'POST', signal: cancelar, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'local', stream: true, cache_prompt:true, chat_template_kwargs:{enable_thinking:false}, temperature:0.3, response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }] }),
-    });
+    const respuesta = await nucleo.chat({model:'local',stream:true,messages:[{role:'system',content:sistema},{role:'user',content:prompt}]},cancelar);
     if (!respuesta.ok) throw new ErrorIA('El motor local rechazó la solicitud (HTTP ' + respuesta.status + '). ' + (await respuesta.text()).slice(0, 400));
     const lector = respuesta.body.pipeThrough(new TextDecoderStream()).getReader();
     let texto = '', pendiente = '', ultimoAviso = 0;
@@ -249,6 +245,7 @@ async function generarLocal(url, sistema, prompt, signal, informar) {
             return texto;
           }
           const evento = JSON.parse(dato);
+          if(typeof evento.nucleo==='string'){ultimoEstado=Date.now();informar(evento.nucleo);continue;}
           if (evento.error) throw new ErrorIA(evento.error.message || 'El motor local informó de un error.');
           const eleccion = evento.choices?.[0];
           if (eleccion?.finish_reason === 'length') throw new ErrorIA(RESPUESTA_LARGA);
@@ -279,11 +276,11 @@ async function llamarModelo(ia, sistema, prompt, imagenes = [], { signal, inform
   if (p === 'local') {
     // IA local: el motor se enciende si hace falta; responde siempre en JSON (no lee imágenes)
     informar('Comprobando el motor local');
-    let url;
-    try { url = await require('./ia-local').asegurar(signal, informar); } catch (e) { throw new ErrorIA(e.message); }
     if (imagenes.length) throw new ErrorIA('La IA local no puede leer imágenes. Para esto usa un proveedor en línea (Gemini, Claude o ChatGPT).');
-    informar('Motor listo · esperando el primer texto');
-    return generarLocal(url, sistema, prompt, signal, informar);
+    let nucleo;
+    try { nucleo = await require('./ia-local').asegurar(signal, informar); } catch (e) { throw new ErrorIA(e.message); }
+    informar('Núcleo conectado · solicitando generación');
+    return generarLocal(nucleo, sistema, prompt, signal, informar);
   }
   if (p !== 'compatible' && !cfg.clave) throw new ErrorIA(`Falta la clave de API de ${PROVEEDORES[p]?.nombre || p}. Configúrala en Configuración > Inteligencia artificial.`);
   if (p === 'compatible' && (!cfg.url || !cfg.modelo)) throw new ErrorIA('Para un servicio compatible con OpenAI indica la dirección (URL) y el nombre del modelo.');
@@ -351,6 +348,7 @@ Devuelve un JSON con:
 - "fortalezas": 2 o 3 viñetas "• " con lo que hizo bien,
 - "mejoras": 2 o 3 viñetas "• " con lo que debe mejorar y cómo,
 - "retroalimentacion": mensaje para el estudiante en segunda persona (tú), cálido, concreto y motivador, de 60 a 120 palabras, sin mencionar la nota numérica.`
+    : tarea === 'pizarra' ? `Crea un recurso didáctico visual en español, apropiado para la enseñanza. El contexto contiene el tipo de recurso, tema y opcionalmente objetivo o fragmento de la planeación. Devuelve exclusivamente JSON {"titulo":"Título","nodos":[{"id":"n1","texto":"idea central","padre":null},{"id":"n2","texto":"idea relacionada","padre":"n1"}]}. Crea entre 4 y 16 nodos, una sola raíz, identificadores únicos alfanuméricos, padres antes de hijos, sin ciclos. Cada texto breve, máximo 240 caracteres. Para diagramas de flujo usa una secuencia clara, para mapas jerarquía conceptual, para actividades pasos y valoración. Sin HTML, código ni datos personales. Contexto:\n${contexto}`
     : tarea === 'asistenteDocente' ? `Eres un asistente pedagógico local. Responde en español de Colombia usando exclusivamente los datos recibidos para afirmar resultados. Distingue datos, límites y propuestas. No inventes cifras, referentes ni normas. Devuelve únicamente JSON {"respuesta":"análisis breve y acciones","titulo":"título sugerido","secciones":[{"titulo":"sección","texto":"borrador utilizable"}]}. No asignes notas ni ejecutes acciones. Contexto:\n${contexto}`
     : tarea === 'instrumento' ? `Diseña un instrumento de evaluación reutilizable para educación básica o media de Colombia.
 ${contexto}
@@ -450,6 +448,4 @@ async function listarModelos({ ia = {}, proveedor } = {}) {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 
-// Reutiliza el proveedor local, sin claves ni acceso a datos de Tiza.
-async function generarParaPizarra(sistema,prompt,signal){return llamarModelo({proveedor:'local'},sistema,prompt,[],{signal});}
-module.exports = { sugerirConIA, transcribirAudio, listarModelos, PROVEEDORES, generarParaPizarra };
+module.exports = { sugerirConIA, transcribirAudio, listarModelos, PROVEEDORES };

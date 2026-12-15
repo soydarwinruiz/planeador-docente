@@ -32,6 +32,7 @@ const MODELO = 'Qwen3-0.6B-Q8_0.gguf';
     });
     const prob = await w.evaluate(() => api.sugerirIA({ ia: S.config.ia, tarea: 'prueba', contexto: '' }));
     assert.ok(prob.ok, 'probar conexión: ' + prob.error);
+    const nucleo=await w.evaluate(()=>api.iaLocalEstado());assert.ok(nucleo.nucleo?.pid&&nucleo.nucleo.running,'El motor debe estar en el núcleo independiente.');
     await w.waitForFunction(() => window.fasesDePrueba.includes('Respuesta lista'));
     assert.ok(await w.evaluate(() => window.fasesDePrueba.some((f) => f.startsWith('Generando la respuesta'))), 'faltó el avance real de la generación');
     const id = await w.evaluate(() => {

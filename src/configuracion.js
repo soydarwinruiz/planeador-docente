@@ -548,8 +548,10 @@ function cuerpoIALocal() {
   }
   if (e.instalado) {
     return `<h3 style="margin-top:0">🖥️ IA local instalada: ${esc(e.nombre)}</h3>
-      <p class="ayuda">Funciona sin internet y nada sale de este computador. Se enciende sola cuando usas la IA (la primera vez tarda unos segundos en cargar) y se apaga al cerrar Tiza. Sin tarjeta gráfica, una planeación completa puede tardar entre 1 y 3 minutos.</p>
+      <p class="ayuda">Funciona sin internet. Núcleo IA reutiliza los archivos instalados y comparte el motor con Trazo y otras aplicaciones compatibles. Se enciende al solicitar una generación, organiza las solicitudes y libera la memoria tras cinco minutos sin uso. No requiere abrir Tiza primero.</p>
       <div class="fila"><button class="btn" onclick="api.iaLocalAbrirCarpeta()" title="Para llevar la IA a otro equipo sin descargarla: copia la carpeta «archivos» a una USB">📁 Abrir la carpeta (para copiar a una USB)</button>
+        <button class="btn" onclick="comprobarNucleoDocente()">Comprobar Núcleo IA</button>
+        <button class="btn" onclick="detenerNucleoDocente()">Liberar memoria si está inactivo</button>
         <button class="btn" onclick="dialogoInstalarIALocal()">Cambiar de modelo</button>
         <button class="btn peligro" onclick="quitarIALocal()">Quitar la IA local</button></div>`;
   }
@@ -582,8 +584,8 @@ async function instalarIALocal(modelo, desdeCarpeta = false) {
   await refrescarIALocal();
 }
 async function quitarIALocal() {
-  if (!(await confirmar('Se borrarán el motor y el modelo de la IA local de este equipo (se libera el espacio en el disco). ¿Continuar?', { boton: 'Quitar' }))) return;
-  await api.iaLocalQuitar();
+  if (!(await confirmar('Se borrarán los archivos del motor y modelos instalados por Tiza. Trazo y otras aplicaciones que los usan perderán acceso. No es necesario hacer esto para actualizar Tiza. ¿Continuar?', { boton: 'Quitar' }))) return;
+  const r=await api.iaLocalQuitar();if(!r.ok)return aviso(r.error,'error');
   S.config.ia.local = '';
   if (S.config.ia.proveedor === 'local') S.config.ia.proveedor = 'gemini';
   guardar(); render(); aviso('IA local quitada', 'ok');
@@ -888,3 +890,6 @@ function cargarLogo(clave, archivo) {
   };
   lector.readAsDataURL(archivo);
 }
+
+async function comprobarNucleoDocente(){try{const r=await api.iaLocalComprobarNucleo();if(!r.ok)return aviso(r.error,'error');const n=r.estado.nucleo;aviso('Núcleo IA conectado · '+(n.running?(n.model||'Modelo cargado'):'Listo para cargar el modelo')+(n.busy?' · En uso':'')+(n.queued?' · '+n.queued+' en cola':''),'ok');await refrescarIALocal();}catch(e){aviso(e.message,'error');}}
+async function detenerNucleoDocente(){try{const r=await api.iaLocalDetenerNucleo();if(!r.ok)return aviso(r.error,'error');aviso(r.stopped?'Núcleo liberado; se iniciará al volver a usarlo.':'El núcleo no está activo o tiene solicitudes; no se interrumpió.','ok');await refrescarIALocal();}catch(e){aviso(e.message,'error');}}

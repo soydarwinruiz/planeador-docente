@@ -41,6 +41,9 @@ const path = require('path');
     comprobarAtajo('Ctrl + Shift + D');
     const ial = await api.iaLocalEstado(); // el módulo de la IA local va en el instalador
     if (!ial || !ial.modelos) throw new Error('La IA local no responde en el programa empaquetado');
+    const nucleo=await api.iaLocalComprobarNucleo();
+    if(!nucleo.ok||!nucleo.estado.nucleo?.pid)throw Error('Núcleo empaquetado no arranca: '+nucleo.error);
+    const detener=await api.iaLocalDetenerNucleo();if(!detener.ok)throw Error(detener.error);
     return { version: (await api.infoVersion()).version, empaquetado: !!(await api.infoVersion()).instalada || !!(await api.infoVersion()).portable };
   }, process.platform === 'win32');
   await app.close();

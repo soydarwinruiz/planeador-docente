@@ -72,6 +72,7 @@ RENDERS.pizarra = ({ id }) => {
         <button class="btn pequeno" onclick="pzDialogoEstudiantes()" title="Una nota por estudiante del grupo">🧑‍🎓 Estudiantes</button>
         <button class="btn pequeno" onclick="pzInsertarMomentos()" title="Los momentos de la sesión vinculada, con lo que planeaste">📝 Momentos de la sesión</button>
         <button class="btn pequeno" onclick="pzInsertarObjetivo()" title="Objetivo y pregunta problematizadora de la planeación">🎯 Objetivo</button>
+        ${!ui.archivo?'<button class="btn pequeno ia" onclick="pzDialogoIA()" title="Generar recursos visuales editables con Núcleo IA">✨ IA local</button>':''}
         <button class="btn pequeno" onclick="pzAlumnoAzar()" title="Estudiante al azar de los grupos del tablero">🎲 Al azar</button>
         <button class="btn pequeno" onclick="pzAulaDesdeTablero()" title="Grupos de trabajo, temporizador y más">👥 Aula</button>
         <button class="btn pequeno" onclick="alternarEnfoque()" title="Ocultar el menú y esta barra para usar toda la pantalla (Ctrl + Shift + B)">⤢ Enfoque</button>
@@ -131,6 +132,7 @@ async function pzGuardarPDF({ nombre, imagen, ancho, alto }) {
 }
 // Pide a la pizarra que guarde y devuelva una miniatura antes de salir
 function pzCerrarYLuego(fn) {
+  if(PZ.iaJob)pzCancelarIA();
   if (!PZ.listo || !pzMarco()) { fn(); return; }
   PZ.cerrando = fn;
   clearTimeout(PZ.temporizadorCierre);
@@ -363,4 +365,58 @@ async function pzEliminarTablero(id) {
   S.pizarras = S.pizarras.filter((x) => x.id !== id);
   guardar();
   render();
+}
+
+// IA local en la pizarra integrada. Solo recibe tema y el contexto pedagógico que el docente revisa.
+const PZ_IA_TIPOS={conceptual:'Mapa conceptual',mental:'Mapa mental',flujo:'Diagrama de flujo',actividad:'Actividad didáctica',explicacion:'Explicación visual',clase:'Plan de clase'};
+function pzDialogoIA(){
+  if(ui.archivo||!PZ.listo||!pzT())return aviso('Abre un tablero del año activo.','error');
+  if(PZ.iaJob)return aviso('Ya hay una generación en curso.','error');
+  const {t,p,s}=pzPlanYSesion();
+  const contexto=[p?.objetivo?'Objetivo: '+p.objetivo:'',s?.titulo?'Sesión: '+s.titulo:''].filter(Boolean).join('\n').slice(0,2500);
+  PZ.iaDraft={estado:S,tablero:t,marco:pzMarco(),recurso:null};
+  abrirModal('<h2>✨ Recursos visuales · Núcleo IA</h2><p class="ayuda">Genera un borrador editable con la IA local instalada. No se envían notas, nombres ni el contenido del tablero. Puedes revisar y modificar el tema y el contexto antes de generar.</p><label>Tipo de recurso<select id="pz-ia-tipo">'+Object.entries(PZ_IA_TIPOS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Tema<input id="pz-ia-tema" maxlength="1500" value="'+esc((s?.titulo||p?.titulo||'').slice(0,1500))+'" placeholder="Ej.: Ciclo del agua"></label><label>Contexto pedagógico opcional (revisa antes de usar)<textarea id="pz-ia-contexto" rows="4" maxlength="2500" placeholder="Objetivo, grado y contenido, sin datos personales">'+esc(contexto)+'</textarea></label><div id="pz-ia-estado" class="ayuda"></div><div class="botones"><button class="btn" onclick="pzCancelarIA();cerrarModal()">Cerrar</button><button id="pz-ia-cancelar" class="btn" onclick="pzCancelarIA()" disabled>Cancelar generación</button><button class="btn ia" id="pz-ia-generar" onclick="pzGenerarIA()">Generar borrador</button></div><div id="pz-ia-resultado"></div>',{ancho:true});
+}
+function pzRecursoValido(d){
+  if(!d||typeof d.titulo!=='string'||!d.titulo.trim()||!Array.isArray(d.nodos)||d.nodos.length<2||d.nodos.length>18)throw Error('La IA no devolvió un recurso visual completo.');
+  const nodos=[],ids=new Set();
+  for(const n of d.nodos){
+    if(!n||typeof n.id!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(n.id)||ids.has(n.id)||typeof n.texto!=='string'||!n.texto.trim()||n.texto.length>500||!(n.padre===null||typeof n.padre==='string'))throw Error('El recurso contiene un nodo no válido.');
+    ids.add(n.id);nodos.push({id:n.id,texto:n.texto.trim(),padre:n.padre});
+  }
+  const raices=nodos.filter(n=>n.padre===null);if(raices.length!==1)throw Error('El recurso debe tener una sola idea central.');
+  const orden=[raices[0]],vistos=new Set([raices[0].id]);for(let i=0;i<orden.length;i++)for(const n of nodos.filter(x=>x.padre===orden[i].id)){if(vistos.has(n.id))throw Error('El recurso contiene un ciclo.');vistos.add(n.id);orden.push(n);}
+  if(orden.length!==nodos.length)throw Error('Hay nodos desconectados o ciclos. Intenta generar de nuevo.');
+  return {titulo:d.titulo.trim().slice(0,180),nodos:orden};
+}
+function pzElementosIA(r,tipo){
+  const profundidad=new Map(),capas=new Map();
+  for(const n of r.nodos){const d=n.padre===null?0:profundidad.get(n.padre)+1;profundidad.set(n.id,d);if(!capas.has(d))capas.set(d,[]);capas.get(d).push(n);}
+  const colores=['#d8eafa','#e7f4de','#fff4cc','#f0e4fa','#e2f4f0'],W=260,H=142,SX=330,SY=175;
+  const elems=[{type:'text',x:0,y:-180,w:Math.max(520,capas.size*SX-70),fontSize:34,bold:true,align:'center',text:r.titulo}];
+  for(const [d,lista] of capas)lista.forEach((n,i)=>elems.push({type:'shape',ref:n.id,shape:d===0&&tipo==='mental'?'ellipse':'round',x:d*SX,y:(i-(lista.length-1)/2)*SY,w:W,h:H,fill:colores[d%colores.length],stroke:'#476886',strokeWidth:2,color:'#172b3d',fontSize:'auto',align:'center',valign:'middle',text:n.texto}));
+  for(const n of r.nodos)if(n.padre!==null)elems.push({type:'connector',from:n.padre,to:n.id,stroke:'#587694',strokeWidth:2,style:tipo==='flujo'?'elbow':'curved',endArrow:true});
+  return elems;
+}
+function pzCancelarIA(){const j=PZ.iaJob;if(!j)return;j.cancelado=true;api.cancelarSolicitudLocal().catch(()=>{});const el=document.getElementById('pz-ia-estado');if(el)el.textContent='Cancelando generación…';}
+api.alEstadoSolicitudLocal(({fase})=>{const j=PZ.iaJob,el=document.getElementById('pz-ia-estado');if(j&&!j.cancelado&&el)el.textContent=fase||'';});
+async function pzGenerarIA(){
+  const draft=PZ.iaDraft;if(!draft||draft.estado!==S||draft.tablero!==pzT()||draft.marco!==pzMarco()||ui.archivo||PZ.iaJob)return;
+  const tema=document.getElementById('pz-ia-tema').value.trim(),tipo=document.getElementById('pz-ia-tipo').value,contexto=document.getElementById('pz-ia-contexto').value.trim(),b=document.getElementById('pz-ia-generar'),out=document.getElementById('pz-ia-resultado'),estado=document.getElementById('pz-ia-estado'),cancel=document.getElementById('pz-ia-cancelar');
+  if(!tema||!Object.hasOwn(PZ_IA_TIPOS,tipo))return aviso('Escribe un tema.','error');
+  const j={cancelado:false};PZ.iaJob=j;b.disabled=true;cancel.disabled=false;draft.recurso=null;out.textContent='';estado.textContent='Conectando al Núcleo IA…';
+  try{
+    const r=await api.sugerirIA({ia:{proveedor:'local'},tarea:'pizarra',contexto:JSON.stringify({tipo:PZ_IA_TIPOS[tipo],tema,contexto})});
+    if(j.cancelado||PZ.iaDraft!==draft||draft.estado!==S||draft.tablero!==pzT()||!out.isConnected)return;
+    if(!r.ok)throw Error(r.error||'No se pudo generar el recurso.');
+    draft.recurso=pzRecursoValido(r.datos);draft.tipo=tipo;estado.textContent='Borrador listo. Revísalo y modifica los textos.';
+    out.innerHTML='<h3>Vista previa editable</h3><label>Título<input id="pz-ia-titulo" maxlength="180" value="'+esc(draft.recurso.titulo)+'"></label>'+draft.recurso.nodos.map((n,i)=>'<label>'+esc(n.padre===null?'Idea principal':'Relacionado con: '+draft.recurso.nodos.find(x=>x.id===n.padre).texto.slice(0,70))+'<textarea data-pz-ia-nodo="'+i+'" rows="2" maxlength="500">'+esc(n.texto)+'</textarea></label>').join('')+'<button class="btn primario" onclick="pzInsertarIA()">Insertar objetos editables en el tablero</button>';
+  }catch(e){if(!j.cancelado&&estado.isConnected)estado.textContent=e.message;}finally{if(PZ.iaJob===j)PZ.iaJob=null;if(b.isConnected){b.disabled=false;cancel.disabled=true;if(j.cancelado)estado.textContent='Generación cancelada.';}}
+}
+function pzInsertarIA(){
+  const d=PZ.iaDraft;if(ui.archivo||!d?.recurso||d.estado!==S||d.tablero!==pzT()||d.marco!==pzMarco()||!PZ.listo)return aviso('El tablero cambió. Vuelve a generar.','error');
+  try{
+    const r=pzRecursoValido({titulo:document.getElementById('pz-ia-titulo').value,nodos:d.recurso.nodos.map((n,i)=>({...n,texto:document.querySelector('[data-pz-ia-nodo="'+i+'"]').value}))});
+    const elementos=pzElementosIA(r,d.tipo);PZ.iaDraft=null;cerrarModal();pzInsertar(elementos);aviso('Recurso insertado como objetos editables','ok');
+  }catch(e){aviso(e.message,'error');}
 }

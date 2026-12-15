@@ -1,8 +1,6 @@
-## IA local compartida con Pizarra Local (2.10.1)
+## Núcleo IA compartido (2.12.0)
 
-En Tiza, con la IA local instalada y Tiza desbloqueado, entra en **Ayuda → Compartir IA local con Pizarra Local** y confirma. En Pizarra Local 1.6 o posterior, abre IA de Tiza y escribe un tema. Se reutiliza el mismo motor/modelo y una única solicitud a la vez, sin descargas adicionales ni Internet. El permiso se desactiva al cerrar Tiza o cambiar/quitar el modelo. Solo escucha en el propio equipo mediante loopback y un token temporal; no permite consultar notas, estudiantes, archivos ni claves. No compartas el archivo de conexión. Pizarra no funciona con la IA integrada de Tiza si Tiza está cerrado, bloqueado o no has habilitado el permiso.
-
----
+Tiza y Trazo 1.9 o posterior reutilizan el mismo motor y modelo local mediante un proceso independiente que arranca bajo demanda. No se vuelve a descargar el modelo existente ni se requiere abrir primero Tiza. El permiso anterior de Ayuda ya no existe. En **Tableros → abrir tablero → IA local**, genera un recurso editable a partir de un tema y, opcionalmente, del contexto pedagógico que revises. Las demás funciones de IA de Tiza usan el mismo núcleo. La instalación existente conserva sus archivos. Trazo puede detectar la carpeta de IA instalada y autorizar esos archivos una sola vez. Consulta [NUCLEO-IA.md](NUCLEO-IA.md) para integrar otras aplicaciones.
 
 # Tiza (antes Planeador Docente)
 

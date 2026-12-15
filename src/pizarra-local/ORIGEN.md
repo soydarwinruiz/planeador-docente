@@ -10,4 +10,6 @@ Cambios hechos para el Planeador Docente (buscar `[Planeador Docente]` en `index
 - **Atajos del planeador:** Ctrl + B y Ctrl + Shift + B se reenvían al planeador (mensaje `atajo`) para ocultar el menú lateral y el modo enfoque.
 - **Puntas de flecha:** la línea del conector se recorta para terminar dentro de la punta, la punta escala con el grosor y se orienta con el final de la curva; los guiones se reparten para empezar y terminar con trazo (`connArrows`, `dashFor`).
 
+- **Núcleo IA:** el botón de la barra superior de Tiza genera recursos con el motor local compartido y envía formas, texto y conectores a este editor mediante el puente de inserción existente; no necesita acceso a la base de datos ni permisos entre aplicaciones.
+
 Para traer una versión nueva de Pizarra Local, copiar su `index.html` y volver a aplicar los bloques marcados con `[Planeador Docente]`.

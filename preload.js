@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld('api', {
   cancelarSolicitudLocal: () => ipcRenderer.invoke('ialocal:cancelarSolicitud'),
   alEstadoSolicitudLocal: (fn) => ipcRenderer.on('ialocal:solicitud', (_e, estado) => fn(estado)),
   iaLocalEstado: () => ipcRenderer.invoke('ialocal:estado'),
+  iaLocalComprobarNucleo:()=>ipcRenderer.invoke('ialocal:comprobarNucleo'),
+  iaLocalDetenerNucleo:()=>ipcRenderer.invoke('ialocal:detenerNucleo'),
   iaLocalInstalar: (d) => ipcRenderer.invoke('ialocal:instalar', d),
   iaLocalCancelar: () => ipcRenderer.invoke('ialocal:cancelar'),
   iaLocalQuitar: () => ipcRenderer.invoke('ialocal:quitar'),
