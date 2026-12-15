@@ -1,0 +1,32 @@
+name: Verificar actualización 2.8.0 a 2.8.1
+on:
+  push:
+    branches: ['verificacion/tiza-2.8.0-a-2.8.1']
+permissions:
+  contents: read
+jobs:
+  actualizar:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar la versión publicada 2.8.0
+        shell: pwsh
+        run: |
+          $instalador = Join-Path $env:RUNNER_TEMP 'Tiza-Setup-2.8.0.exe'
+          $destino = Join-Path $env:LOCALAPPDATA 'Programs\TizaUpgradeCheck'
+          curl.exe --fail --silent --show-error --location --output "$instalador" 'https://github.com/soydarwinruiz/planeador-docente/releases/download/v2.8.0/Tiza-Setup-2.8.0.exe'
+          if ($LASTEXITCODE -ne 0) { throw 'No se descargó el instalador 2.8.0' }
+          $huella = (Get-FileHash -Path $instalador -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($huella -ne '47660bd089aae96153591ec88d49004b83ea0bd70b7bfff4a566ec4098fcdd45') { throw 'El instalador descargado no coincide con GitHub' }
+          $proceso = Start-Process -FilePath $instalador -ArgumentList "/S /D=$destino" -Wait -PassThru
+          if ($proceso.ExitCode -ne 0) { throw "Falló la instalación inicial: $($proceso.ExitCode)" }
+          $exe = Join-Path $destino 'Tiza.exe'
+          if (-not (Test-Path $exe)) { throw "Falta el ejecutable instalado: $exe" }
+          "TIZA_UPGRADE_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Actualizar con Tiza y volver a abrir los datos
+        run: node tests/verificar-actualizacion-2.8.1.js
