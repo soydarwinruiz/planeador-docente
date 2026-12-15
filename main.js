@@ -12,6 +12,7 @@ const { iniciarAplicacionMovil, detenerAplicacionMovil } = require('./servidor-a
 if (process.env.PLANEADOR_DATA_DIR) app.setPath('userData', process.env.PLANEADOR_DATA_DIR);
 else app.setPath('userData', path.join(app.getPath('appData'), 'Planeador Docente'));
 const almacen = require('./almacen');
+const portable = require('./respaldo-portable');
 const { DIR: DATA_DIR, DATOS: DATA_FILE, RESPALDOS: BACKUP_DIR, fechaArchivo, escribirSeguro, respaldoAutomatico } = almacen;
 const { iniciarAcceso, estaBloqueado } = require('./acceso');
 iniciarAcceso();
@@ -153,6 +154,9 @@ ipcMain.handle('claves:info', () => ({ cifradas: almacen.cifradoDisponible() }))
 ipcMain.handle('tablero:leerRecursos', (_e, id) => { exigirDesbloqueo(); return almacen.leerRecursosTablero(id); });
 // Años anteriores
 ipcMain.handle('anios:listar', () => { exigirDesbloqueo(); return almacen.listarAnios(); });
+ipcMain.handle('anios:papelera', () => { exigirDesbloqueo(); return almacen.listarAnios(true).filter(m => m.eliminado); });
+ipcMain.handle('anios:restaurarPapelera', (_e, id) => { try { exigirDesbloqueo(); return { ok: true, meta: almacen.recuperarAnioPapelera(id) }; } catch(e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('anios:purgarPapelera', (_e, id) => { try { exigirDesbloqueo(); if (!respaldoAutomatico({ forzar: true })) throw new Error('No se pudo crear el respaldo previo.'); return { ok: almacen.purgarAnioPapelera(id) }; } catch(e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('anios:leer', (_e, id) => { exigirDesbloqueo(); return almacen.leerAnio(id); });
 ipcMain.handle('anios:archivar', (_e, texto) => {
   try { exigirDesbloqueo(); if (!respaldoAutomatico({ forzar: true })) throw new Error('No se pudo crear el respaldo previo.'); return { ok: true, meta: almacen.guardarAnio(texto, undefined, { conRegistroActual: true }) }; } catch (e) { return { ok: false, error: e.message }; }
@@ -220,52 +224,67 @@ ipcMain.handle('pei:adjuntar', async () => {
 
 // ---------- Respaldos ----------
 // El respaldo manual es completo (incluye las imágenes de los tableros) y no lleva las claves de IA
-ipcMain.handle('respaldo:exportar', async (_e, texto) => {
+ipcMain.handle('respaldo:exportar', async (_e, texto, clave = '') => {
   if (estaBloqueado()) return { ok: false, error: 'El programa está bloqueado.' };
   const { canceled, filePath } = await dialog.showSaveDialog(ventana, {
     title: 'Guardar respaldo',
-    defaultPath: `respaldo-planeador-${fechaArchivo()}.json`,
-    filters: [{ name: 'Respaldo del Planeador', extensions: ['json'] }],
+    defaultPath: `respaldo-planeador-${fechaArchivo()}.${clave ? 'tizaseguro' : 'json'}`,
+    filters: [{ name: clave ? 'Respaldo cifrado de Tiza' : 'Respaldo del Planeador', extensions: [clave ? 'tizaseguro' : 'json'] }],
   });
   if (canceled || !filePath) return { ok: false };
   try {
-    escribirSeguro(filePath, almacen.textoRespaldoCompleto(typeof texto === 'string' ? texto : JSON.stringify(texto), 1));
-    return { ok: true, ruta: filePath };
+    const contenido = portable.incluir(almacen.textoRespaldoCompleto(typeof texto === 'string' ? texto : JSON.stringify(texto), 1), raizRecursosClase());
+    const faltantes = JSON.parse(contenido).recursosPortables.faltantes.length;
+    escribirSeguro(filePath, clave ? portable.cifrar(contenido, clave) : contenido);
+    return { ok: true, ruta: filePath, faltantes };
   } catch (e) { return { ok: false, error: errorArchivo(e, 'otro programa') }; }
 });
 
 // Si la llave de los datos se perdió, restaurar un respaldo .json empieza una base nueva: la que no se puede abrir
 // se aparta (no se borra). Eso se hace cuando el docente confirma la restauración; mientras tanto los años esperan.
-let aniosPendientes = null;
+let respaldoPendiente = null;
 function validarRespaldo(datos, { confirmado = true } = {}) {
   if (!datos || typeof datos !== 'object' || !datos.config || !Array.isArray(datos.grupos || [])) throw new Error('El archivo no es un respaldo válido del Planeador.');
   delete datos.__recuperado;
-  if (require('./basedatos').sinLlave()) {
-    if (!confirmado) { aniosPendientes = datos.aniosAnteriores || null; delete datos.aniosAnteriores; return datos; }
-    require('./basedatos').apartarSiNoHayLlave();
-  }
-  almacen.restaurarAniosDeRespaldo(datos);
+  const recursos = portable.validar(datos.recursosPortables, datos);
+  delete datos.recursosPortables;
+  const anios = datos.aniosAnteriores || [];
+  if (!Array.isArray(anios)) throw new Error('Años de respaldo no válidos.');
+  delete datos.aniosAnteriores;
+  if (!confirmado) { respaldoPendiente = { anios, recursos }; return datos; }
+  if (require('./basedatos').sinLlave()) require('./basedatos').apartarSiNoHayLlave();
+  portable.restaurar(recursos, raizRecursosClase());
+  almacen.restaurarAniosDeRespaldo({ aniosAnteriores: anios });
   return datos;
 }
+ipcMain.handle('respaldo:cancelarRestauracion', () => { respaldoPendiente = null; return true; });
 ipcMain.handle('respaldo:confirmarRestauracion', () => {
-  const pendientes = aniosPendientes; aniosPendientes = null;
-  if (require('./basedatos').apartarSiNoHayLlave() && pendientes) almacen.restaurarAniosDeRespaldo({ aniosAnteriores: pendientes });
+  const pendientes = respaldoPendiente;
+  if (!pendientes) throw new Error('No hay un respaldo pendiente.');
+  const bd = require('./basedatos');
+  if (!bd.sinLlave() && bd.tieneDatos() && !respaldoAutomatico({ forzar:true })) throw new Error('No se pudo proteger el estado actual.');
+  portable.restaurar(pendientes.recursos, raizRecursosClase());
+  if (bd.sinLlave()) bd.apartarSiNoHayLlave();
+  almacen.restaurarAniosDeRespaldo({ aniosAnteriores: pendientes.anios });
+  respaldoPendiente = null;
   return true;
 });
-ipcMain.handle('respaldo:importar', async () => {
+ipcMain.handle('respaldo:importar', async (_e, clave = '') => {
+  respaldoPendiente = null;
   const { canceled, filePaths } = await dialog.showOpenDialog(ventana, {
     title: 'Restaurar respaldo',
     properties: ['openFile'],
-    filters: [{ name: 'Respaldo del Planeador', extensions: ['json'] }],
+    filters: [{ name: 'Respaldos de Tiza', extensions: ['json','tizaseguro'] }],
   });
   if (canceled || !filePaths.length) return { ok: false };
   try {
-    const datos = validarRespaldo(almacen.leerJSON(filePaths[0]), { confirmado: false });
-    respaldoAutomatico({ forzar: true }); // guarda lo actual antes de reemplazar
-    return { ok: true, datos };
-  } catch (e) {
-    return { ok: false, error: e instanceof SyntaxError ? 'El archivo está dañado o no es un respaldo del Planeador.' : e.message };
-  }
+    let d = almacen.leerJSON(filePaths[0]);
+    if (d.tizaCifrado && !clave) return { ok:false, requiereClave:true };
+    d = portable.descifrar(d, clave);
+    const vista = { anio: d.config?.anio, institucion:d.config?.institucion, grupos:(d.grupos || []).length, alumnos:(d.alumnos || []).length, planeaciones:(d.planeaciones || []).length, archivos:d.recursosPortables?.archivos?.length || 0, faltantes:d.recursosPortables?.faltantes?.length || 0 };
+    const datos = validarRespaldo(d, { confirmado: false });
+    return { ok: true, datos, vista };
+  } catch (e) { return { ok: false, error: e instanceof SyntaxError ? 'El archivo está dañado o no es un respaldo del Planeador.' : e.message }; }
 });
 
 ipcMain.handle('respaldo:listarAuto', () => almacen.listarRespaldos());
@@ -378,7 +397,7 @@ function respaldarEnCarpeta({ forzar = false } = {}) {
   try {
     if (!fs.existsSync(carpetaNube)) return { ok: false, error: 'La carpeta no existe o no está disponible.' };
     const dir = path.join(carpetaNube, 'Respaldos Planeador Docente');
-    const contenido = almacen.textoRespaldoCompleto(estadoTexto());
+    const contenido = portable.incluir(almacen.textoRespaldoCompleto(estadoTexto()), raizRecursosClase());
     escribirSeguro(path.join(dir, 'planeador-ultimo.json'), contenido);
     escribirSeguro(path.join(dir, `planeador-${fechaArchivo().slice(0, 10)}.json`), contenido);
     const viejos = fs.readdirSync(dir).filter((f) => /^planeador-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();

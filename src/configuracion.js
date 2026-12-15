@@ -126,6 +126,7 @@ RENDERS.configuracion = () => {
     Además, la aplicación crea un respaldo automático al abrirse y cada hora si hubo cambios (15 recientes y uno por día durante 30 días).</p>
     <div class="fila">
       <button class="btn primario" onclick="crearRespaldo()">💾 Crear respaldo…</button>
+      <button class="btn" onclick="dialogoRespaldoCifrado()">🔐 Respaldo cifrado portable…</button>
       <button class="btn" onclick="restaurarRespaldo()">📂 Restaurar desde archivo…</button>
       <button class="btn" onclick="verRespaldosAuto()">🕘 Respaldos automáticos</button>
       <button class="btn" onclick="api.abrirCarpetaDatos()">Abrir carpeta de datos</button>
@@ -259,17 +260,29 @@ function editarPeriodo(i, campo, input, asistente) {
   if (asistente) dibujarAsistente(); else render();
 }
 
-async function crearRespaldo() {
-  const r = await api.exportarRespaldo(textoEstado());
-  if (r.ok) aviso('Respaldo guardado en ' + r.ruta, 'ok'); else if (r.error) aviso('No se pudo guardar el respaldo: ' + r.error, 'error');
+async function crearRespaldo(clave = '') {
+  const r = await api.exportarRespaldo(textoEstado(), clave);
+  if (r.ok) aviso('Respaldo guardado en ' + r.ruta + (r.faltantes ? '. Recursos no encontrados: ' + r.faltantes : ''), r.faltantes ? 'error' : 'ok');
+  else if (r.error) aviso('No se pudo guardar el respaldo: ' + r.error, 'error');
 }
-async function restaurarRespaldo() {
-  const r = await api.importarRespaldo();
+function dialogoRespaldoCifrado(restaurar = false) {
+  abrirModal(`<h2>${restaurar ? 'Abrir respaldo cifrado' : 'Crear respaldo cifrado portable'}</h2><p>El respaldo se protege con una contraseña independiente. Guárdala en un lugar seguro: sin ella no se podrá abrir el archivo.</p><label>Contraseña<input id="res-clave" type="password" autocomplete="off" minlength="10"></label>${restaurar ? '' : '<label>Repite la contraseña<input id="res-clave2" type="password" autocomplete="off"></label>'}
+    <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="ejecutarRespaldoCifrado(${restaurar})">Continuar</button></div>`);
+}
+async function ejecutarRespaldoCifrado(restaurar) {
+  const clave = document.getElementById('res-clave').value;
+  if (!restaurar && (clave.length < 10 || clave !== document.getElementById('res-clave2').value)) return aviso('Usa al menos 10 caracteres y repite la contraseña.','error');
+  cerrarModal();
+  if (restaurar) await restaurarRespaldo(clave); else await crearRespaldo(clave);
+}
+async function restaurarRespaldo(clave = '') {
+  const r = await api.importarRespaldo(clave);
+  if (r.requiereClave) return dialogoRespaldoCifrado(true);
   if (!r.ok) { if (r.error) aviso(r.error, 'error'); return; }
-  if (!(await confirmar('Se reemplazarán TODOS los datos actuales por los del respaldo. (Los datos actuales quedan en los respaldos automáticos.) ¿Continuar?', { boton: 'Restaurar' }))) return;
-  await api.confirmarRestauracion();
-  aplicarRespaldo(r.datos);
-  aviso('Respaldo restaurado', 'ok');
+  const v = r.vista || {};
+  if (!(await confirmar('Respaldo del año ' + (v.anio || 'sin año') + ' · ' + (v.institucion || 'Sin institución') + ' · ' + (v.grupos || 0) + ' grupos, ' + (v.alumnos || 0) + ' estudiantes, ' + (v.planeaciones || 0) + ' planeaciones y ' + (v.archivos || 0) + ' archivos adjuntos' + (v.faltantes ? ' (' + v.faltantes + ' faltantes)' : '') + '. Se reemplazarán los datos activos. ¿Continuar?', { boton: 'Restaurar', papelera:false }))) { await api.cancelarRestauracion(); return; }
+  try { await api.confirmarRestauracion(); aplicarRespaldo(r.datos); aviso('Respaldo restaurado', 'ok'); }
+  catch(e) { aviso('No se restauró: ' + e.message,'error'); }
 }
 function nombreRespaldoAuto(n) {
   const m = n.match(/^(respaldo|diario)_(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})(\d{2}))?/);
@@ -458,6 +471,7 @@ function aplicarNuevoAnio(op, destino) {
   delete S.config.filtrosDocente;
   reiniciarFiltros();
   S.config.anio = anio;
+  S.config.identidadAnio = uid();
   for (const [fecha, titulo] of festivosDelAnio(anio)) {
     S.eventos.push({ id: uid(), fecha, fechaFin: '', titulo, tipo: 'festivo' });
   }

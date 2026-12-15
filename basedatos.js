@@ -181,7 +181,14 @@ function leerEstado() {
 // Lee un respaldo .db (con la llave de este equipo)
 function leerEstadoDeArchivo(ruta) {
   const base = new DatabaseSync(ruta, { readOnly: true });
-  try { verificar(base); return leerDe(base, llave()).estado; } finally { base.close(); }
+  try {
+    verificar(base);
+    const k = llave(), d = leerDe(base, k).estado;
+    const existeTabla = nombre => !!base.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(nombre);
+    if (existeTabla('registro')) d.registroNotas = base.prepare('SELECT datos FROM registro ORDER BY n').all().map(f => JSON.parse(descifrar(f.datos, k)));
+    if (existeTabla('anios')) d.aniosAnteriores = base.prepare('SELECT meta, datos FROM anios').all().map(f => ({ meta: JSON.parse(f.meta), datos: JSON.parse(descifrar(f.datos, k)) }));
+    return d;
+  } finally { base.close(); }
 }
 // Busca un año en una copia SQLite sin modificar la base actual. Incluye el registro de notas del año activo.
 function leerAnioDeArchivo(ruta, anio) {

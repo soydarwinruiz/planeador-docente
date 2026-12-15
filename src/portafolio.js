@@ -126,8 +126,8 @@ RENDERS.portafolio = () => {
     ${g.items.map((c) => { const propias = pf.evidencias.filter((e) => e.competencia === c.k); return `<div class="tarjeta">
       <div class="cabecera" style="margin-bottom:6px"><h3 style="margin:0">${esc(c.t)}</h3><button class="btn pequeno" onclick="dialogoEvidencia('${c.k}')">＋ Evidencia</button></div>
       ${auto[c.k].length ? `<ul style="margin:4px 0 8px 18px">${auto[c.k].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${propias.length ? `<ul class="lista-simple">${propias.map((e) => `<li><div><b>${esc(e.titulo)}</b>${e.fecha ? ' · ' + esc(fechaCorta(e.fecha)) : ''}${e.descripcion ? `<br><span class="ayuda">${esc(e.descripcion)}</span>` : ''}${e.ubicacion ? `<br><span class="ayuda">📎 ${esc(e.ubicacion)}</span>` : ''}</div>
-        <span class="fila"><button class="icono" title="Editar" onclick="dialogoEvidencia('${c.k}','${e.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarEvidencia('${e.id}')">🗑️</button></span></li>`).join('')}</ul>` : ''}
+      ${propias.length ? `<ul class="lista-simple">${propias.map((e) => `<li><div><b>${esc(e.titulo)}</b>${e.fecha ? ' · ' + esc(fechaCorta(e.fecha)) : ''}${e.descripcion ? `<br><span class="ayuda">${esc(e.descripcion)}</span>` : ''}${e.ubicacion ? `<br><span class="ayuda">📎 ${esc(e.ubicacion)}</span>` : ''}${(e.adjuntos || []).map((a,i) => `<br><button class="btn pequeno" onclick="abrirSoporteEvidencia('${e.id}',${i})">${esc(a.nombre)}</button>`).join('')}</div>
+        <span class="fila"><button class="btn pequeno" onclick="adjuntarSoporteEvidencia('${e.id}')">📎 Adjuntar</button><button class="icono" title="Editar" onclick="dialogoEvidencia('${c.k}','${e.id}')">✏️</button><button class="icono" title="Eliminar" onclick="eliminarEvidencia('${e.id}')">🗑️</button></span></li>`).join('')}</ul>` : ''}
       ${!auto[c.k].length && !propias.length ? '<p class="ayuda">Aún sin evidencias.</p>' : ''}
       <textarea rows="2" placeholder="Reflexión: ¿qué hiciste, qué lograste y qué mejorarías en esta competencia?" onchange="portafolio().reflexiones['${c.k}']=this.value;guardar()">${esc(pf.reflexiones[c.k] || '')}</textarea>
     </div>`; }).join('')}`).join('')}`;
@@ -179,4 +179,16 @@ async function exportarPortafolio() {
     secciones, firmas: [[S.config.docente, 'Docente'], [S.config.coordinador || '', 'Evaluador(a)']],
   });
   if (res.ok) aviso('Portafolio exportado', 'ok'); else if (res.error) aviso(res.error, 'error');
+}
+
+async function adjuntarSoporteEvidencia(id) {
+  if (ui.archivo) return aviso('Año en solo lectura','error');
+  const e = porId(portafolio().evidencias,id);
+  if (!e) return;
+  try { const r = await api.adjuntarRecursoClase({}); if (r) { (e.adjuntos ||= []).push(r); guardar(); render(); } }
+  catch(err) { aviso(err.message,'error'); }
+}
+async function abrirSoporteEvidencia(id,i) {
+  const a = porId(portafolio().evidencias,id)?.adjuntos?.[i];
+  if (a) try { await api.abrirRecursoClase(a); } catch(e) { aviso(e.message,'error'); }
 }

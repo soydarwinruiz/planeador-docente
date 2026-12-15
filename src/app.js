@@ -11,6 +11,7 @@ function estadoInicial() {
   return {
     version: VERSION_DATOS,
     config: {
+      identidadAnio: uid(),
       institucion: '', sede: '', municipio: '', docente: '', coordinador: '', anio,
       escalaMin: 1, escalaMax: 5, notaAprobacion: 3, decimales: 1, faltanteComoMinima: false,
       desempenos: [
@@ -293,6 +294,7 @@ function migrar(d) {
   for (const k of Object.keys(base)) if (r[k] == null) r[k] = base[k];
   if (!d.config?.ia) r.config.ia = { proveedor: 'anthropic', claves: { anthropic: d.config?.apiKey || '' }, modelos: {}, url: '' };
   delete r.config.apiKey;
+  if (!d.config?.identidadAnio) r.config.identidadAnio = 'legacy-' + r.config.anio + '-' + (d.config?.periodos?.[0]?.id || 'sin-periodo');
   delete r.__recuperado; delete r.__error; delete r.__enBD;
   if (!r.config.ia.claves || typeof r.config.ia.claves !== 'object') r.config.ia.claves = {};
   if (!r.config.componentesPorDefecto) r.config.componentesPorDefecto = structuredClone(COMPONENTES_POR_DEFECTO);

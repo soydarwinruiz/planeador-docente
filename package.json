@@ -21,6 +21,7 @@
       "main.js",
       "preload.js",
       "almacen.js",
+      "respaldo-portable.js",
       "basedatos.js",
       "acceso.js",
       "pagina-celular.js",

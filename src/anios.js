@@ -29,6 +29,7 @@ RENDERS.anios = () => {
     <div class="acciones">
       <button class="btn primario" onclick="nuevoAnio()">Cambiar o iniciar año…</button>
       <button class="btn" onclick="dialogoRecuperarAnio()">Recuperar año de respaldos…</button>
+      <button class="btn" onclick="verPapeleraAnios()">🗑 Papelera de años</button>
       <button class="btn" onclick="archivarCopiaActual()" title="Guarda una copia del año en curso sin borrar nada">📸 Archivar una copia del año actual</button>
       <button class="btn" onclick="importarAnio()" title="Por ejemplo, el respaldo que se guardó al iniciar el año con una versión anterior del programa">📥 Importar un año desde un respaldo…</button>
     </div></div>
@@ -125,12 +126,33 @@ async function recuperarAnioDeRespaldos() {
 }
 async function eliminarAnio(id, anio) {
   if (cambioAnioEnCurso) return;
-  if (!(await confirmar(`¿Eliminar el archivo del año ${anio}? Se creará un respaldo automático antes de borrarlo; podrás recuperarlo mientras exista una copia. El año activo no cambiará.`, { papelera: false }))) return;
+  if (!(await confirmar(`¿Enviar el archivo del año ${anio} a la papelera? Podrás recuperarlo hasta que lo elimines definitivamente. El año activo no cambiará.`, { papelera: false }))) return;
   if (ui.archivo?.meta.id === id) salirDeArchivo(false);
   try {
     const r = await api.aniosEliminar(id);
     if (!r?.ok) return aviso(r?.error || 'No se pudo eliminar el año.', 'error');
-    aviso('Año eliminado. Puedes recuperarlo desde respaldos mientras estén disponibles.', 'ok');
+    aviso('Año enviado a la papelera. Puedes restaurarlo sin sustituir el año activo.', 'ok');
     render();
   } catch (e) { aviso('No se pudo eliminar: ' + e.message, 'error'); }
+}
+
+async function verPapeleraAnios() {
+  if (ui.archivo) return aviso('Vuelve al año en curso.', 'error');
+  try {
+    const lista = await api.aniosPapelera();
+    abrirModal(`<h2>Papelera de años lectivos</h2><p>Los archivos se conservan hasta que decidas borrarlos definitivamente; no se purgan automáticamente.</p>
+      ${lista.length ? '<ul class="lista-simple">' + lista.map(m => `<li><div><b>${esc(m.anio)}</b> · ${esc(m.institucion)}<br><span class="ayuda">Eliminado ${esc(fechaCorta(m.eliminado.slice(0,10)))}</span></div><span class="fila"><button class="btn pequeno" onclick="restaurarAnioPapelera('${esc(m.id)}')">Restaurar</button><button class="btn pequeno peligro" onclick="purgarAnioPapelera('${esc(m.id)}')">Eliminar definitivamente</button></span></li>`).join('') + '</ul>' : '<p>La papelera está vacía.</p>'}
+      <div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`);
+  } catch(e) { aviso(e.message,'error'); }
+}
+async function restaurarAnioPapelera(id) {
+  const r = await api.aniosRestaurarPapelera(id);
+  if (!r.ok) return aviso(r.error,'error');
+  cerrarModal(); render(); aviso('Archivo restaurado','ok');
+}
+async function purgarAnioPapelera(id) {
+  if (!(await confirmar('¿Eliminar definitivamente esta copia? Solo podrá recuperarse si queda otro respaldo.', { boton:'Eliminar definitivamente', papelera:false }))) return;
+  const r = await api.aniosPurgarPapelera(id);
+  if (!r.ok) return aviso(r.error,'error');
+  render(); aviso('Archivo eliminado','ok');
 }

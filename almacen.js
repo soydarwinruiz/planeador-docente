@@ -152,6 +152,7 @@ function recuperar(error, archivo) {
       const d = leerRespaldoAuto(f);
       if (!d || !d.config) continue;
       if (ext === '.db') bd.reiniciar(); // la base de datos se vuelve a crear con los datos del respaldo al guardar
+      restaurarAniosDeRespaldo(d);
       d.__recuperado = { desde: f, danado: path.basename(danado) };
       return d;
     } catch { /* probar el siguiente */ }
@@ -280,15 +281,33 @@ function guardarAnio(datos, meta, { conRegistroActual = false } = {}) {
   marcarCambios();
   return m;
 }
-function listarAnios() {
+function listarAnios(incluirEliminados = false) {
   if (!bd.existe()) return [];
-  return bd.listarAniosBD().sort((a, b) => String(b.anio).localeCompare(String(a.anio)) || String(b.archivado).localeCompare(String(a.archivado)));
+  return bd.listarAniosBD().filter(m => incluirEliminados || !m.eliminado).sort((a, b) => String(b.anio).localeCompare(String(a.anio)) || String(b.archivado).localeCompare(String(a.archivado)));
 }
 function leerAnio(id) { if (!idValido(id)) throw new Error('Año no válido'); return bd.leerAnioBD(id); }
-function eliminarAnio(id) { if (!idValido(id)) throw new Error('Año no válido'); bd.eliminarAnioBD(id); marcarCambios(); return true; }
+function eliminarAnio(id) {
+  if (!idValido(id)) throw new Error('Año no válido');
+  const m = listarAnios(true).find(x => x.id === id);
+  if (!m || m.eliminado) throw new Error('Ese archivo no está disponible.');
+  bd.guardarAnioBD({ ...m, eliminado: new Date().toISOString() }, leerAnio(id));
+  marcarCambios(); return true;
+}
+function recuperarAnioPapelera(id) {
+  const m = listarAnios(true).find(x => x.id === id && x.eliminado);
+  if (!m) throw new Error('Ese año no está en la papelera.');
+  delete m.eliminado;
+  bd.guardarAnioBD(m, leerAnio(id)); marcarCambios(); return m;
+}
+function purgarAnioPapelera(id) {
+  if (!listarAnios(true).some(m => m.id === id && m.eliminado)) throw new Error('Solo se pueden borrar definitivamente años de la papelera.');
+  bd.eliminarAnioBD(id); marcarCambios(); return true;
+}
 // Busca solo el año solicitado, sin restaurar ni mezclar los datos del año activo.
 function recuperarAnioDeRespaldos(anio) {
   if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) throw new Error('Año no válido.');
+  const eliminado = listarAnios(true).find(m => +m.anio === anio && m.eliminado);
+  if (eliminado) return recuperarAnioPapelera(eliminado.id);
   for (const nombre of listarRespaldos()) {
     let d;
     try {
@@ -308,7 +327,7 @@ function recuperarAnioDeRespaldos(anio) {
 function restaurarAniosDeRespaldo(datos) {
   const lista = Array.isArray(datos?.aniosAnteriores) ? datos.aniosAnteriores : [];
   delete datos.aniosAnteriores;
-  const existentes = new Set(listarAnios().map((m) => m.id));
+  const existentes = new Set(listarAnios(true).map((m) => m.id));
   let n = 0;
   for (const a of lista) {
     if (!a?.meta?.id || !a.datos || existentes.has(a.meta.id) || !idValido(a.meta.id)) continue;
@@ -322,7 +341,7 @@ function textoRespaldoCompleto(textoDatos, sangria) {
   const d = quitarClaves(incrustarRecursos(JSON.parse(textoDatos)));
   delete d.__recuperado;
   if (!Array.isArray(d.registroNotas)) d.registroNotas = leerRegistro();
-  const anios = listarAnios();
+  const anios = listarAnios(true);
   if (anios.length) d.aniosAnteriores = anios.map((meta) => { try { return { meta, datos: leerAnio(meta.id) }; } catch { return null; } }).filter(Boolean);
   return JSON.stringify(d, null, sangria);
 }
@@ -330,5 +349,5 @@ function textoRespaldoCompleto(textoDatos, sangria) {
 module.exports = {
   DIR, DATOS, RESPALDOS, fechaArchivo, escribirSeguro, leerJSON, respaldoAutomatico, listarRespaldos, cargarDatos, guardarEstado, guardarPartes, estadoTexto, leerRespaldoAuto, infoAlmacen, borrarAntes2,
   leerClaves, guardarClaves, cifradoDisponible, leerRecursosTablero, guardarRecursosTablero, limpiarRecursosTableros,
-  textoRespaldoCompleto, quitarClaves, leerRegistro, agregarRegistro, reemplazarRegistro, podarRegistro, guardarAnio, listarAnios, leerAnio, eliminarAnio, recuperarAnioDeRespaldos, restaurarAniosDeRespaldo,
+  textoRespaldoCompleto, quitarClaves, leerRegistro, agregarRegistro, reemplazarRegistro, podarRegistro, guardarAnio, listarAnios, leerAnio, eliminarAnio, recuperarAnioPapelera, purgarAnioPapelera, recuperarAnioDeRespaldos, restaurarAniosDeRespaldo,
 };
