@@ -10,7 +10,7 @@ RENDERS.grupos = () => {
   const grupos = [...S.grupos].sort(ordenGrupos);
   return `
   <div class="cabecera"><div><h1>Grupos y alumnos</h1><p class="sub">Registra tus áreas, los grupos donde las dictas y la lista de estudiantes.</p></div></div>
-  <button class="btn" onclick="revisarIntegridad()">Diagnóstico de integridad</button>
+<div class="fila"><button class="btn" onclick="revisarIntegridad()">Diagnóstico de integridad</button><button class="btn" onclick="centroDatosDocente()">Centro de datos</button><button class="btn" onclick="verCitasDocente()">Citas y compromisos</button></div>
   ${resumenCargaDocente()}
   <div class="grupos-paneles">
     <div class="tarjeta">
@@ -181,6 +181,7 @@ RENDERS.alumnos = ({ grupoId }) => {
   <div class="cabecera"><div><h1>Estudiantes de ${esc(nombreGrupo(g))}</h1><p class="sub">${lista.length} estudiante(s) activos. Los cambios se guardan automáticamente.</p></div>
   <div class="acciones">
     <button class="btn" onclick="volverDesdeEditor('grupos')">← Volver</button>
+<button class="btn" onclick="verPuestosAula('${grupoId}')">Mapa del aula</button><button class="btn" onclick="importarMatriculaDocente('${grupoId}')">Conciliar matrícula</button>
     <button class="btn" onclick="ir('perfil',{grupoId:'${grupoId}'})">🧠 Perfil de aprendizaje</button>
     <button class="btn" onclick="pegarLista('${grupoId}')">📋 Pegar lista desde Excel</button>
     <button class="btn" onclick="exportarAlumnos('${grupoId}')">⬇️ Exportar a Excel</button>

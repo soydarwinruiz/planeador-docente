@@ -46,7 +46,7 @@ RENDERS.configuracion = () => {
   const sumaPer = c.periodos.reduce((s, p) => s + (+p.peso || 0), 0);
   return `
   <div class="cabecera"><div><h1>Configuración</h1><p class="sub">Abre solo la sección que necesitas. El programa recuerda cuáles dejaste abiertas.</p></div>
-    <div class="acciones"><button class="btn" onclick="abrirAcercaDe()">ℹ️ Acerca de Tiza</button><button class="btn" onclick="abrirSeccionesConfig(true)">Abrir todo</button><button class="btn" onclick="abrirSeccionesConfig(false)">Cerrar todo</button>
+    <div class="acciones"><button class="btn" onclick="abrirAcercaDe()">ℹ️ Acerca de Tiza</button><button class="btn" onclick="dialogoAtajosDocente()">Atajos de teclado</button><button class="btn" onclick="abrirSeccionesConfig(true)">Abrir todo</button><button class="btn" onclick="abrirSeccionesConfig(false)">Cerrar todo</button>
       <button class="btn primario" onclick="abrirAsistente()">🧭 Asistente de configuración inicial</button></div></div>
   <div class="tarjeta" style="padding:10px 14px"><input id="buscar-config" placeholder="🔎 Buscar en la configuración (membrete, clave, recuperación, color, celular…)" oninput="filtrarConfig(this.value)"></div>
 

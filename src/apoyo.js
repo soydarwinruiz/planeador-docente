@@ -135,6 +135,7 @@ function editarPlanApoyo(id) {
     </div>
     <div class="rejilla r2">${CAMPOS_APOYO.map((f) => `<div class="campo"><label>${f.t}${f.banco ? botonBanco('ap-' + f.k) : ''}${f.ref && g ? botonReferentes('ap-' + f.k, p.areaId, g.grado, 'dba') : ''}</label>
       <textarea id="ap-${f.k}" style="min-height:90px" placeholder="${esc(f.ph || '')}" oninput="cambiarApoyo('${id}','${f.k}',this.value)">${esc(p[f.k] || '')}</textarea></div>`).join('')}</div>
+<div class="campo"><label>Nota del plan de apoyo<input type="number" step="any" id="ap-nota-final" value="${esc(p.notaFinal)}" onchange="cambiarApoyo('${id}','notaFinal',this.value)"></label><button class="btn pequeno" onclick="aplicarApoyoRecuperacion('${id}')">Revisar y aplicar a recuperación</button></div>
     <div id="ap-error"></div>
     <div class="botones"><button class="btn" onclick="exportarPlanesApoyo(['${id}'])">📄 Exportar a Word</button><button class="btn primario" onclick="cerrarModal();render()">Listo</button></div>`, { ancho: true });
 }

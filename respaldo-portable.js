@@ -14,6 +14,7 @@ function referencias(d) {
   const recorrer = e => {
     for (const p of e?.planeaciones || []) for (const s of p?.sesiones || []) for (const lista of Object.values(s?.adjuntos || {})) if (Array.isArray(lista)) lista.forEach(agregar);
     for (const ev of e?.portafolio?.evidencias || []) (ev.adjuntos || []).forEach(agregar);
+    for (const a of e?.recursosBiblioteca || []) agregar(a);
     for (const v of Object.values(e?.versionesPlaneacion || {})) if (Array.isArray(v)) for (const item of v) if (item?.datos) recorrer({ planeaciones:[item.datos] });
   };
   recorrer(d); for (const a of d.aniosAnteriores || []) recorrer(a.datos);

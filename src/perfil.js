@@ -166,12 +166,14 @@ RENDERS.perfil = ({ grupoId }) => {
     <div class="acciones"><button class="btn" onclick="ir('alumnos',{grupoId:'${grupoId}'})">← Estudiantes</button>
       <button class="btn primario" onclick="usarPerfilEnPlantilla('${grupoId}')" ${res.n ? '' : 'disabled'}>📋 Usar en la plantilla del grupo</button></div></div>
   <div class="tarjeta"><h2>Resumen del grupo</h2>${res.n ? `<p style="white-space:pre-wrap;margin:0">${esc(res.texto)}</p>` : '<p class="ayuda">Aplica al menos un test para ver el resumen.</p>'}</div>
-  ${alumnos.length ? `<table class="tabla"><thead><tr><th>Estudiante</th><th>VAK (canal perceptivo)</th><th>Kolb (estilo)</th><th>Inteligencias destacadas</th></tr></thead><tbody>
+  ${alumnos.length ? `<table class="tabla"><thead><tr><th>Estudiante</th><th>Caracterización</th><th>VAK (preferencias declaradas)</th><th>Kolb (estilo)</th><th>Inteligencias destacadas</th></tr></thead><tbody>
     ${alumnos.map((a) => { const p = a.perfil || {}; return `<tr><td>${esc(nombreAlumno(a))} ${a.piar ? '<span class="chip piar">PIAR</span>' : ''}</td>
+      <td><button class="btn pequeno" onclick="editarCaracterizacion('${a.id}')">${a.caracterizacion?'Editar':'Registrar'}</button></td>
       <td>${p.vak ? `<b>${esc(canalPredominante(p.vak))}</b> <span class="ayuda">V${p.vak.V} · A${p.vak.A} · K${p.vak.K}</span> ` : ''}<button class="btn pequeno" onclick="aplicarTest('vak','${a.id}')">${p.vak ? 'Repetir' : 'Aplicar'}</button></td>
       <td>${p.kolb ? `<b title="${esc(ESTILOS_KOLB[estiloKolb(p.kolb)] || '')}">${esc(estiloKolb(p.kolb))}</b> ` : ''}<button class="btn pequeno" onclick="aplicarTest('kolb','${a.id}')">${p.kolb ? 'Repetir' : 'Aplicar'}</button></td>
       <td>${p.im ? `<span class="ayuda">${esc(inteligenciasDestacadas(p.im).join(', ') || 'ninguna con 4 o más')}</span> ` : ''}<button class="btn pequeno" onclick="aplicarTest('im','${a.id}')">${p.im ? 'Repetir' : 'Aplicar'}</button></td></tr>`; }).join('')}
   </tbody></table>` : '<div class="tarjeta vacio">El grupo no tiene estudiantes.</div>'}
+<p class="alerta info">Los cuestionarios históricos no determinan cómo aprende una persona ni qué método debe recibir. Usa la caracterización pedagógica basada en observaciones y ofrece estrategias variadas.</p>
   <p class="ayuda">Fuentes: Test VAK (De la Parra Paz, 2004); Test de estilos de aprendizaje de David Kolb; Test de inteligencias múltiples (H. Gardner). Son instrumentos orientadores, no diagnósticos.</p>`;
 };
 
@@ -193,7 +195,7 @@ function resumenPerfilGrupo(grupoId) {
   if (/Visual/.test(top)) sug.push('apoyos visuales, organizadores gráficos, videos y demostraciones');
   if (/Auditivo/.test(top)) sug.push('explicaciones orales, debates, lecturas en voz alta y canciones');
   if (/Cinestésico/.test(top)) sug.push('actividades prácticas, manipulación de material, movimiento y pausas activas');
-  if (sug.length) lineas.push(`Se recomienda privilegiar: ${sug.join('; ')}.`);
+  if (sug.length) lineas.push('Preferencias declaradas: no predicen qué modalidad mejora el aprendizaje. Ofrecer diversas formas de acceso, participación y expresión y evaluar su efectividad.');
   return { n: vak.length + kolb.length + nIm, texto: lineas.join('\n') };
 }
 function usarPerfilEnPlantilla(grupoId) {

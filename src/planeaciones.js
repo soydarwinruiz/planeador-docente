@@ -25,7 +25,7 @@ const CAMPOS_TEXTO = [
   { k: 'bibliografia', t: 'Bibliografía y/o cibergrafía' },
 ];
 const CAMPOS_DIVERSIDAD = [
-  { k: 'estilos', t: 'Estilos de aprendizaje', ph: 'Cómo aprende mejor el grupo: visual, kinestésico, necesita instrucciones estructuradas…' },
+  { k: 'estilos', t: 'Preferencias y estrategias de aprendizaje observadas', ph: 'Evidencias de estrategias útiles, intereses, apoyos; no clasificar en estilos fijos…' },
   { k: 'gustos', t: 'Los gustos', ph: 'Intereses y actividades que motivan al grupo…' },
   { k: 'caracteristicas', t: 'Características del grupo, dificultades y barreras para el aprendizaje y la participación', ph: 'Atención, convivencia, lectura, ritmos, barreras…' },
   { k: 'ajustes', t: 'Ajustes y apoyos', ph: '• Rutinas claras\n• Instrucciones de una en una\n• Apoyos visuales…' },
@@ -35,7 +35,7 @@ const CAMPOS_DIVERSIDAD = [
 function contextoAulaIA(p) {
   const g = porId(S.grupos, p.grupoId);
   const grado = g?.grado || p.gradoOrigen;
-  const piar = p.grupoId ? alumnosDe(p.grupoId).filter((a) => a.piar).map((a) => a.observaciones).filter(Boolean) : [];
+  const piar = p.grupoId ? alumnosDe(p.grupoId).filter((a) => a.piar).length : 0;
   const n = p.grupoId ? alumnosDe(p.grupoId).length : 0;
   const ident = [
     `Área: ${p.areaId ? nombreArea(p.areaId) : 'no indicada'}`,
@@ -48,7 +48,7 @@ function contextoAulaIA(p) {
   ].filter(Boolean);
   const div = [
     ...CAMPOS_DIVERSIDAD.filter((c) => (p[c.k] || '').trim()).map((c) => `- ${c.t}: ${p[c.k].trim()}`),
-    piar.length ? `- Necesidades registradas en PIAR del grupo (sin nombres): ${piar.join('; ')}` : '',
+    piar ? '- El grupo requiere apoyos inclusivos; proponer DUA de forma general, sin datos individuales.' : '',
   ].filter(Boolean);
   return `IDENTIFICACIÓN DE LA PLANEACIÓN\n${ident.join('\n')}` + (div.length ? `\nDIVERSIDAD DEL AULA (tenla presente en todo lo que propongas)\n${div.join('\n')}` : '');
 }
@@ -733,7 +733,7 @@ async function ejecutarIA(id) {
 function mediacionesClase(p,s,momento) {
   const args = `'${p.id}','${s.id}','${momento}'`;
   return `<div class="fila"><button class="btn pequeno" onclick="adjuntarClase(${args})">Adjuntar archivo</button>
-    <button class="btn pequeno" onclick="vinculoClase(${args})">Añadir vínculo</button></div>
+    <button class="btn pequeno" onclick="vinculoClase(${args})">Añadir vínculo</button><button class="btn pequeno" onclick="verBibliotecaDocente(${args})">Biblioteca</button></div>
     ${(s.adjuntos?.[momento] || []).map((r,i) => `<div><button class="btn pequeno" onclick="abrirAdjuntoClase(${args},${i})">${esc(r.nombre)}</button>
       <button class="icono" title="Desvincular recurso" onclick="quitarAdjuntoClase(${args},${i})">✕</button></div>`).join('')}`;
 }

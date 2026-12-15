@@ -78,7 +78,7 @@ RENDERS.seguimiento = () => {
   const alumnos = alumnosDe(c.grupoId);
   if (c.alumnoId && !alumnos.some((a) => a.id === c.alumnoId)) c.alumnoId = '';
   return `
-  <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div></div>
+  <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div><div class="acciones"><button class="btn" onclick="verAnaliticaDocente()">Analítica y comparación</button><button class="btn" onclick="verComisionDocente()">Comisión de evaluación</button><button class="btn" onclick="asistenteRefuerzoDocente()">Asistente de refuerzo</button></div></div>
   <div class="filtros tarjeta">
     <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.alumnoId='';render();recordarFiltros('seg')">${opcionesGrupos(c.grupoId)}</select></div>
     <div style="min-width:260px"><label>Estudiante</label><select onchange="ui.seg.alumnoId=this.value;render()"><option value="">— Resumen del grupo —</option>${alumnos.map((a) => `<option value="${a.id}" ${a.id === c.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}</option>`).join('')}</select></div>
@@ -151,7 +151,7 @@ function vistaAlumno(c) {
     <div><h2 style="margin:0">${esc(nombreAlumno(al))} ${al.piar ? '<span class="chip piar">PIAR</span>' : ''}</h2>
       <span class="ayuda">${esc(nombreGrupoId(c.grupoId))}${al.documento ? ' · Doc. ' + esc(al.documento) : ''}${al.observaciones ? ' · ' + esc(al.observaciones) : ''}</span>
       ${al.perfil ? `<div class="ayuda">🧠 ${[al.perfil.vak ? 'Canal: ' + canalPredominante(al.perfil.vak) : '', al.perfil.kolb ? 'Kolb: ' + estiloKolb(al.perfil.kolb) : '', al.perfil.im ? 'Inteligencias: ' + (inteligenciasDestacadas(al.perfil.im).join(', ') || '—') : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}</div>
-    <span class="fila"><button class="btn" onclick="comunicadoPara('${al.id}')">✉️ Comunicado al acudiente</button><button class="btn" onclick="ui.seg.alumnoId='';render()">← Resumen del grupo</button></span></div>
+    <span class="fila"><button class="btn" onclick="editarCaracterizacion('${al.id}')">Caracterización</button><button class="btn" onclick="verCitasDocente('${al.id}')">Citas y compromisos</button><button class="btn" onclick="comunicadoPara('${al.id}')">✉️ Comunicado al acudiente</button><button class="btn" onclick="ui.seg.alumnoId='';render()">← Resumen del grupo</button></span></div>
   <div class="estadisticas">
     ${tarjetaDato(fmtNota(prom), `Promedio – ${esc(per?.nombre || '')}`, chipDesempeno(prom))}
     ${tarjetaDato(asis ? asis.pct + '%' : '—', 'Asistencia del periodo', asis ? `<div class="ayuda">${asis.faltas} falta(s) / ${asis.total} clases</div>` : '')}

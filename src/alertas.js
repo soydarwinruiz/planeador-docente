@@ -155,7 +155,7 @@ function tarjetaMisPendientes() {
           <label>Fecha (opcional)<input type="date" id="pend-fecha"></label>
           <div class="pend-horario">${camposHorasAgenda('pend')}</div>
         </details>
-        <button class="btn primario" type="submit">Agregar pendiente</button>
+<button class="btn primario" type="submit">Agregar pendiente</button><button type="button" class="btn" onclick="dialogoPendienteRecurrente()">Recurrente</button>
       </form>
       ${pend.length ? `<ul class="lista-simple pend-lista">${pend.map((p) => { const vencido = !p.hecho && p.fecha && p.fecha < hoy; return `<li style="${p.hecho ? 'opacity:.5;text-decoration:line-through' : ''}">
         <label style="font-weight:normal;color:inherit;margin:0;display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" ${p.hecho ? 'checked' : ''} onchange="marcarPendiente('${p.id}',this.checked)"> ${esc(p.texto)}</label>
