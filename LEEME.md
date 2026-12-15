@@ -1,3 +1,9 @@
+## IA local compartida con Pizarra Local (2.10.1)
+
+En Tiza, con la IA local instalada y Tiza desbloqueado, entra en **Ayuda → Compartir IA local con Pizarra Local** y confirma. En Pizarra Local 1.6 o posterior, abre IA de Tiza y escribe un tema. Se reutiliza el mismo motor/modelo y una única solicitud a la vez, sin descargas adicionales ni Internet. El permiso se desactiva al cerrar Tiza o cambiar/quitar el modelo. Solo escucha en el propio equipo mediante loopback y un token temporal; no permite consultar notas, estudiantes, archivos ni claves. No compartas el archivo de conexión. Pizarra no funciona con la IA integrada de Tiza si Tiza está cerrado, bloqueado o no has habilitado el permiso.
+
+---
+
 # Tiza (antes Planeador Docente)
 
 > **Versión 2.0:** los datos se guardan en una base de datos SQLite con cada registro cifrado (AES-256). La migración desde la 1.x es automática.

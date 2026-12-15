@@ -450,4 +450,6 @@ async function listarModelos({ ia = {}, proveedor } = {}) {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 
-module.exports = { sugerirConIA, transcribirAudio, listarModelos, PROVEEDORES };
+// Reutiliza el proveedor local, sin claves ni acceso a datos de Tiza.
+async function generarParaPizarra(sistema,prompt,signal){return llamarModelo({proveedor:'local'},sistema,prompt,[],{signal});}
+module.exports = { sugerirConIA, transcribirAudio, listarModelos, PROVEEDORES, generarParaPizarra };

@@ -7,7 +7,8 @@
     "Asistente de IA local con contexto académico agregado y creación de borradores; editor visual por bloques con texto, tablas, plantillas, vista previa, Word y PDF.",
     "Celular docente: diario de campo con detección de conflictos y consulta de progreso individual por competencias.",
     "Autoevaluación y coevaluación desde el banco por QR con instrumento congelado, propuestas ponderadas y aprobación explícita para notas vacías.",
-    "Intercambio bidireccional manual cifrado por carpeta compartida: revisión de diferencias y selección de registros, sin sincronizar bases completas ni sobrescribir archivos."
+    "Intercambio bidireccional manual cifrado por carpeta compartida: revisión de diferencias y selección de registros, sin sincronizar bases completas ni sobrescribir archivos.",
+    "Conserva la integración voluntaria de IA local con Pizarra Local."
   ],
   "2.10.0": [
     "Nuevo acceso directo Banco de instrumentos: busca por nombre, área, grado, competencia, categoría o etiquetas; marca favoritos y reutiliza desde las actividades.",
@@ -126,5 +127,9 @@
     "Puedes deshacer el último cambio de asistencia, entrega o nota directa durante unos segundos. Si el registro cambió desde el celular, se conserva la versión más reciente.",
     "Al agregar eventos, elige si suspenden clases. El horario avisa si hay cruces y la planeación automática respeta descansos y sábados desactivados.",
     "Tiza recuerda los filtros de trabajo. Al volver desde una planeación, una prueba o la lista de alumnos recuperas la posición de la pantalla anterior."
+  ],
+  "2.10.1": [
+    "Permite compartir voluntariamente la IA local instalada (llama.cpp y Qwen3) con Pizarra Local desde Ayuda. Solo en este equipo, sin exponer la base de datos ni las claves y sin duplicar el modelo.",
+    "El permiso dura hasta desactivarlo o cerrar Tiza. Las solicitudes de ambas aplicaciones comparten un motor; no se ejecutan simultáneamente."
   ]
 }
