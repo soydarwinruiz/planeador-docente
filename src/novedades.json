@@ -1,4 +1,10 @@
 {
+  "2.8.2": [
+    "El calendario permite seleccionar mes y año, respeta los años bisiestos y abre el año lectivo activo.",
+    "Cambia a cualquier año lectivo entre 2000 y 2100, incluso hacia atrás. Reactiva años archivados sin perder el año en curso.",
+    "Recupera años eliminados desde los respaldos automáticos disponibles. Antes de eliminar un archivo se crea un respaldo de seguridad.",
+    "Al trasladar periodos, eventos y evaluaciones, el 29 de febrero se ajusta al último día de febrero si hace falta; el cronograma conserva sus semanas relativas."
+  ],
   "2.8.1": [
     "El historial de traslados conserva las entregas pendientes de calificación y sus fechas.",
     "La vista previa y el Word del cierre indican si quedan actividades vencidas por resolver.",

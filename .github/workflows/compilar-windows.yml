@@ -3,10 +3,34 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
 permissions:
   contents: write
 jobs:
+  verificar-version:
+    runs-on: ubuntu-latest
+    outputs:
+      publicar: ${{ steps.version.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar versión pendiente de publicar
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+              echo "publicar=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "publicar=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          fi
   pruebas:
+    needs: verificar-version
+    if: needs.verificar-version.outputs.publicar == 'true'
     uses: ./.github/workflows/pruebas.yml
   windows:
     needs: pruebas
@@ -53,6 +77,8 @@ jobs:
             dist/latest*.yml
             dist/beta*.yml
           body: |
+            Consulta las novedades de la versión en [el historial de cambios](https://github.com/soydarwinruiz/planeador-docente/blob/v${{ steps.version.outputs.v }}/src/novedades.json).
+
             **Cómo instalar**
             - `Tiza-Setup-...exe`: instalador (crea acceso directo y se actualiza solo).
             - `Tiza-portable-...exe`: versión portable, se abre con doble clic sin instalar.
