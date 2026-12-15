@@ -148,6 +148,7 @@ function resumenPapelera(e) {
 }
 
 async function recuperarPapelera(id) {
+  if (ui.archivo) return;
   const e = (S.papelera || []).find((x) => x.id === id);
   if (!e) return;
   if (e.anio != null && String(e.anio) !== String(S.config.anio)) return aviso('El registro pertenece a otro año lectivo.', 'error');
@@ -160,11 +161,13 @@ async function recuperarPapelera(id) {
   else aviso('Recuperado', 'ok');
 }
 async function borrarDePapelera(id) {
+  if (ui.archivo) return;
   if (!(await confirmar('¿Eliminar definitivamente este elemento de la papelera? Ya no se podrá recuperar.', { papelera: false }))) return;
   S.papelera = S.papelera.filter((x) => x.id !== id);
   guardar(); render();
 }
 async function vaciarPapelera() {
+  if (ui.archivo) return;
   if (!(await confirmar('¿Vaciar la papelera? Nada de lo que contiene se podrá recuperar.', { boton: 'Vaciar papelera', papelera: false }))) return;
   S.papelera = [];
   guardar(); render();
@@ -172,15 +175,16 @@ async function vaciarPapelera() {
 
 RENDERS.papelera = () => {
   const lista = S.papelera || [];
+  const archivada = !!ui.archivo;
   const fechaHora = (iso) => new Date(iso).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const diasRestantes = (iso) => Math.max(0, PAPELERA_DIAS - Math.floor((Date.now() - Date.parse(iso)) / 86400000));
   return `<div class="cabecera"><div><h1>🗑️ Papelera</h1>
-    <p class="sub">Lo que eliminas se guarda aquí ${PAPELERA_DIAS} días. Al recuperarlo vuelve a su lugar (por ejemplo, un grupo con sus estudiantes y notas) sin cambiar lo que hiciste después.</p></div>
-    <div class="acciones">${lista.length ? '<button class="btn peligro" onclick="vaciarPapelera()">Vaciar papelera</button>' : ''}</div></div>
+    <p class="sub">${archivada ? 'Elementos que estaban en la papelera al archivar este año. Se conservan para consulta.' : `Lo que eliminas se guarda aquí ${PAPELERA_DIAS} días. Al recuperarlo vuelve a su lugar (por ejemplo, un grupo con sus estudiantes y notas) sin cambiar lo que hiciste después.`}</p></div>
+    <div class="acciones">${lista.length && !archivada ? '<button class="btn peligro" onclick="vaciarPapelera()">Vaciar papelera</button>' : ''}</div></div>
     ${lista.length ? `<div class="tarjeta"><ul class="lista-simple">${lista.map((e) => `<li><div><b>${esc(e.etiqueta)}</b><br>
-      <span class="ayuda">${esc(fechaHora(e.fecha))} · ${esc(resumenPapelera(e))} · se borra en ${diasRestantes(e.fecha)} día(s)</span></div>
-      <div class="fila"><button class="btn pequeno primario" onclick="recuperarPapelera('${e.id}')">↩️ Recuperar</button>
-      <button class="btn pequeno" onclick="borrarDePapelera('${e.id}')" title="Eliminar definitivamente">✕</button></div></li>`).join('')}</ul></div>`
+      <span class="ayuda">${esc(fechaHora(e.fecha))} · ${esc(resumenPapelera(e))}${archivada ? '' : ` · se borra en ${diasRestantes(e.fecha)} día(s)`}</span></div>
+      ${archivada ? '' : `<div class="fila"><button class="btn pequeno primario" onclick="recuperarPapelera('${e.id}')">↩️ Recuperar</button>
+      <button class="btn pequeno" onclick="borrarDePapelera('${e.id}')" title="Eliminar definitivamente">✕</button></div>`}</li>`).join('')}</ul></div>`
       : '<div class="tarjeta vacio"><div class="grande">🗑️</div>La papelera está vacía.</div>'}
-    <p class="ayuda">La papelera guarda lo que eliminas con los botones de borrar (planeaciones, grupos, estudiantes, notas, actividades, tableros, eventos, etc.). No guarda lo que cambias escribiendo encima de un dato, como una nota que reemplazas por otra; para eso están los <a href="#" onclick="irAConfig('respaldos');return false">respaldos</a>.</p>`;
+    ${archivada ? '' : `<p class="ayuda">La papelera guarda lo que eliminas con los botones de borrar (planeaciones, grupos, estudiantes, notas, actividades, tableros, eventos, etc.). No guarda lo que cambias escribiendo encima de un dato, como una nota que reemplazas por otra; para eso están los <a href="#" onclick="irAConfig('respaldos');return false">respaldos</a>.</p>`}`;
 };

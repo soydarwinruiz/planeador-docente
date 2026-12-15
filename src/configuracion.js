@@ -337,7 +337,7 @@ async function nuevoAnio() {
       <label class="opcion-anio" style="display:flex;gap:8px;align-items:flex-start;font-weight:normal;color:inherit;font-size:14px;margin:5px 0 5px ${req ? '24px' : '0'}">
         <input type="checkbox" data-na="${k}" ${req ? `data-req="${req}"` : ''} ${def ? 'checked' : ''} onchange="dependenciasNuevoAnio()" style="width:auto;margin-top:3px">
         <span><b>${esc(t)}</b>${d ? `<br><span class="ayuda">${esc(d)}</span>` : ''}</span></label>`).join('')}`).join('')}
-    <p class="ayuda" style="margin-top:12px">Siempre se conservan la configuración, las áreas, el banco pedagógico, los instrumentos de evaluación y las franjas del horario. Siempre se vacían los datos propios del año: asistencia, notas, recuperaciones, observaciones, anotaciones, diario de campo, comunicados, planes de apoyo, retroalimentaciones y gamificación.</p>
+    <p class="ayuda" style="margin-top:12px">Siempre se conservan la configuración, las áreas, el banco pedagógico, los instrumentos de evaluación y las franjas del horario. Siempre se vacían los datos propios del año: asistencia, notas, recuperaciones, observaciones, anotaciones, diario de campo, comunicados, planes de apoyo, retroalimentaciones y gamificación. La papelera queda disponible para consulta en el año archivado y el nuevo año empieza con la suya vacía.</p>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn peligro" onclick="ejecutarNuevoAnio()">Archivar ${esc(S.config.anio)} e iniciar ${anio}</button></div>`, { ancho: true });
   dependenciasNuevoAnio();
 }
@@ -357,6 +357,7 @@ async function ejecutarNuevoAnio() {
   const op = Object.fromEntries([...document.querySelectorAll('[data-na]')].map((c) => [c.dataset.na, c.checked && !c.disabled]));
   cerrarModal();
   registrarCambiosNotas(); await enviarRegistroPendiente().catch(() => {});
+  cerrarPapelera();
   const arch = await api.aniosArchivar(textoEstado());
   if (!arch?.ok) { aviso('No se pudo archivar el año: ' + (arch?.error || 'error desconocido') + '. No se borró nada.', 'error'); return; }
   aplicarNuevoAnio(op);

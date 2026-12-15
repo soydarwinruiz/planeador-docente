@@ -1,4 +1,9 @@
 {
+  "2.8.1": [
+    "El historial de traslados conserva las entregas pendientes de calificación y sus fechas.",
+    "La vista previa y el Word del cierre indican si quedan actividades vencidas por resolver.",
+    "La papelera queda disponible para consulta en el año archivado y el año nuevo empieza con una papelera vacía."
+  ],
   "2.8.0": [
     "Las entregas recibidas sin nota se distinguen de las pendientes. El riesgo se adapta a la escala institucional.",
     "El cierre incluye cobertura, aprobación entre evaluados, vista previa y borradores por periodo.",

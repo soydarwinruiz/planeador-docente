@@ -40,19 +40,25 @@ function datosInformeCierre(perId, gruposIds) {
   };
   const combos = grupos.flatMap((g) => areasCierre(g).map((a) => ({ g, a })));
   const D = S.config.desempenos.map((d) => d.nombre);
+  const hoy = hoyISO();
   // 1. Resultados académicos
   const cobertura = [];
   const resultados = combos.map(({ g, a }) => {
     const pl = buscarPlanilla(g.id, a.id, perId);
-    const notas = pl ? alumnosDe(g.id).map((al) => notaFinal(pl, al.id)).filter((n) => n != null) : [];
+    const alumnos = alumnosDe(g.id);
+    const notas = pl ? alumnos.map((al) => notaFinal(pl, al.id)).filter((n) => n != null) : [];
     const cuenta = Object.fromEntries(D.map((d) => [d, notas.filter((n) => desempeno(n) === d).length]));
     const prom = notas.length ? notas.reduce((x, y) => x + y, 0) / notas.length : null;
     const aprob = notas.filter((n) => !enBajo(n)).length;
-    const total = alumnosDe(g.id).length;
-    const recibidas = alumnosDe(g.id).reduce((n, al) => n + balanceEntregas(pl, al.id).porCalificar, 0);
-    const completo = !a.desvinculada && total && total === notas.length && !recibidas;
+    const total = alumnos.length;
+    let recibidas = 0, vencidas = 0;
+    for (const cr of pl?.criterios || []) for (const act of cr.actividades) for (const al of alumnos) {
+      if (porCalificar(act.id, al.id)) recibidas++;
+      else if (act.fecha && act.fecha <= hoy && nota(act.id, al.id) == null && actividadPendiente(act, al.id, hoy)) vencidas++;
+    }
+    const completo = !a.desvinculada && total && total === notas.length && !recibidas && !vencidas;
     cobertura.push([nombreGrupo(g), a.nombre, total, notas.length, total - notas.length, aprob, notas.length - aprob,
-      total ? Math.round(100 * notas.length / total) + '%' : '—', recibidas, completo ? 'Completo' : 'Incompleto'].map(String));
+      total ? Math.round(100 * notas.length / total) + '%' : '—', recibidas, vencidas, completo ? 'Completo' : 'Incompleto'].map(String));
     return [nombreGrupo(g), a.nombre, String(total), fmtNota(prom), ...D.map((d) => String(cuenta[d])), notas.length ? Math.round((aprob / notas.length) * 100) + '%' : '—'];
   });
   // 2. Estudiantes en bajo o en riesgo
@@ -117,9 +123,9 @@ async function generarInformeCierre(preview = false) {
   const d = datosInformeCierre(perId, gruposIds);
   const completo = d.cobertura.length && d.cobertura.every(f => f.at(-1) === 'Completo') && !d.sinAreas.length;
   const secciones = [
-    { titulo: completo ? 'Estado del informe · Completo' : '⚠ Informe incompleto', texto: 'Evaluado significa que ya tiene una nota de periodo. La aprobación se calcula solo sobre evaluados. Por calificar cuenta actividades recibidas sin nota.' +
+    { titulo: completo ? 'Estado del informe · Completo' : '⚠ Informe incompleto', texto: 'Evaluado significa que ya tiene una nota de periodo. La aprobación se calcula solo sobre evaluados. Por calificar cuenta las entregas recibidas sin nota. Vencidas por entregar cuenta las actividades cuyo plazo llegó y siguen sin entrega ni nota.' +
         (d.sinAreas.length ? ' Grupos sin áreas: ' + d.sinAreas.map(nombreGrupo).join(', ') : ''),
-      tabla: { columnas: ['Grupo', 'Área', 'Matriculados', 'Evaluados', 'Sin evaluar', 'Aprobados', 'Reprobados', 'Cobertura', 'Por calificar', 'Estado'].map(t => ({ t, ancho: 10 })), filas: d.cobertura } },
+      tabla: { columnas: ['Grupo', 'Área', 'Matriculados', 'Evaluados', 'Sin evaluar', 'Aprobados', 'Reprobados', 'Cobertura', 'Por calificar', 'Vencidas por entregar', 'Estado'].map(t => ({ t, ancho: 10 })), filas: d.cobertura } },
     { titulo: 'Resultados académicos por grupo y área', tabla: { columnas: [{ t: 'Grupo', ancho: 10 }, { t: 'Área', ancho: 20 }, { t: 'Est.', ancho: 6 }, { t: 'Promedio', ancho: 9 }, ...d.D.map((x) => ({ t: x, ancho: 9 })), { t: '% aprobación entre evaluados', ancho: 10 }], filas: d.resultados }, vacio: 'Sin notas registradas en el periodo.' },
     { titulo: 'Estudiantes con desempeño bajo o en riesgo', tabla: { columnas: [{ t: 'Estudiante', ancho: 24 }, { t: 'Grupo', ancho: 8 }, { t: 'Áreas (nota)', ancho: 26 }, { t: 'Asistencia', ancho: 10 }, { t: 'Plan de apoyo', ancho: 18 }, { t: 'Acudiente informado', ancho: 14 }], filas: d.riesgo }, vacio: 'Ningún estudiante en desempeño bajo o en riesgo alto.' },
     { titulo: 'Planes de apoyo y mejoramiento', texto: d.planesPer.length ? `Se asignaron ${d.planesPer.length} plan(es) de apoyo en el periodo.` : 'No se asignaron planes de apoyo en el periodo.', tabla: d.planesPer.length ? { columnas: [{ t: 'Estado', ancho: 60 }, { t: 'Cantidad', ancho: 40 }], filas: d.apoyo } : null },

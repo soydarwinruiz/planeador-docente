@@ -61,6 +61,7 @@ function reiniciarFiltros() { for (const k of Object.keys(ui)) if (!['vista', 'p
 
 async function archivarCopiaActual() {
   if (ui.archivo) return aviso('Primero vuelve al año en curso.', 'error');
+  cerrarPapelera();
   const r = await api.aniosArchivar(textoEstado());
   if (r.ok) { aviso(`Copia del año ${r.meta.anio} archivada`, 'ok'); dibujarListaAnios(); } else aviso('No se pudo archivar: ' + r.error, 'error');
 }

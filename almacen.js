@@ -272,7 +272,7 @@ function guardarAnio(datos, meta, { conRegistroActual = false } = {}) {
   const d = typeof datos === 'string' ? JSON.parse(datos) : datos;
   if (!d || typeof d !== 'object' || !d.config) throw new Error('Datos no válidos para archivar.');
   quitarClaves(d);
-  delete d.papelera; delete d.__recuperado; delete d.aniosAnteriores;
+  delete d.__recuperado; delete d.aniosAnteriores;
   if (conRegistroActual) d.registroNotas = leerRegistro(); // al archivar el año en curso
   const id = meta?.id && idValido(meta.id) ? meta.id : `anio-${String(d.config.anio || 'sin-anio').replace(/[^\w-]/g, '')}-${Date.now().toString(36)}`;
   const m = { ...metaAnio(id, d), ...(meta || {}), id };

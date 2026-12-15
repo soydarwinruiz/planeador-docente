@@ -243,7 +243,7 @@ function moverAlumno(id) {
   abrirModal(`<h2>Mover a ${esc(nombreAlumno(a))}</h2>
     <div class="campo"><label>Nuevo grupo</label><select id="m-grupo">${opcionesGrupos(a.grupoId)}</select></div>
     <p class="ayuda">El historial del grupo anterior se conserva.</p>
-    <label><input type="checkbox" id="m-copiar"> Copiar notas sin sobrescribir datos. Deben coincidir área, periodo, criterio, actividad e instrumento, sin duplicados.</label>
+    <label><input type="checkbox" id="m-copiar"> Copiar notas y entregas sin sobrescribir datos. Deben coincidir área, periodo, criterio, actividad e instrumento, sin duplicados.</label>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="trasladarAlumno('${id}')">Mover</button></div>`);
 }
 
@@ -342,44 +342,57 @@ function revisarIntegridad() {
     ${lista.length ? '<ul>' + lista.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : 'Sin inconsistencias detectadas.'}`);
 }
 
-function notasParaTraslado(al, destino) {
+function actividadesParaTraslado(al, destino) {
   const filas = [];
   for (const p of S.planillas.filter(p => p.grupoId === al.grupoId)) {
     const compatible = areasDeGrupo(destino).some(a => a.id === p.areaId && !a.archivada);
     const otra = compatible && buscarPlanilla(destino, p.areaId, p.periodoId);
     for (const criterio of p.criterios) for (const act of criterio.actividades) {
       const valor = nota(act.id, al.id);
-      if (valor == null) continue;
+      const estado = entrega(act.id, al.id);
+      if (valor == null && !estado) continue;
       const iguales = pl => pl.criterios.filter(c => c.nombre === criterio.nombre)
         .flatMap(c => c.actividades).filter(a => a.nombre === act.nombre && (a.rubricaId || '') === (act.rubricaId || ''));
       const candidatas = otra && iguales(p).length === 1 ? iguales(otra) : [];
       const d = candidatas.length === 1 ? candidatas[0] : null;
-      const libre = d && nota(d.id, al.id) == null && !entrega(d.id, al.id) && !S.notasRubrica?.[d.id]?.[al.id];
+      const libre = d && actividadLibreParaTraslado(d.id, al.id);
       filas.push({ area: nombreArea(p.areaId), periodo: porId(S.config.periodos, p.periodoId)?.nombre,
-        criterio: criterio.nombre, actividad: act.nombre, valor, origen: act.id, destino: libre ? d.id : '' });
+        criterio: criterio.nombre, actividad: act.nombre, valor, estado, fechaEntrega: fechaDeEntrega(act.id, al.id),
+        origen: act.id, destino: libre ? d.id : '' });
     }
   }
   return filas;
+}
+function actividadLibreParaTraslado(actId, alumnoId) {
+  return nota(actId, alumnoId) == null && !entrega(actId, alumnoId) && !S.notasRubrica?.[actId]?.[alumnoId];
 }
 async function trasladarAlumno(id) {
   const al = porId(S.alumnos, id), destino = document.getElementById('m-grupo').value;
   const copiar = document.getElementById('m-copiar').checked;
   if (!al || al.grupoId === destino || !porId(S.grupos, destino)) return aviso('Elige otro grupo.', 'error');
-  const notas = notasParaTraslado(al, destino);
-  const n = copiar ? notas.filter(f => f.destino).length : 0;
-  if (!await confirmar(`Se conservarán ${notas.length} notas en el historial y se copiarán ${n} a ${nombreGrupoId(destino)}. ¿Continuar?`, { boton: 'Trasladar', peligro: false })) return;
+  const filas = actividadesParaTraslado(al, destino);
+  const notas = filas.filter(f => f.valor != null);
+  const entregas = filas.filter(f => f.estado);
+  const aCopiar = copiar ? filas.filter(f => f.destino) : [];
+  if (!await confirmar(`Se conservarán ${notas.length} notas y ${entregas.length} registros de entrega en el historial. Se copiarán los datos de ${aCopiar.length} actividades a ${nombreGrupoId(destino)}. ¿Continuar?`, { boton: 'Trasladar', peligro: false })) return;
   if (!await respaldarAntesDeCambiar()) return;
-  (S.traslados ||= []).push({ alumnoId: id, fecha: hoyISO(), desde: nombreGrupoId(al.grupoId), hasta: nombreGrupoId(destino), notas });
+  (S.traslados ||= []).push({ alumnoId: id, fecha: hoyISO(), desde: nombreGrupoId(al.grupoId), hasta: nombreGrupoId(destino),
+    notas, entregas: entregas.filter(f => f.valor == null) });
   al.grupoId = destino;
-  if (copiar) for (const f of notas) {
-    if (!f.destino || nota(f.destino, id) != null) continue;
-    registrarNota(f.destino, id, f.valor);
-    if (entrega(f.origen, id)) registrarEntrega(f.destino, id, entrega(f.origen, id), fechaDeEntrega(f.origen, id));
+  for (const f of aCopiar) {
+    if (!actividadLibreParaTraslado(f.destino, id)) continue;
+    if (f.valor != null) registrarNota(f.destino, id, f.valor);
+    if (f.estado) registrarEntrega(f.destino, id, f.estado, f.fechaEntrega);
   }
   guardar(); render();
 }
 function historialTraslados(id) {
   const lista = (S.traslados || []).filter(t => t.alumnoId === id);
   abrirModal('<h2>Historial de traslados</h2>' + lista.map(t => `<h3>${esc(t.fecha)} · ${esc(t.desde)} → ${esc(t.hasta)}</h3>
-    <ul>${t.notas.map(f => `<li>${esc([f.periodo, f.area, f.criterio, f.actividad].join(' · '))} · ${fmtNota(f.valor)}</li>`).join('')}</ul>`).join(''));
+    <ul>${[...t.notas, ...(t.entregas || [])].map(f => {
+      const estado = ESTADOS_ENTREGA[f.estado]?.t;
+      const pendiente = f.valor == null && ['E', 'T'].includes(f.estado) ? 'Pendiente de calificación' : '';
+      return `<li>${esc([f.periodo, f.area, f.criterio, f.actividad, f.valor == null ? '' : fmtNota(f.valor), estado,
+        pendiente, f.fechaEntrega].filter(Boolean).join(' · '))}</li>`;
+    }).join('')}</ul>`).join(''));
 }
