@@ -417,12 +417,12 @@ function rubricasDelPlan(p) {
 }
 function panelRubricasPlan(p) {
   const vinculadas = rubricasDelPlan(p);
-  const disponibles = S.rubricas.filter(r => tipoInstrumento(r) === 'rubrica' && !vinculadas.includes(r));
-  return `<h3>Rúbricas de las actividades</h3>
-    <p class="ayuda">Para calificar, elige la misma rúbrica al editar la actividad en la planilla de notas.</p>
+  const disponibles = S.rubricas.filter(r => !vinculadas.includes(r));
+  return `<h3>Instrumentos de las actividades</h3>
+    <p class="ayuda">Para calificar, elige el mismo instrumento al editar la actividad en la planilla de notas.</p>
     <div class="fila"><select aria-label="Vincular rúbrica" onchange="if(this.value) vincularRubricaPlan('${p.id}',this.value)">
-      ${opciones(disponibles,'',{vacio:'Elegir una rúbrica del banco…'})}</select>
-      <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}')">Crear rúbrica</button></div>
+      ${opciones(disponibles,'',{vacio:'Elegir un instrumento del banco…'})}</select>
+      <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}')">Crear instrumento</button></div>
     ${vinculadas.map(r => `<details><summary>${esc(r.nombre)}</summary>
       <ul>${r.criterios.map(c => `<li>${esc(c.nombre)}</li>`).join('')}</ul>
       <button class="btn pequeno" onclick="prepararRubricaPlan('${p.id}','${r.id}')">Adaptar una copia</button>

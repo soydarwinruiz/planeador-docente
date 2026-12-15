@@ -571,3 +571,10 @@ body.oscuro #selector-modulos :is(legend, strong) { color:var(--texto); }
 .agenda-anual .mini-dias { display:grid;grid-template-columns:repeat(7,1fr);gap:3px; }
 .agenda-anual .mini-dias button { padding:4px 2px;min-width:0;font-size:11px; }
 .puestos-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px; }
+
+/* Biblioteca de instrumentos: tarjetas compactas y tablas de previsualización */
+.ins-banco-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start; }
+.ins-banco-grid .tarjeta { margin:0;min-width:0; }
+.ins-banco-grid .fila { flex-wrap:wrap; }
+.ins-meta { display:flex;gap:6px;flex-wrap:wrap;margin:8px 0; }
+.ins-banco-grid h3 { margin:0;overflow-wrap:anywhere; }

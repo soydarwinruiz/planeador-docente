@@ -351,6 +351,9 @@ Devuelve un JSON con:
 - "fortalezas": 2 o 3 viñetas "• " con lo que hizo bien,
 - "mejoras": 2 o 3 viñetas "• " con lo que debe mejorar y cómo,
 - "retroalimentacion": mensaje para el estudiante en segunda persona (tú), cálido, concreto y motivador, de 60 a 120 palabras, sin mencionar la nota numérica.`
+    : tarea === 'instrumento' ? `Diseña un instrumento de evaluación reutilizable para educación básica o media de Colombia.
+${contexto}
+Formula criterios o indicadores observables, pertinentes al objetivo y adecuados al grado. Devuelve únicamente JSON con {"nombre":"Nombre del instrumento","criterios":[{"nombre":"Criterio observable","descriptores":["Descriptor por nivel en el orden solicitado, solo si es rúbrica"]}]}. Entre 3 y 8 criterios. En escala y lista de cotejo no inventes niveles; omite los descriptores. En rúbrica, distingue calidad de desempeño en cada nivel. No asignes notas a personas ni inventes referentes oficiales.`
     : tarea === 'rubrica' ? `Diseña una rúbrica analítica para valorar la actividad o el producto principal de esta sesión de clase.
 ${contexto}
 

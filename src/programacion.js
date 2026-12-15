@@ -27,7 +27,7 @@ function nivelesFrecuencia() {
   return ['Siempre', 'Casi siempre', 'A veces', 'Nunca'].map((t, i) => ({ nombre: t, valor: n[Math.min(i, n.length - 1)].valor }));
 }
 const INSTRUMENTOS_INICIALES = {
-  version: 2,
+  version: 3,
   items: [
     { id: 'ins-exposicion', tipo: 'rubrica', nombre: 'Rúbrica – Exposición oral', tecnicas: 'Exposición, panel, foro, conversatorio, sustentación',
       criterios: [
@@ -57,7 +57,26 @@ const INSTRUMENTOS_INICIALES = {
         ['Producto final', 'Cumple todos los requisitos y aporta soluciones creativas.', 'Cumple los requisitos.', 'Cumple parcialmente.', 'No cumple o no lo entrega.'],
         ['Sustentación', 'Explica el proceso y defiende sus decisiones con argumentos.', 'Explica el proceso con claridad.', 'Explicación incompleta.', 'No logra explicar su trabajo.'],
       ] },
-    { id: 'ins-organizador', tipo: 'cotejo', nombre: 'Lista de cotejo – Organizador gráfico', tecnicas: 'Mapa conceptual, mapa mental, cuadro sinóptico, cuadro comparativo, línea de tiempo',
+    { id:'ins-programacion', tipo:'rubrica', nombre:'Rúbrica – Programación y pensamiento computacional', tecnicas:'Algoritmos, programación, robótica, solución de problemas', criterios:[
+      ['Comprensión del problema','Define entradas, salidas, restricciones y casos límite.','Define entradas, salidas y requisitos principales.','Identifica parte de los requisitos con ayuda.','No identifica los requisitos principales.'],
+      ['Algoritmo y funcionamiento','Solución correcta, explicada y probada en casos variados.','Solución funcional para los casos previstos.','Solución parcial que requiere correcciones.','No desarrolla una solución funcional.'],
+      ['Pruebas y depuración','Diseña pruebas, registra errores y justifica correcciones.','Prueba y corrige los errores principales.','Realiza pocas pruebas o necesita apoyo continuo.','No presenta pruebas ni correcciones.'],
+      ['Documentación','Explica las decisiones y permite reproducir la solución.','Documenta los pasos principales.','Documentación incompleta.','No documenta el proceso.']
+    ] },
+    { id:'ins-laboratorio', tipo:'rubrica', nombre:'Rúbrica – Informe de laboratorio', tecnicas:'Experimentación, ciencias, investigación', criterios:[
+      ['Pregunta e hipótesis','Relaciona hipótesis comprobable con la pregunta y variables.','Formula hipótesis y pregunta coherentes.','Pregunta o hipótesis imprecisa.','No formula pregunta ni hipótesis.'],
+      ['Método y registro','Describe método reproducible y registra datos con unidades.','Describe el método y registra datos suficientes.','Registro o método incompleto.','No presenta método ni datos utilizables.'],
+      ['Análisis y conclusiones','Interpreta resultados, reconoce límites y contrasta hipótesis.','Interpreta resultados y contrasta hipótesis.','Describe resultados sin relacionarlos claramente.','No interpreta la evidencia.']
+    ] },
+    { id:'ins-investigacion-fuentes', tipo:'rubrica', nombre:'Rúbrica – Investigación y alfabetización informacional', tecnicas:'Investigación escolar, búsqueda de información, proyectos', criterios:[
+      ['Pregunta','Pregunta delimitada, viable y relevante.','Pregunta clara y viable.','Pregunta demasiado amplia o poco clara.','No formula pregunta.'],
+      ['Fuentes','Contrasta fuentes pertinentes, evalúa fiabilidad y cita.','Usa fuentes pertinentes y las cita.','Fuentes escasas o citas incompletas.','No identifica fuentes.'],
+      ['Síntesis','Integra evidencia, distingue hechos y opiniones y justifica conclusiones.','Sintetiza evidencia y presenta conclusiones coherentes.','Resume sin relacionar claramente la evidencia.','Copia información sin síntesis ni conclusión.']
+    ] },
+    { id:'ins-presentacion-digital',tipo:'cotejo',nombre:'Lista de cotejo – Presentación digital accesible',tecnicas:'Presentaciones, infografía, contenido digital',indicadores:['El contenido responde al objetivo','Incluye fuentes de imágenes y datos','Texto legible y contraste suficiente','Organización clara y coherente','Recursos visuales pertinentes','Verifica que el archivo abre correctamente'] },
+    { id:'ins-seguridad-digital',tipo:'cotejo',nombre:'Lista de cotejo – Ciudadanía y seguridad digital',tecnicas:'Tecnología e informática, ciudadanía digital',indicadores:['Protege datos personales','Comprueba la fiabilidad de enlaces y fuentes','Respeta la autoría y las licencias','Usa comunicación respetuosa','Identifica y comunica posibles riesgos'] },
+    { id:'ins-portafolio-aprendizaje',tipo:'escala',nombre:'Escala – Portafolio y autorregulación',tecnicas:'Portafolio estudiantil, seguimiento formativo',indicadores:['Organiza evidencias de aprendizaje','Explica qué ha aprendido','Identifica dificultades concretas','Propone acciones de mejora','Revisa sus avances y ajustes'] },
+    { id:'ins-organizador', tipo: 'cotejo', nombre: 'Lista de cotejo – Organizador gráfico', tecnicas: 'Mapa conceptual, mapa mental, cuadro sinóptico, cuadro comparativo, línea de tiempo',
       indicadores: ['Incluye el concepto o tema central', 'Jerarquiza las ideas de lo general a lo particular', 'Usa palabras enlace o conectores adecuados', 'Las relaciones entre conceptos son correctas', 'Es legible, ordenado y creativo', 'Lo entrega en el tiempo acordado'] },
     { id: 'ins-procedimiento', tipo: 'cotejo', nombre: 'Lista de cotejo – Práctica procedimental', tecnicas: 'Prácticas de laboratorio, sala de cómputo, taller, demostración',
       indicadores: ['Sigue las instrucciones dadas', 'Usa herramientas y equipos de forma segura', 'Realiza los pasos en el orden correcto', 'Registra datos o resultados', 'Obtiene el resultado esperado', 'Deja el espacio de trabajo ordenado'] },
@@ -93,20 +112,29 @@ function sembrarInstrumentos() {
 }
 
 // ---------- Cálculo de notas con instrumentos ----------
+// Un criterio antiguo sin peso equivale a 1. Los pesos relativos se normalizan al 100%.
+function pesoInstrumento(c) { return c.peso == null ? 1 : Number(c.peso); }
+function pesosInstrumentoValidos(r) {
+  return Array.isArray(r.criterios) && r.criterios.length>0 && r.criterios.every(c=>Number.isFinite(pesoInstrumento(c)) && pesoInstrumento(c)>0 && pesoInstrumento(c)<=1000);
+}
+function porcentajeInstrumento(r,c) {
+  const suma=r.criterios.reduce((s,x)=>s+pesoInstrumento(x),0);
+  return suma>0 ? 100*pesoInstrumento(c)/suma : 0;
+}
 function notaDesdeRubrica(r, sel) {
-  if (!r.criterios.length) return null;
-  if (tipoInstrumento(r) === 'cotejo') {
-    const resp = r.criterios.map((c) => sel?.[c.id]);
-    if (resp.some((v) => v !== 0 && v !== 1)) return null;
-    const min = +S.config.escalaMin, max = +S.config.escalaMax;
-    return min + (max - min) * (resp.filter((v) => v === 1).length / resp.length);
+  if (!r || !pesosInstrumentoValidos(r) || !nivelesEnEscala(r)) return null;
+  const cotejo=tipoInstrumento(r)==='cotejo', min=+S.config.escalaMin, max=+S.config.escalaMax;
+  let suma=0,pesos=0;
+  for(const c of r.criterios) {
+    const i=sel?.[c.id], peso=pesoInstrumento(c);
+    if(!Number.isInteger(i) || i<0 || (cotejo ? i>1 : !r.niveles[i])) return null;
+    suma+=peso*(cotejo ? min+(max-min)*i : +r.niveles[i].valor);pesos+=peso;
   }
-  const vals = r.criterios.map((c) => sel?.[c.id]).filter((i) => i != null && r.niveles[i]).map((i) => +r.niveles[i].valor);
-  return vals.length === r.criterios.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  return suma/pesos;
 }
 function nivelesEnEscala(r) {
-  return tipoInstrumento(r) === 'cotejo' || r.niveles.every(n =>
-    Number.isFinite(n.valor) && n.valor >= S.config.escalaMin && n.valor <= S.config.escalaMax);
+  return tipoInstrumento(r) === 'cotejo' || (Array.isArray(r.niveles) && r.niveles.length>=2 && r.niveles.every(n =>
+    Number.isFinite(n.valor) && n.valor >= S.config.escalaMin && n.valor <= S.config.escalaMax));
 }
 function avisoEscalaInstrumento() {
   return aviso(`Usa valores entre ${S.config.escalaMin} y ${S.config.escalaMax}, según el SIEE.`, 'error');
@@ -115,7 +143,7 @@ function detalleInstrumento(r, seleccion, valor, fecha) {
   const criterios = r.criterios.map(c => {
     const i = seleccion[c.id];
     const nivel = tipoInstrumento(r) === 'cotejo' ? ['No','Sí'][i] : r.niveles[i]?.nombre;
-    return {nombre:c.nombre, nivel:nivel || 'Sin registrar', descriptor:r.descriptores?.[c.id]?.[i] || ''};
+    return {nombre:c.nombre, peso:pesoInstrumento(c), nivel:nivel || 'Sin registrar', descriptor:r.descriptores?.[c.id]?.[i] || ''};
   });
   const indices = Object.fromEntries(r.criterios.map(c => [c.id, seleccion[c.id]]));
   return {nombre:r.nombre, nota:valor, fecha, criterios, instrumento:structuredClone(r), seleccion:indices};
@@ -156,8 +184,8 @@ function opcionesTecnicas(sel) {
 }
 function opcionesInstrumentos(sel, vacio = 'Nota directa') {
   return `<option value="">${esc(vacio)}</option>` + Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => {
-    const lista = S.rubricas.filter((r) => tipoInstrumento(r) === k);
-    return lista.length ? `<optgroup label="${v.nombre}">${lista.map((r) => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(r.nombre)}</option>`).join('')}</optgroup>` : '';
+    const lista = S.rubricas.filter((r) => tipoInstrumento(r) === k).sort(ordenInstrumentosBanco);
+    return lista.length ? `<optgroup label="${v.nombre}">${lista.map((r) => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${r.favorito?'★ ':''}${esc(r.nombre)}</option>`).join('')}</optgroup>` : '';
   }).join('');
 }
 // Según el Tratado (cap. 4): el instrumento debe corresponder con la técnica usada.
@@ -280,29 +308,12 @@ async function exportarProgramacion(plId) {
 }
 
 // ---------- Banco de instrumentos ----------
-function vistaRubricas() {
-  const f = ui.insFiltro || (ui.insFiltro = '');
-  const lista = S.rubricas.filter((r) => !f || tipoInstrumento(r) === f);
-  return `<div class="cabecera"><p class="sub" style="margin:0">Rúbricas, escalas de valoración y listas de cotejo. Asígnalas a una actividad para calificar con clics.</p>
-    <div class="fila"><select style="width:auto" onchange="ui.insFiltro=this.value;render()"><option value="">Todos los tipos</option>${Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${v.nombre}</option>`).join('')}</select>
-    <button class="btn primario" onclick="editarRubrica()">＋ Nuevo instrumento</button></div></div>
-  ${lista.length ? lista.map((r) => {
-    const t = tipoInstrumento(r);
-    return `<div class="tarjeta">
-    <div class="cabecera"><div><h3 style="margin:0">${esc(r.nombre)}</h3><span class="chip">${TIPOS_INSTRUMENTO[t].nombre}</span> ${r.tecnicas ? `<span class="ayuda">Técnicas: ${esc(r.tecnicas)}</span>` : ''}</div>
-      <div><button class="btn pequeno" onclick="editarRubrica('${r.id}')">✏️ Editar</button> <button class="btn pequeno" onclick="duplicarRubrica('${r.id}')">📑 Duplicar</button> <button class="btn pequeno peligro" onclick="eliminarRubrica('${r.id}')">🗑️</button></div></div>
-    ${t === 'cotejo'
-      ? `<table class="tabla"><thead><tr><th>Indicador</th><th class="num">Sí</th><th class="num">No</th></tr></thead><tbody>${r.criterios.map((c) => `<tr><td>${esc(c.nombre)}</td><td class="num">☐</td><td class="num">☐</td></tr>`).join('')}</tbody></table>`
-      : `<table class="tabla"><thead><tr><th>${t === 'escala' ? 'Indicador' : 'Criterio'}</th>${r.niveles.map((n) => `<th>${esc(n.nombre)} (${esc(n.valor)})</th>`).join('')}</tr></thead><tbody>
-      ${r.criterios.map((c) => `<tr><td><b>${esc(c.nombre)}</b></td>${r.niveles.map((_, i) => `<td class="ayuda">${t === 'escala' ? '☐' : esc(r.descriptores?.[c.id]?.[i] || '')}</td>`).join('')}</tr>`).join('')}
-      </tbody></table>`}
-    </div>`;
-  }).join('') : '<div class="tarjeta vacio"><div class="grande">📋</div>No hay instrumentos de este tipo.</div>'}`;
-}
+function vistaRubricas() { return vistaBancoInstrumentos(); }
 
 let rubricaEnEdicion = null;
 let alGuardarInstrumento = null;
 function editarRubrica(id, alGuardar = null, comoCopia = false) {
+  if(ui.archivo) return id ? simularInstrumento(id) : aviso('Año en solo lectura','error');
   alGuardarInstrumento = alGuardar;
   rubricaEnEdicion = id ? structuredClone(porId(S.rubricas, id)) : {
     id: null, tipo: 'rubrica', nombre: '', tecnicas: '', descripcion: '',
@@ -312,6 +323,7 @@ function editarRubrica(id, alGuardar = null, comoCopia = false) {
   if (comoCopia) {
     rubricaEnEdicion.id = null;
     rubricaEnEdicion.predeterminado = false;
+    rubricaEnEdicion.favorito = false;
     rubricaEnEdicion.nombre += ' (adaptación)';
   }
   rubricaEnEdicion.tipo ||= 'rubrica';
@@ -330,24 +342,26 @@ function dibujarEditorRubrica() {
   const etiqueta = t === 'rubrica' ? 'Criterio' : 'Indicador';
   abrirModal(`<h2>${r.id ? 'Editar' : 'Nuevo'} instrumento de evaluación</h2>
     <div class="rejilla" style="grid-template-columns: 1fr 2fr">
-      <div class="campo"><label>Tipo</label><select ${alGuardarInstrumento ? 'disabled' : ''} onchange="cambiarTipoInstrumento(this.value)">${Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${v.nombre}</option>`).join('')}</select></div>
+      <div class="campo"><label>Tipo</label><select onchange="cambiarTipoInstrumento(this.value)">${Object.entries(TIPOS_INSTRUMENTO).map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${v.nombre}</option>`).join('')}</select></div>
       <div class="campo"><label>Nombre</label><input value="${esc(r.nombre)}" oninput="rubricaEnEdicion.nombre=this.value" placeholder="Ej.: Rúbrica de exposición oral"></div>
     </div>
     <p class="ayuda" style="margin-top:-6px">${TIPOS_INSTRUMENTO[t].ayuda}</p>
     <div class="campo"><label>Técnicas o actividades con las que se usa</label><input value="${esc(r.tecnicas || '')}" oninput="rubricaEnEdicion.tecnicas=this.value" placeholder="Ej.: Exposición, debate, foro"></div>
+    ${camposCatalogoInstrumento(r)}
+    <p class="ayuda">Peso relativo por criterio (1–1000, admite decimales): todos con 1 pesan igual; 3 y 1 equivalen a 75% y 25%.</p>
     ${t === 'cotejo' ? `
-      <table class="tabla"><thead><tr><th>Indicador (se marca Sí o No)</th><th></th></tr></thead><tbody>
+      <table class="tabla"><thead><tr><th>Indicador (se marca Sí o No)</th><th>Peso</th><th></th></tr></thead><tbody>
       ${r.criterios.map((c, ci) => `<tr><td><input value="${esc(c.nombre)}" oninput="rubricaEnEdicion.criterios[${ci}].nombre=this.value"></td>
-        <td style="width:40px">${r.criterios.length > 1 ? `<button class="icono" onclick="rubricaEnEdicion.criterios.splice(${ci},1);dibujarEditorRubrica()">🗑️</button>` : ''}</td></tr>`).join('')}
+        <td style="width:100px">${campoPesoInstrumento(c,ci)}</td><td style="width:40px">${r.criterios.length > 1 ? `<button class="icono" onclick="rubricaEnEdicion.criterios.splice(${ci},1);dibujarEditorRubrica()">🗑️</button>` : ''}</td></tr>`).join('')}
       </tbody></table>
-      <p class="ayuda">La nota es proporcional a los indicadores cumplidos: todos = ${S.config.escalaMax}, ninguno = ${S.config.escalaMin}.</p>`
-    : `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:160px">${etiqueta}</th>
+      <p class="ayuda">La nota es proporcional al peso de los indicadores cumplidos: todos = ${S.config.escalaMax}, ninguno = ${S.config.escalaMin}.</p>`
+    : `<div style="overflow-x:auto"><table class="tabla rubrica"><thead><tr><th style="min-width:160px">${etiqueta}</th><th style="min-width:80px">Peso</th>
       ${r.niveles.map((n, i) => `<th style="min-width:${t === 'rubrica' ? 150 : 110}px"><input value="${esc(n.nombre)}" oninput="rubricaEnEdicion.niveles[${i}].nombre=this.value" style="margin-bottom:4px">
         <div class="fila" style="flex-wrap:nowrap">Valor <input type="number" step="0.1" value="${esc(n.valor)}" oninput="rubricaEnEdicion.niveles[${i}].valor=this.valueAsNumber" style="width:70px">
         ${r.niveles.length > 2 ? `<button class="icono" onclick="rubricaEnEdicion.niveles.splice(${i},1);Object.values(rubricaEnEdicion.descriptores).forEach(d=>d.splice(${i},1));dibujarEditorRubrica()">✖</button>` : ''}</div></th>`).join('')}
       <th><button class="btn pequeno" onclick="rubricaEnEdicion.niveles.push({nombre:'Nivel',valor:${S.config.escalaMin}});dibujarEditorRubrica()">＋ Nivel</button></th></tr></thead><tbody>
       ${r.criterios.map((c, ci) => `<tr><td><input value="${esc(c.nombre)}" oninput="rubricaEnEdicion.criterios[${ci}].nombre=this.value"></td>
-        ${r.niveles.map((_, ni) => t === 'rubrica' ? `<td><textarea oninput="(rubricaEnEdicion.descriptores['${c.id}'] ||= [])[${ni}]=this.value" placeholder="Descriptor…">${esc(r.descriptores?.[c.id]?.[ni] || '')}</textarea></td>` : '<td class="num ayuda">☐</td>').join('')}
+        <td>${campoPesoInstrumento(c,ci)}</td>${r.niveles.map((_, ni) => t === 'rubrica' ? `<td><textarea oninput="(rubricaEnEdicion.descriptores['${c.id}'] ||= [])[${ni}]=this.value" placeholder="Descriptor…">${esc(r.descriptores?.[c.id]?.[ni] || '')}</textarea></td>` : '<td class="num ayuda">☐</td>').join('')}
         <td>${r.criterios.length > 1 ? `<button class="icono" onclick="rubricaEnEdicion.criterios.splice(${ci},1);dibujarEditorRubrica()">🗑️</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>`}
     <button class="btn pequeno" onclick="rubricaEnEdicion.criterios.push({id:uid(),nombre:''});dibujarEditorRubrica()">＋ ${etiqueta}</button>
@@ -359,12 +373,20 @@ function guardarRubrica() {
   if (!r.nombre.trim()) return aviso('Ponle un nombre al instrumento', 'error');
   r.criterios = r.criterios.filter((c) => c.nombre.trim());
   if (!r.criterios.length) return aviso(`Agrega al menos un ${r.tipo === 'rubrica' ? 'criterio' : 'indicador'}`, 'error');
+  if (!pesosInstrumentoValidos(r)) return aviso('Cada peso debe ser un número mayor que cero y hasta 1000.','error');
+  if (r.tipo !== 'cotejo' && r.niveles.some(n=>!String(n.nombre||'').trim())) return aviso('Pon un nombre a todos los niveles.','error');
+  if(ui.archivo) return;
+  normalizarCatalogoInstrumento(r);
   if (r.id) {
     const i = S.rubricas.findIndex((x) => x.id === r.id);
     const anterior = S.rubricas[i];
+    if (i < 0) return aviso('El instrumento ya no existe.','error');
     if (JSON.stringify(anterior) !== JSON.stringify(r)) {
-      for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) {
-        if (a.rubricaId === r.id) archivarSeleccion(a.id,anterior);
+      registrarVersionInstrumento(anterior);
+      if (firmaCalculoInstrumento(anterior)!==firmaCalculoInstrumento(r)) {
+        for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) {
+          if (a.rubricaId === r.id) archivarSeleccion(a.id,anterior);
+        }
       }
     }
     S.rubricas[i] = r;
@@ -374,11 +396,13 @@ function guardarRubrica() {
   guardar(); cerrarModal(); render();
 }
 function duplicarRubrica(id) {
+  if(ui.archivo)return;
   const r = structuredClone(porId(S.rubricas, id));
-  r.id = uid(); r.nombre += ' (copia)'; r.predeterminado = false;
+  r.id = uid(); r.nombre += ' (copia)'; r.predeterminado = false; r.favorito=false;
   S.rubricas.push(r); guardar(); render();
 }
 async function eliminarRubrica(id) {
+  if(ui.archivo)return;
   const usos = S.planillas.flatMap((p) => p.criterios.flatMap((c) => c.actividades)).filter((a) => a.rubricaId === id);
   if (!(await confirmar(`¿Eliminar este instrumento?${usos.length ? ` Se usa en ${usos.length} actividad(es); sus notas se conservan como notas directas.` : ''}`))) return;
   usos.forEach((a) => { archivarSeleccion(a.id,porId(S.rubricas,id)); a.rubricaId = ''; });
@@ -388,6 +412,7 @@ async function eliminarRubrica(id) {
     if (p.rubricaIds?.includes(id)) p.rubricaIds = p.rubricaIds.filter(rid => rid !== id);
   }
   S.rubricas = S.rubricas.filter((x) => x.id !== id);
+  delete S.historialInstrumentos?.[id];
   guardar(); render();
 }
 
@@ -404,12 +429,12 @@ function calificarConRubrica(actId, alumnoId) {
   const dibujar = () => {
     const n = notaDesdeRubrica(r, seleccionRubrica);
     const cuerpo = t === 'cotejo'
-      ? `<table class="tabla"><tbody>${r.criterios.map((c) => `<tr><td>${esc(c.nombre)}</td><td style="width:150px;white-space:nowrap">
+      ? `<table class="tabla"><tbody>${r.criterios.map((c) => `<tr><td>${esc(c.nombre)} <span class="ayuda">(${porcentajeInstrumento(r,c).toFixed(1)}%)</span></td><td style="width:150px;white-space:nowrap">
           <button class="btn pequeno ${seleccionRubrica[c.id] === 1 ? 'primario' : ''}" onclick="seleccionRubrica['${c.id}']=1;window._dibRub()">✔ Sí</button>
           <button class="btn pequeno ${seleccionRubrica[c.id] === 0 ? 'peligro' : ''}" style="${seleccionRubrica[c.id] === 0 ? 'background:#fdecec' : ''}" onclick="seleccionRubrica['${c.id}']=0;window._dibRub()">✖ No</button></td></tr>`).join('')}</tbody></table>
           <button class="btn pequeno" style="margin-top:8px" onclick="${r.criterios.map((c) => `seleccionRubrica['${c.id}']=1`).join(';')};window._dibRub()">Marcar todo como Sí</button>`
       : `<div class="rejilla" style="grid-template-columns: repeat(${Math.min(r.criterios.length, t === 'escala' ? 2 : 3)}, 1fr)">
-        ${r.criterios.map((c) => `<div><h3>${esc(c.nombre)}</h3>${r.niveles.map((nv, i) => `<button class="nivel-btn ${seleccionRubrica[c.id] === i ? 'sel' : ''}" onclick="seleccionRubrica['${c.id}']=${i};window._dibRub()"><b>${esc(nv.nombre)} (${esc(nv.valor)})</b>${r.descriptores?.[c.id]?.[i] ? '<br>' + esc(r.descriptores[c.id][i]) : ''}</button>`).join('')}</div>`).join('')}
+        ${r.criterios.map((c) => `<div><h3>${esc(c.nombre)} <span class="ayuda">(${porcentajeInstrumento(r,c).toFixed(1)}%)</span></h3>${r.niveles.map((nv, i) => `<button class="nivel-btn ${seleccionRubrica[c.id] === i ? 'sel' : ''}" onclick="seleccionRubrica['${c.id}']=${i};window._dibRub()"><b>${esc(nv.nombre)} (${esc(nv.valor)})</b>${r.descriptores?.[c.id]?.[i] ? '<br>' + esc(r.descriptores[c.id][i]) : ''}</button>`).join('')}</div>`).join('')}
         </div>`;
     abrirModal(`<h2>${esc(a.nombre)} – ${esc(nombreAlumno(al))}</h2><p class="ayuda">${TIPOS_INSTRUMENTO[t].nombre}: ${esc(r.nombre)}</p>
       ${cuerpo}

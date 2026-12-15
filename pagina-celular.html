@@ -248,7 +248,7 @@ function editarRubricaMovil(alumnoId) {
   const r=rubricaMovil.instrumento, al=ctx.datos.alumnos.find(a=>a.id===alumnoId), sel=rubricaMovil.selecciones[alumnoId]||{};
   if (!al || !r) return;
   const niveles=r.tipo==='cotejo' ? [{nombre:'No'},{nombre:'Sí'}] : r.niveles;
-  $('#app').innerHTML=`<div class="tarjeta"><h2>${esc(al.nombre)} · ${esc(r.nombre)}</h2>${r.criterios.map((c,i)=>`<label>${esc(c.nombre)}</label><select id="rub-m-${i}"><option value="">Seleccionar nivel</option>${niveles.map((n,j)=>`<option value="${j}" ${sel[c.id]===j?'selected':''}>${esc(n.nombre)}${n.valor==null?'':' ('+esc(n.valor)+')'}${r.descriptores && r.descriptores[c.id] && r.descriptores[c.id][j]?' · '+esc(r.descriptores[c.id][j]):''}</option>`).join('')}</select>`).join('')}
+  $('#app').innerHTML=`<div class="tarjeta"><h2>${esc(al.nombre)} · ${esc(r.nombre)}</h2>${r.criterios.map((c,i)=>`<label>${esc(c.nombre)} (${((c.peso==null?1:Number(c.peso))*100/r.criterios.reduce((s,x)=>s+(x.peso==null?1:Number(x.peso)),0)).toFixed(1)}%)</label><select id="rub-m-${i}"><option value="">Seleccionar nivel</option>${niveles.map((n,j)=>`<option value="${j}" ${sel[c.id]===j?'selected':''}>${esc(n.nombre)}${n.valor==null?'':' ('+esc(n.valor)+')'}${r.descriptores && r.descriptores[c.id] && r.descriptores[c.id][j]?' · '+esc(r.descriptores[c.id][j]):''}</option>`).join('')}</select>`).join('')}
   <div class="fila"><button class="sec" onclick="vNotas()">Cancelar</button><button class="primario" onclick="guardarRubricaMovil('${alumnoId}')">Guardar valoración</button></div></div>`;
 }
 async function guardarRubricaMovil(alumnoId) {
