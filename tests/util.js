@@ -20,7 +20,7 @@ async function abrir(dir) {
 }
 // Espera a que termine el guardado diferido
 async function esperarGuardado(w) {
-  await w.waitForFunction(() => !temporizadorGuardado);
+  await w.waitForFunction(() => !temporizadorGuardado, null, { polling: 100, timeout: 60000 });
   await w.evaluate(() => cadenaGuardado);
 }
 // Lee la base de datos cifrada de una carpeta de pruebas (en pruebas la llave queda en llave.dat sin proteger)

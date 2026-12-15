@@ -175,7 +175,10 @@ async function instalar({ modelo, carpeta } = {}, progreso = () => {}) {
       require('./almacen').escribirSeguro(ESTADO(),JSON.stringify({modelo,motor:VERSION_MOTOR,instalado:new Date().toISOString()}));
       ultimoNucleo={running:false};return estado();
     });
-  } finally { tarea = null; }
+  } finally {
+    // La instalación no necesita conservar un núcleo vacío, incluso si falla una verificación.
+    tarea=null;await clienteNucleo().stopIfIdle().catch(()=>{});
+  }
 }
 function cancelar() { if (tarea) tarea.cancelar.abort(); return true; }
 async function quitar() {

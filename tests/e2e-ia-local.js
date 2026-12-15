@@ -33,6 +33,13 @@ const MODELO = 'Qwen3-0.6B-Q8_0.gguf';
     const prob = await w.evaluate(() => api.sugerirIA({ ia: S.config.ia, tarea: 'prueba', contexto: '' }));
     assert.ok(prob.ok, 'probar conexión: ' + prob.error);
     const nucleo=await w.evaluate(()=>api.iaLocalEstado());assert.ok(nucleo.nucleo?.pid&&nucleo.nucleo.running,'El motor debe estar en el núcleo independiente.');
+    // Un proceso Node distinto (como otro programa de escritorio) usa el mismo motor real.
+    const {createClient}=require('../nucleo-ia'),otro=createClient({root:path.join(dir,'nucleo-pruebas')});
+    const exe=process.platform==='win32'?path.join(dir,'ia-local','motor-b12815','llama-server.exe'):path.join(dir,'ia-local','motor-b12815','llama-b12815','llama-server');
+    const respuesta=await otro.chat({engine:exe,model:path.join(dir,'ia-local','archivos',MODELO)},{messages:[{role:'system',content:'Devuelve solo JSON.'},{role:'user',content:'Responde exactamente {"ok":true}'}],stream:false,max_tokens:60},AbortSignal.timeout(60000));
+    assert.ok(respuesta.ok,'Segundo cliente: '+respuesta.status);
+    const json=await respuesta.json();assert.ok(json.choices?.[0]?.message?.content);
+    const compartido=await otro.status();assert.equal(compartido.pid,nucleo.nucleo.pid);assert.equal(compartido.enginePid,nucleo.nucleo.enginePid);
     await w.waitForFunction(() => window.fasesDePrueba.includes('Respuesta lista'));
     assert.ok(await w.evaluate(() => window.fasesDePrueba.some((f) => f.startsWith('Generando la respuesta'))), 'faltó el avance real de la generación');
     const id = await w.evaluate(() => {
@@ -66,8 +73,7 @@ const MODELO = 'Qwen3-0.6B-Q8_0.gguf';
     const { app, w } = await abrir(dir);
     await app.evaluate(({ dialog }, ruta) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [ruta] }); }, usb);
     // Sin la caché de pruebas, solo con la USB alterada
-    const r = await w.evaluate(() => api.iaLocalInstalar({ modelo: 'prueba', desdeCarpeta: true }));
-    await app.close();
+    let r;try{r=await w.evaluate(() => api.iaLocalInstalar({ modelo: 'prueba', desdeCarpeta: true }));}finally{await app.close();}
     assert.ok(!r.ok && /no coincide con el original/.test(r.error), 'aceptó un archivo alterado: ' + JSON.stringify(r));
     assert.ok(!fs.readdirSync(path.join(dir, 'ia-local', 'archivos')).some((f) => f.startsWith('llama')), 'el archivo alterado quedó guardado');
   });
