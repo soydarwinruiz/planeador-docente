@@ -67,7 +67,7 @@ async function api(accion, cuerpo = {}) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (d.revincular) { token = ''; localStorage.removeItem(LS.token); pantallaVincular(d.error); }
-    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, conflicto:d.conflicto });
+    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, conflicto:d.conflicto, actual:d.actual, alumno:d.alumno, actividad:d.actividad });
   }
   return d;
 }
@@ -77,15 +77,48 @@ let cola = JSON.parse(localStorage.getItem(LS.cola) || '[]'), enviando = false;
 function guardarCola() { localStorage.setItem(LS.cola, JSON.stringify(cola)); const c = $('#cola'); c.style.display = cola.length ? 'inline' : 'none'; c.textContent = '⏳ ' + cola.length + ' por enviar'; }
 function enviar(accion, cuerpo) {
   if (!info || !info.contextoAnio) return aviso('Abre Inicio para verificar el año lectivo.');
-  cola.push({ accion, cuerpo:{...cuerpo,anio:info.anio,contextoAnio:info.contextoAnio} }); guardarCola(); procesarCola();
+  const item = { accion, cuerpo:{...cuerpo,anio:info.anio,contextoAnio:info.contextoAnio} };
+  const anterior = accion === 'nota' && cola.find(a => a.conflicto && mismaCasilla(a,item));
+  if (anterior) {
+    item.conflicto = true; item.revision = anterior.revision;
+    aviso('Hay una diferencia pendiente. Revisa las notas en Inicio.');
+  }
+  cola.push(item); guardarCola(); procesarCola();
 }
 function mismaCola(x) { return info && x.cuerpo.contextoAnio === info.contextoAnio && +x.cuerpo.anio === +info.anio; }
+function mismaCasilla(a,b) {
+  return a.accion === 'nota' && b.accion === 'nota' && mismaCola(a) && mismaCola(b) &&
+    a.cuerpo.actividadId === b.cuerpo.actividadId && a.cuerpo.alumnoId === b.cuerpo.alumnoId;
+}
+function nuevaOperacionNota() { return 'nota-'+Date.now()+'-'+Math.random().toString(36).slice(2); }
 function revisarCola() {
-  const n = cola.filter(x => !mismaCola(x) || x.conflicto).length;
-  if (!n) return aviso('No hay registros de otros años ni conflictos.');
-  if (confirm(n+' registros de otro año o con conflicto. ¿Descartarlos? Si cancelas se conservan sin enviarse.')) {
-    cola=cola.filter(x => mismaCola(x) && !x.conflicto); guardarCola();
-  }
+  const conflictos = cola.filter(x => mismaCola(x) && x.conflicto && x.accion==='nota' && x.revision);
+  const valor = v => v == null || v === '' ? 'Sin nota' : esc(v);
+  const ultimas = conflictos.filter((x,i) => !conflictos.slice(i+1).some(y => mismaCasilla(x,y)));
+  const otros = cola.filter(x => (!mismaCola(x) || x.conflicto) && !conflictos.includes(x));
+  $('#app').innerHTML = '<h2>Revisar pendientes</h2>' + ultimas.map((x,i) =>
+    '<div class="tarjeta"><b>'+esc(x.revision.alumno)+' · '+esc(x.revision.actividad)+'</b><p>Computador al detectar el cambio · '+valor(x.revision.actual)+
+    '</p><p>Última propuesta del celular · '+valor(x.cuerpo.valor)+'</p><button class="sec" id="pc-'+i+'">Conservar la del computador</button> '+
+    '<button class="primario" id="mov-'+i+'">Usar la del celular</button></div>').join('') +
+    (otros.length ? '<div class="tarjeta"><p>'+otros.length+' pendientes de otro año o con otros conflictos.</p><button id="descartar-otros">Descartar esos pendientes</button></div>' : '') +
+    '<button class="sec" onclick="cargarInicio()">Volver a Inicio</button>';
+  ultimas.forEach((x,i)=>{
+    const resolver = usarMovil => {
+      if (!mismaCola(x) || !cola.includes(x)) return cargarInicio();
+      cola=cola.filter(a=>!mismaCasilla(a,x));
+      if (usarMovil) {
+        cola.push({accion:'nota',cuerpo:{...x.cuerpo,notaAnterior:x.revision.actual,operacionId:nuevaOperacionNota()}});
+      }
+      guardarCola(); procesarCola(); revisarCola();
+    };
+    $('#pc-'+i).onclick=()=>resolver(false);
+    $('#mov-'+i).onclick=()=>resolver(true);
+  });
+  if (otros.length) $('#descartar-otros').onclick=()=>{
+    if (confirm('¿Descartar esos '+otros.length+' pendientes?')) {
+      cola=cola.filter(x=>!otros.includes(x)); guardarCola(); revisarCola();
+    }
+  };
 }
 async function procesarCola() {
   if (enviando || !cola.length || !token || !info) return;
@@ -95,6 +128,14 @@ async function procesarCola() {
       const x = cola.find(x => mismaCola(x) && !x.conflicto);
       try { await api(x.accion, x.cuerpo); cola=cola.filter(a=>a!==x); guardarCola(); }
       catch (e) {
+        if (e.conflicto && x.accion === 'nota' && e.actual !== undefined) {
+          for (const y of cola) if (mismaCasilla(y,x)) {
+            y.conflicto=true; y.revision={actual:e.actual,alumno:e.alumno,actividad:e.actividad};
+          }
+          guardarCola(); aviso(e.message,6000);
+          if (!mismaCola(x)) break;
+          continue;
+        }
         if (e.otroAnio || e.conflicto) { if(e.conflicto)x.conflicto=true; guardarCola(); aviso(e.message,6000); break; }
         // Sin conexión, computador ocupado o bloqueado, o permiso vencido: lo marcado se conserva y se envía después
         if (e.red || [401, 409, 423, 429].includes(e.codigo)) { if (e.codigo !== 401) setTimeout(procesarCola, 5000); break; }
@@ -176,8 +217,12 @@ async function abrirClase(grupoId, areaId, fecha) {
   await recargarClase();
 }
 async function recargarClase() {
-  try { ctx.datos = await api('clase', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha }); }
-  catch (e) { pantallaError(e.message, recargarClase); return; }
+  const destino = ctx;
+  try {
+    const datos = await api('clase', { grupoId: destino.grupoId, areaId: destino.areaId, fecha: destino.fecha });
+    if (destino !== ctx) return;
+    destino.datos = datos;
+  } catch (e) { if (destino === ctx) pantallaError(e.message, recargarClase); return; }
   // aplica lo que aún está en la cola para no mostrar datos viejos
   for (const x of cola.filter(x => mismaCola(x) && !x.conflicto)) if (x.accion === 'asistencia' && x.cuerpo.grupoId === ctx.grupoId && x.cuerpo.areaId === ctx.areaId && x.cuerpo.fecha === ctx.fecha) { if (x.cuerpo.estado) ctx.datos.asistencia[x.cuerpo.alumnoId] = x.cuerpo.estado; else delete ctx.datos.asistencia[x.cuerpo.alumnoId]; }
   for (const { accion, cuerpo } of cola.filter(x => mismaCola(x) && !x.conflicto)) {
@@ -223,7 +268,9 @@ function todosPresentes() {
   vAsistencia();
 }
 
+let consultaNotas = 0;
 async function vNotas() {
+  const turno = ++consultaNotas;
   const d = ctx.datos;
   if(d.periodoCerrado){$('#app').innerHTML='<div class="tarjeta"><h2>Periodo cerrado</h2><p>Las notas están protegidas. Reabre el periodo desde el computador si necesitas corregirlas.</p></div>';return;}
   if (!d.periodo) { $('#app').innerHTML = '<div class="tarjeta">Esta fecha está fuera de los períodos configurados. Elige una fecha del período para consultar sus actividades.</div>'; return; }
@@ -231,9 +278,13 @@ async function vNotas() {
   if (!actividadSel || !d.actividades.some((a) => a.id === actividadSel)) actividadSel = d.actividades[0].id;
   $('#app').innerHTML = `<div class="tarjeta"><label>Actividad (${esc(d.periodo)})</label><select id="act" onchange="actividadSel=this.value;vNotas()">${d.actividades.map((a) => `<option value="${a.id}" ${a.id === actividadSel ? 'selected' : ''}>${esc(a.componente)} · ${esc(a.nombre)}${a.rubrica ? ' (rúbrica)' : ''}</option>`).join('')}</select></div>
     <div class="tarjeta" id="lista-notas">Cargando notas…</div>`;
+  const idConsulta = actividadSel, panel = $('#lista-notas');
+  const vigente = () => turno === consultaNotas && ctx && ctx.datos === d && actividadSel === idConsulta && panel && panel === $('#lista-notas');
   let datosRubrica;
-  try { datosRubrica = await api('notas', { actividadId: actividadSel }); notasAct = datosRubrica.notas; } catch (e) { if ($('#lista-notas')) $('#lista-notas').innerHTML = esc(e.message); return; }
-  if (!$('#lista-notas')) return;
+  try { datosRubrica = await api('notas', { actividadId: idConsulta }); }
+  catch (e) { if (vigente()) panel.innerHTML = esc(e.message); return; }
+  if (!vigente()) return;
+  notasAct = datosRubrica.notas;
   rubricaMovil = datosRubrica;
   const act = d.actividades.find((a) => a.id === actividadSel);
   for (const x of cola.filter(x => mismaCola(x) && !x.conflicto)) if (x.accion === 'nota' && x.cuerpo.actividadId === actividadSel) notasAct[x.cuerpo.alumnoId] = x.cuerpo.valor;
@@ -337,8 +388,10 @@ document.addEventListener('input', (e) => {
 function ponerNota(alumnoId, input) {
   const v = input.value.replace(',', '.').trim(); const e = info.escala;
   if (v !== '' && (isNaN(+v) || +v < e.min || +v > e.max)) { aviso(`La nota debe estar entre ${e.min} y ${e.max}`); input.value = notasAct[alumnoId] == null ? '' : notasAct[alumnoId]; return; }
+  const previa = notasAct[alumnoId];
+  const notaAnterior = previa == null || previa === '' ? null : Number(String(previa).replace(',', '.'));
   notasAct[alumnoId] = v; input.classList.toggle('bajo', v !== '' && +v < e.aprobacion);
-  enviar('nota', { actividadId: actividadSel, alumnoId, valor: v });
+  enviar('nota', { actividadId: actividadSel, alumnoId, valor: v, notaAnterior, operacionId:nuevaOperacionNota() });
 }
 
 function vAnotar() {

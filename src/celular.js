@@ -191,6 +191,8 @@ function actividadPorId(id) {
   return null;
 }
 
+// Las respuestas que se perdieron en la red se pueden reintentar sin repetir la edición.
+const operacionesNotaMovil = new Map();
 const ACCIONES_CEL = {
   inicio(b, disp) {
     const hoy = hoyISO();
@@ -260,27 +262,45 @@ const ACCIONES_CEL = {
     const selecciones = r ? Object.fromEntries(Object.entries(S.notasRubrica[actividadId] || {}).map(([al,sel]) => [al,Object.fromEntries(r.criterios.filter(c => Number.isInteger(sel[c.id])).map(c => [c.id,sel[c.id]]))])) : {};
     return celOk({ notas: S.notas[actividadId] || {}, instrumento, selecciones, actividad: { nombre: x.a.nombre, componente: x.cr.nombre, rubrica: !!x.a.rubricaId } });
   },
-  nota({ actividadId, alumnoId, valor }) {
+  nota({ actividadId, alumnoId, valor, notaAnterior, operacionId }, disp) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
-    if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
-    if (x.a.rubricaId) return celFalla(400, 'Esta actividad requiere seleccionar los criterios del instrumento; usa Valorar.');
-    origenNotas('celular');
-    if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
+    if (periodoCerradoDocente(x.pl.periodoId)) return celFalla(409, 'El periodo está cerrado.', {conflicto:true});
+    if (x.a.rubricaId) return celFalla(400, 'Esta actividad requiere valorar con su instrumento.');
+    const al = alumnoDeGrupo(x.pl.grupoId, alumnoId);
+    if (!al || al.activo === false) return celFalla(404, 'Estudiante no válido.');
     const txt = String(valor ?? '').replace(',', '.').trim();
-    if (txt === '') registrarNota(actividadId, alumnoId, null);
-    else {
-      const v = +txt;
-      if (isNaN(v) || v < +S.config.escalaMin || v > +S.config.escalaMax) return celFalla(400, `La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}.`);
-      registrarNota(actividadId, alumnoId, v);
+    const propuesta = txt === '' ? null : Number(txt);
+    if (propuesta !== null && (!Number.isFinite(propuesta) || propuesta < +S.config.escalaMin || propuesta > +S.config.escalaMax))
+      return celFalla(400, `La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}.`);
+    if (operacionId != null && (typeof operacionId !== 'string' || !ID_SEGURO.test(operacionId)))
+      return celFalla(400, 'Identificador de operación no válido.');
+    const actual = nota(actividadId, alumnoId);
+    const clave = operacionId && JSON.stringify([S.config.identidadAnio,disp?.id,actividadId,alumnoId,operacionId]);
+    const conflicto = () => celFalla(409, 'La nota cambió en el computador. Revisa las dos notas en Inicio → Revisar pendientes.', {
+      conflicto:true, actual, alumno:nombreAlumno(al), actividad:x.a.nombre
+    });
+    if (clave && operacionesNotaMovil.has(clave))
+      return operacionesNotaMovil.get(clave) === propuesta && actual === propuesta ? celOk() : conflicto();
+    // Las páginas antiguas sin una lectura previa solo pueden llenar una casilla vacía.
+    if (actual !== propuesta && (notaAnterior === undefined ? actual !== null : notaAnterior !== actual)) return conflicto();
+    if (actual !== propuesta) {
+      origenNotas('celular');
+      registrarNota(actividadId, alumnoId, propuesta);
+      guardar();
+      refrescarPorCelular(['calificaciones', 'seguimiento']);
     }
-    guardar(); refrescarPorCelular(['calificaciones', 'seguimiento']);
+    if (clave) {
+      operacionesNotaMovil.set(clave,propuesta);
+      if (operacionesNotaMovil.size > 4096) operacionesNotaMovil.delete(operacionesNotaMovil.keys().next().value);
+    }
     return celOk();
   },
   rubrica({actividadId, alumnoId, seleccion, firma, notaAnterior, seleccionAnterior}) {
     const x = actividadPorId(actividadId), r = x && porId(S.rubricas,x.a.rubricaId);
     if (!r || !alumnoDeGrupo(x.pl.grupoId,alumnoId)) return celFalla(404,'Instrumento o estudiante no disponible.');
     if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
+    if (r.predeterminado && requiereAdaptarEscala(r)) return celFalla(409, 'Adapta la escala del instrumento en el computador.', {conflicto:true});
     if (firma !== JSON.stringify([r.id,r.tipo,r.nombre,r.criterios,r.niveles,r.descriptores])) return celFalla(409,'El instrumento cambió. Vuelve a abrir las notas.',{conflicto:true});
     const actual = S.notasRubrica[actividadId]?.[alumnoId] || {};
     const previo = Object.fromEntries(r.criterios.filter(c => Number.isInteger(actual[c.id])).map(c => [c.id,actual[c.id]]));

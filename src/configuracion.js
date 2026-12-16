@@ -24,16 +24,23 @@ function cambiarNumeroConfig(k, input) {
     if (!inicial) { nuevoAnio(v); return; }
     const delta = v - (+c.anio || new Date().getFullYear());
     c.periodos.forEach(p => { p.inicio = correrAnio(p.inicio, delta); p.fin = correrAnio(p.fin, delta); });
+    if (ui.wiz) {
+      ui.wiz.inicio = correrAnio(ui.wiz.inicio, delta);
+      ui.wiz.fin = correrAnio(ui.wiz.fin, delta);
+    }
     delete ui.calMes;
     input.value = v;
   }
   c[k] = v;
+  if (['escalaMin','escalaMax','notaAprobacion','decimales'].includes(k)) sincronizarBancoEscala();
   guardar(); renderNav();
 }
 // Avisos sobre los periodos: fechas al revés o periodos que se cruzan
 function problemasPeriodos() {
   const r = [];
   const ps = S.config.periodos;
+  const huerfanas = flexRegistros().filter(v => !porId(ps, v.periodoId));
+  if (huerfanas.length) r.push(`Hay ${huerfanas.length} valoración(es) sin periodo vigente. Consulta las valoraciones guardadas y tu respaldo anterior.`);
   const sueltas = S.planillas.filter(pl => pl.periodoId && !porId(ps, pl.periodoId));
   if (sueltas.length) r.push(`Hay ${sueltas.length} planilla(s) sin periodo vigente. Sus notas no cuentan en el consolidado anual. Revisa tu respaldo anterior.`);
   ps.forEach((p) => { if (p.inicio && p.fin && p.inicio > p.fin) r.push(`"${p.nombre}" termina antes de empezar.`); });
@@ -217,7 +224,7 @@ function agregarPeriodo() {
 // El id del periodo vincula las notas y contenidos al consolidado.
 function periodoEnUso(p) {
   const id = p.id;
-  const listas = [S.planillas, S.planeaciones, S.planesPeriodo, S.planesAula, S.planesApoyo, S.pruebas, S.proyectos];
+  const listas = [flexRegistros(), S.planillas, S.planeaciones, S.planesPeriodo, S.planesAula, S.planesApoyo, S.pruebas, S.proyectos];
   return listas.some(lista => lista.some(x => x.periodoId === id))
     || S.mallas.some(m => m.periodos?.[id]?.items?.length || m.periodos?.[id]?.pregunta)
     || [S.cronograma, S.observaciones, S.recuperaciones].some(m => Object.keys(m).some(k => k.split('|')[2] === id))
@@ -753,9 +760,12 @@ async function generarPeriodos(n, inicio, fin) {
   guardar();
 }
 function aplicarEscala(k) {
+  if (ui.archivo || !Object.hasOwn(ESCALAS,k)) return;
+  if (Object.values(S.cierresPeriodos || {}).some(c=>c?.cerrado)) return aviso('Reabre los periodos antes de cambiar la escala.','error');
   const e = ESCALAS[k];
   Object.assign(S.config, { escalaMin: e.escalaMin, escalaMax: e.escalaMax, notaAprobacion: e.notaAprobacion, decimales: e.decimales });
   S.config.desempenos = e.desempenos.map(([nombre, desde, hasta]) => ({ nombre, desde, hasta }));
+  sincronizarBancoEscala();
   guardar();
 }
 function escalaActual() { return Object.keys(ESCALAS).find((k) => ESCALAS[k].escalaMax === +S.config.escalaMax) || ''; }
@@ -774,9 +784,10 @@ function dibujarAsistente() {
   if (w.paso === 2) cuerpo = `<p>¿Cuántos periodos académicos tiene tu institución y en qué fechas va el año escolar?</p>
     <div class="rejilla r3">
       <div class="campo"><label>Número de periodos</label><select onchange="ui.wiz.n=+this.value">${[2, 3, 4, 5, 6].map((n) => `<option ${w.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="campo"><label>Inicio de clases</label><input type="date" value="${esc(w.inicio)}" onchange="ui.wiz.inicio=this.value"></div>
-      <div class="campo"><label>Fin de clases</label><input type="date" value="${esc(w.fin)}" onchange="ui.wiz.fin=this.value"></div>
+      <div class="campo"><label>Inicio de clases</label><input type="date" value="${esc(w.inicio)}" onchange="ui.wiz.inicio=this.value;document.getElementById('wiz-desde').textContent=this.value"></div>
+      <div class="campo"><label>Fin de clases</label><input type="date" value="${esc(w.fin)}" onchange="ui.wiz.fin=this.value;document.getElementById('wiz-hasta').textContent=this.value"></div>
     </div>
+    <p class="ayuda">Año lectivo ${esc(c.anio)} · Se distribuirán las clases entre <b id="wiz-desde">${esc(w.inicio)}</b> y <b id="wiz-hasta">${esc(w.fin)}</b>.</p>
     <button class="btn" onclick="generarPeriodos(ui.wiz.n,ui.wiz.inicio,ui.wiz.fin).then(dibujarAsistente)">⚙️ Generar periodos de igual duración</button>
     <table class="tabla" style="margin-top:12px"><thead><tr><th>Nombre</th><th>Inicio</th><th>Fin</th><th style="width:100px">%</th></tr></thead><tbody>
     ${c.periodos.map((p, i) => `<tr><td><input value="${esc(p.nombre)}" onchange="S.config.periodos[${i}].nombre=this.value;guardar()"></td>

@@ -64,7 +64,7 @@ function tarjetaActualizaciones() {
     <p class="ayuda" id="info-version"></p>
     <div class="fila"><button class="btn" onclick="buscarActualizaciones()">Buscar actualizaciones</button><span id="estado-act">${htmlAct()}</span></div>
     <div class="campo" style="margin-top:10px"><label style="font-weight:normal;color:inherit"><input type="checkbox" ${auto ? 'checked' : ''} onchange="S.config.actualizaciones={auto:this.checked};guardar()"> Buscar actualizaciones automáticamente al abrir la app</label></div>
-    <p class="ayuda">La versión instalada descarga e instala las mejoras sola; tus datos no se tocan. La versión portable solo avisa y abre la página de descarga.</p></div>`;
+    <p class="ayuda">Con la búsqueda automática activada, Tiza avisa al abrir si hay una versión nueva. Pulsa «Descargar e instalar» para descargarla. Se instalará al cerrar o reiniciar Tiza. La edición portable abre la página de descarga.</p></div>`;
 }
 
 // ---------- Respaldo en carpeta sincronizada ----------

@@ -71,45 +71,133 @@ async function flexIA(){
  }catch(e){aviso(e.message,'error');}
 }
 
-function flexAplicar(id){
- if(ui.archivo)return;const t=porId(flexPlantillas(),id);if(!t||flexValidar(t))return aviso('Revisa el instrumento antes de aplicarlo.','error');
- ui.flexAplicacion={estado:S,t:structuredClone(t),res:t.campos.map(()=>''),min:+S.config.escalaMin,max:+S.config.escalaMax};
- const campos=t.campos.map((c,i)=>{
-   let input;
-   if(c.tipo==='texto')input=`<textarea maxlength="10000" oninput="flexRespuesta(${i},this.value)"></textarea>`;
-   else if(c.tipo==='puntaje')input=`<input type="number" min="0" max="100" step="any" oninput="flexRespuesta(${i},this.value)">`;
-   else input=`<select onchange="flexRespuesta(${i},this.value)"><option value="">Sin responder</option>${flexOpciones(c).map((o,j)=>`<option value="${j}">${esc(o.nombre)}</option>`).join('')}</select>`;
-   return `<label>${esc(c.nombre)} ${c.peso>0?'(peso '+esc(c.peso)+')':''}${input}</label>`;
- }).join('');
- abrirModal(`<h2>Valorar · ${esc(t.nombre)}</h2><p>${esc(t.descripcion||'')}</p><div class="rejilla r2"><label>Grupo<select id="flex-grupo" onchange="flexAlumnos()">${opcionesGrupos('','Seleccionar…')}</select></label><label>Estudiante<select id="flex-alumno"><option value="">Selecciona un grupo</option></select></label><label>Periodo<select id="flex-periodo">${opcionesPeriodos(periodoDeFecha(hoyISO())?.id||'','Seleccionar…')}</select></label><label>Modalidad<select id="flex-modo"><option>Heteroevaluación</option><option>Autoevaluación</option><option>Coevaluación</option></select></label><label>Fecha<input type="date" id="flex-fecha" value="${hoyISO()}"></label></div>${campos}<p id="flex-nota" class="ayuda">Nota propuesta: —</p><p class="ayuda">Guarda sin modificar las calificaciones. Si hay una nota completa, podrás enviarla después a una casilla vacía de la planilla.</p><div class="botones">${flexBoton('Cancelar','cerrarModal()')}${flexBoton('Guardar valoración','flexGuardarValoracion()','primario')}</div>`,{ancho:true});
+function flexEsBorrador(r) {
+  return !r.actividadId && (r.borrador || (r.nota == null && r.instrumento.campos.some(c=>c.peso>0)));
 }
-
-function flexAlumnos(){const grupo=document.getElementById('flex-grupo').value;document.getElementById('flex-alumno').innerHTML='<option value="">Seleccionar…</option>'+alumnosDe(grupo).map(a=>`<option value="${esc(a.id)}">${esc(nombreAlumno(a))}</option>`).join('');}
-
-function flexRespuesta(i,v){const d=ui.flexAplicacion;if(!d)return;d.res[i]=v;const n=flexNota(d.t,d.res,d.min,d.max);document.getElementById('flex-nota').textContent='Nota propuesta: '+(n==null?'—':fmtNota(n));}
-
-function flexGuardarValoracion(){
- const d=ui.flexAplicacion;if(!d||d.estado!==S||ui.archivo)return;const get=k=>document.getElementById('flex-'+k).value,grupoId=get('grupo'),alumnoId=get('alumno'),periodoId=get('periodo'),fecha=get('fecha'),modo=get('modo');
- const al=alumnosDe(grupoId).find(a=>a.id===alumnoId);if(!al||!porId(S.config.periodos,periodoId)||!fecha)return aviso('Selecciona grupo, estudiante, periodo y fecha.','error');
- if(!permitirPeriodoDocente(periodoId))return;if(!d.res.some(x=>String(x).trim()))return aviso('Registra al menos una respuesta.','error');
- for(let i=0;i<d.t.campos.length;i++){const c=d.t.campos[i],v=d.res[i];if(v===''||c.tipo==='texto')continue;if(c.tipo==='puntaje'&&(!Number.isFinite(+v)||+v<0||+v>100))return aviso('Los puntajes deben estar entre 0 y 100.','error');if(c.tipo==='opcion'&&(!Number.isInteger(+v)||!flexOpciones(c)[+v]))return aviso('Respuesta no válida.','error');}
- const n=flexNota(d.t,d.res,d.min,d.max);
- const r={id:uid(),grupoId,alumnoId,periodoId,fecha,modo,alumno:nombreAlumno(al),grupo:nombreGrupoId(grupoId),instrumento:structuredClone(d.t),res:d.res.slice(),min:d.min,max:d.max,nota:n==null?null:redondear(n)};
- S.valoracionesFlexibles=[...flexRegistros(),r];delete ui.flexAplicacion;guardar();cerrarModal();render();aviso('Valoración registrada sin modificar notas','ok');
+function flexAplicar(id, borradorId='') {
+  if (ui.archivo) return;
+  const previo=borradorId && porId(flexRegistros(),borradorId);
+  if (borradorId && (!previo || !flexEsBorrador(previo) || !permitirPeriodoDocente(previo.periodoId))) return;
+  const t=previo ? previo.instrumento : porId(flexPlantillas(),id);
+  if (!t || flexValidar(t)) return aviso('Revisa el instrumento antes de aplicarlo.','error');
+  const d=ui.flexAplicacion={estado:S,t:structuredClone(t),res:t.campos.map((_,i)=>previo?.res?.[i]??''),
+    min:+S.config.escalaMin,max:+S.config.escalaMax,previo};
+  const campos=t.campos.map((c,i)=>{
+    const v=d.res[i];
+    let input;
+    if(c.tipo==='texto')input=`<textarea maxlength="10000" oninput="flexRespuesta(${i},this.value)">${esc(v)}</textarea>`;
+    else if(c.tipo==='puntaje')input=`<input type="number" min="0" max="100" step="any" value="${esc(v)}" oninput="flexRespuesta(${i},this.value)">`;
+    else input=`<select onchange="flexRespuesta(${i},this.value)"><option value="">Sin responder</option>${flexOpciones(c).map((o,j)=>`<option value="${j}" ${String(j)===String(v)?'selected':''}>${esc(o.nombre)}</option>`).join('')}</select>`;
+    return `<label>${esc(c.nombre)} ${c.peso>0?'(peso '+esc(c.peso)+')':''}${input}</label>`;
+  }).join('');
+  const per=previo?.periodoId || periodoDeFecha(hoyISO())?.id || '';
+  abrirModal(`<h2>${previo?'Continuar borrador':'Valorar'} · ${esc(t.nombre)}</h2><p>${esc(t.descripcion||'')}</p>
+    <div class="rejilla r2">
+    <label>Grupo<select id="flex-grupo" onchange="flexAlumnos()" ${previo?'disabled':''}>${opcionesGrupos(previo?.grupoId||'','Seleccionar…')}</select></label>
+    <label>Estudiante<select id="flex-alumno" ${previo?'disabled':''}><option value="">Selecciona un grupo</option></select></label>
+    <label>Periodo<select id="flex-periodo" onchange="flexRevisar()">${opcionesPeriodos(per,'Seleccionar…')}</select></label>
+    <label>Modalidad<select id="flex-modo"><option>Heteroevaluación</option><option>Autoevaluación</option><option>Coevaluación</option></select></label>
+    <label>Fecha<input type="date" id="flex-fecha" value="${esc(previo?.fecha||hoyISO())}" onchange="flexRevisar()"></label></div>
+    ${campos}<p id="flex-nota" class="ayuda"></p>
+    <div id="flex-alerta" class="alerta" hidden><p id="flex-mensaje"></p>
+    <label><input id="flex-acepta" type="checkbox" style="width:auto"> Revisé la información y confirmo esta excepción.</label></div>
+    <p class="ayuda">La valoración se conserva por separado. El envío de una nota a la planilla requiere otra confirmación.</p>
+    <div class="botones">${flexBoton('Cancelar','cerrarModal()')}${flexBoton('Guardar borrador','flexGuardarValoracion(true)')}${flexBoton('Finalizar valoración','flexGuardarValoracion()','primario')}</div>`,{ancho:true});
+  if (previo) {
+    document.getElementById('flex-grupo').value=previo.grupoId;
+    flexAlumnos();
+    for (const [k,v] of Object.entries({alumno:previo.alumnoId,modo:previo.modo,periodo:previo.periodoId,fecha:previo.fecha}))
+      document.getElementById('flex-'+k).value=v;
+  }
+  flexRevisar();
 }
-
-function flexHistorial(){
- const tarjetas=flexRegistros().slice().reverse().map(r=>{
-   const id=esc(r.id),enviar=!ui.archivo&&r.nota!=null&&!r.actividadId?flexBoton('Enviar nota a planilla',`flexVincular('${id}')`):'',borrar=!ui.archivo&&!r.actividadId?flexBoton('Eliminar registro',`flexBorrarRegistro('${id}')`):'';
-   return `<div class="tarjeta"><b>${esc(r.instrumento.nombre)}</b><p>${esc(r.alumno)} · ${esc(r.grupo)} · ${esc(r.fecha)} · ${esc(r.modo)} · ${r.nota==null?'Sin nota':esc(r.nota)}</p>${flexBoton('Ver respuestas',`flexDetalle('${id}')`)}${enviar}${borrar}</div>`;
- }).join('');
- abrirModal(`<h2>Valoraciones guardadas</h2><p class="ayuda">Los registros conservan la plantilla y las respuestas originales. No se recalculan si editas la plantilla.</p>${tarjetas||'<p>Aún no hay registros.</p>'}<div class="botones">${flexBoton('Cerrar','cerrarModal()')}</div>`,{ancho:true});
+function flexAlumnos() {
+  const grupo=document.getElementById('flex-grupo').value;
+  document.getElementById('flex-alumno').innerHTML='<option value="">Seleccionar…</option>'+alumnosDe(grupo).map(a=>`<option value="${esc(a.id)}">${esc(nombreAlumno(a))}</option>`).join('');
+}
+function flexRespuesta(i,v) {
+  const d=ui.flexAplicacion;
+  if(!d)return;
+  d.res[i]=v;
+  flexRevisar();
+}
+function flexRevisar() {
+  const d=ui.flexAplicacion;
+  if (!d || d.estado!==S) return;
+  const n=flexNota(d.t,d.res,d.min,d.max);
+  const faltan=d.t.campos.filter((c,i)=>c.peso>0 && !String(d.res[i]??'').trim()).map(c=>c.nombre);
+  const nivel=n==null?null:desempeno(n);
+  document.getElementById('flex-nota').textContent = faltan.length
+    ? 'Falta completar · '+faltan.join(', ')
+    : n==null?'Registro cualitativo sin nota':'Nota propuesta · '+fmtNota(n)+' / '+d.max+' · '+(nivel||'Sin desempeño');
+  const p=porId(S.config.periodos,document.getElementById('flex-periodo').value);
+  const fecha=document.getElementById('flex-fecha').value, alertas=[];
+  if (p && fecha && ((p.inicio && fecha<p.inicio) || (p.fin && fecha>p.fin)))
+    alertas.push('La fecha está fuera de '+p.nombre+' ('+p.inicio+' a '+p.fin+'). Se conservarán la fecha y el periodo elegidos.');
+  const elegido=flexNivelElegido(d.t,d.res);
+  if (n!=null && nivel!==elegido && S.config.desempenos.some(x=>x.nombre===elegido))
+    alertas.push('La opción '+elegido+' corresponde a '+nivel+' en la escala vigente. Revisa la puntuación.');
+  const firma=JSON.stringify([p?.id,fecha,d.res,alertas]);
+  const acepta=document.getElementById('flex-acepta');
+  if (firma!==d.firma) acepta.checked=false;
+  d.firma=firma;
+  document.getElementById('flex-alerta').hidden=!alertas.length;
+  document.getElementById('flex-mensaje').textContent=alertas.join(' ');
+  return {n,faltan,alertas,acepta:acepta.checked};
+}
+function flexGuardarValoracion(borrador=false) {
+  const d=ui.flexAplicacion;
+  if (!d || d.estado!==S || ui.archivo) return;
+  const get=k=>document.getElementById('flex-'+k).value;
+  const grupoId=get('grupo'),alumnoId=get('alumno'),periodoId=get('periodo'),fecha=get('fecha'),modo=get('modo');
+  const al=alumnosDe(grupoId).find(a=>a.id===alumnoId);
+  if (!al || !porId(S.config.periodos,periodoId) || !fecha) return aviso('Selecciona grupo, estudiante, periodo y fecha.','error');
+  if (!permitirPeriodoDocente(periodoId)) return;
+  const prev=d.previo;
+  if (prev && (porId(flexRegistros(),prev.id)!==prev || !flexEsBorrador(prev) || !permitirPeriodoDocente(prev.periodoId) ||
+      prev.grupoId!==grupoId || prev.alumnoId!==alumnoId)) return aviso('El borrador cambió. Revisa las valoraciones.','error');
+  if (d.min!==+S.config.escalaMin || d.max!==+S.config.escalaMax) return aviso('La escala cambió. Reabre la valoración.','error');
+  if (!d.res.some(x=>String(x).trim())) return aviso('Registra al menos una respuesta.','error');
+  for (let i=0;i<d.t.campos.length;i++) {
+    const c=d.t.campos[i],v=d.res[i];
+    if(v===''||c.tipo==='texto')continue;
+    if(c.tipo==='puntaje'&&(!Number.isFinite(+v)||+v<0||+v>100))return aviso('Los puntajes deben estar entre 0 y 100.','error');
+    if(c.tipo==='opcion'&&(!Number.isInteger(+v)||!flexOpciones(c)[+v]))return aviso('Respuesta no válida.','error');
+  }
+  const {n,faltan,alertas,acepta}=flexRevisar();
+  if (!borrador && faltan.length) return aviso('Faltan criterios con peso. Completa las respuestas o guarda un borrador.','error');
+  if (!borrador && alertas.length && !acepta) return aviso(alertas.join(' ')+' Marca la casilla para confirmar.','error');
+  const r={id:prev?.id||uid(),grupoId,alumnoId,periodoId,fecha,modo,alumno:nombreAlumno(al),grupo:nombreGrupoId(grupoId),
+    instrumento:structuredClone(d.t),res:d.res.slice(),min:d.min,max:d.max,borrador,
+    nota:borrador||n==null?null:redondear(n),excepciones:borrador?[]:alertas};
+  S.valoracionesFlexibles=prev?flexRegistros().map(x=>x===prev?r:x):[...flexRegistros(),r];
+  delete ui.flexAplicacion;
+  guardar();cerrarModal();render();aviso(borrador?'Borrador guardado. Continúa desde Valoraciones guardadas.':'Valoración registrada sin modificar notas','ok');
+}
+function flexSinDestino(r) {
+  return !!r.actividadId && !buscarActividad(r.actividadId);
+}
+function flexHistorial() {
+  const tarjetas=flexRegistros().slice().reverse().map(r=>{
+    const id=esc(r.id),borrador=flexEsBorrador(r),per=porId(S.config.periodos,r.periodoId);
+    const editable=!ui.archivo && !periodoCerradoDocente(r.periodoId);
+    const perdida=flexSinDestino(r),act=r.actividadId && buscarActividad(r.actividadId);
+    const enviar=editable && per && !borrador && r.nota!=null && (!r.actividadId || perdida)
+      ? flexBoton(perdida?'Volver a vincular':'Enviar nota a planilla',`flexVincular('${id}')`):'';
+    const borrar=editable&&!r.actividadId?flexBoton('Eliminar registro',`flexBorrarRegistro('${id}')`):'';
+    const continuar=editable&&borrador?flexBoton('Continuar borrador',`flexAplicar('', '${id}')`,'primario'):'';
+    const destino=perdida?'Actividad eliminada · Puedes volver a vincular la nota a una casilla vacía.':act?'Destino · '+act.nombre:'';
+    return `<div class="tarjeta"><b>${esc(r.instrumento.nombre)}</b><p>${esc(r.alumno)} · ${esc(r.grupo)} · ${esc(per?.nombre||'Periodo no disponible')} · ${esc(r.fecha)} · ${esc(r.modo)} · ${borrador?'Borrador':r.nota==null?'Sin nota':esc(r.nota)}</p>
+      ${destino?'<p class="ayuda">'+esc(destino)+'</p>':''}
+      ${flexBoton('Ver respuestas',`flexDetalle('${id}')`)}${continuar}${enviar}${borrar}</div>`;
+  }).join('');
+  abrirModal(`<h2>Valoraciones guardadas</h2><p class="ayuda">Las valoraciones finalizadas conservan la plantilla y las respuestas originales.</p>${tarjetas||'<p>Aún no hay registros.</p>'}<div class="botones">${flexBoton('Cerrar','cerrarModal()')}</div>`,{ancho:true});
 }
 
 function flexDetalle(id){
  const r=porId(flexRegistros(),id);if(!r)return;
  const campos=r.instrumento.campos.map((c,i)=>{const valor=c.tipo==='opcion'&&r.res[i]!==''?flexOpciones(c)[+r.res[i]]?.nombre:r.res[i];return `<div class="tarjeta"><b>${esc(c.nombre)}</b><p style="white-space:pre-wrap">${esc(valor)||'—'}</p></div>`;}).join('');
- abrirModal(`<h2>${esc(r.instrumento.nombre)}</h2><p>${esc(r.alumno)} · ${esc(r.fecha)} · ${esc(r.modo)}</p>${campos}<p>Nota registrada: ${r.nota==null?'Sin nota':esc(r.nota)}</p><div class="botones">${flexBoton('Volver','flexHistorial()')}</div>`,{ancho:true});
+ abrirModal(`<h2>${esc(r.instrumento.nombre)}</h2><p>${esc(r.alumno)} · ${esc(r.fecha)} · ${esc(r.modo)}</p>${campos}${(r.excepciones||[]).map(m=>'<p class="ayuda">'+esc(m)+'</p>').join('')}<p>Nota registrada: ${r.nota==null?'Sin nota':esc(r.nota)}</p><div class="botones">${flexBoton('Volver','flexHistorial()')}</div>`,{ancho:true});
 }
 
 async function flexBorrarRegistro(id){
@@ -122,7 +210,7 @@ async function flexBorrarRegistro(id){
 function flexActividades(r){return S.planillas.filter(p=>p.grupoId===r.grupoId&&p.periodoId===r.periodoId).flatMap(p=>p.criterios.flatMap(c=>c.actividades.filter(a=>!a.rubricaId&&nota(a.id,r.alumnoId)==null).map(a=>({id:a.id,nombre:nombreArea(p.areaId)+' · '+a.nombre}))));}
 
 function flexVincular(id){
- const r=porId(flexRegistros(),id);if(!r||ui.archivo||r.nota==null||r.actividadId||!permitirPeriodoDocente(r.periodoId))return;
+ const r=porId(flexRegistros(),id);if(!r||ui.archivo||r.nota==null||r.borrador||(r.actividadId&&!flexSinDestino(r))||!porId(S.config.periodos,r.periodoId)||!permitirPeriodoDocente(r.periodoId))return;
  const acts=flexActividades(r);if(!acts.length)return aviso('No hay actividades de nota directa con casilla vacía en ese grupo y periodo.','error');
  const opciones=acts.map(a=>`<option value="${esc(a.id)}">${esc(a.nombre)}</option>`).join('');
  abrirModal(`<h2>Enviar nota a planilla</h2><p>${esc(r.alumno)} · ${esc(r.nota)}. No se reemplazan notas existentes.</p><label>Actividad<select id="flex-act"><option value="">Seleccionar…</option>${opciones}</select></label><div class="botones">${flexBoton('Cancelar','flexHistorial()')}${flexBoton('Confirmar nota',`flexEnviar('${esc(id)}')`,'primario')}</div>`);
@@ -130,9 +218,13 @@ function flexVincular(id){
 
 async function flexEnviar(id){
  const r=porId(flexRegistros(),id),estado=S,act=document.getElementById('flex-act')?.value;
- const valido=()=>r&&!ui.archivo&&!r.actividadId&&r.nota!=null&&r.min===+S.config.escalaMin&&r.max===+S.config.escalaMax&&alumnosDe(r.grupoId).some(a=>a.id===r.alumnoId)&&!periodoCerradoDocente(r.periodoId)&&flexActividades(r).some(a=>a.id===act);
+ const selector=document.getElementById('flex-act'), anterior=r?.actividadId;
+ const valido=()=>r && porId(flexRegistros(),id)===r && selector && document.getElementById('flex-act')===selector &&
+   selector.value===act && !ui.archivo && !r.borrador && r.actividadId===anterior &&
+   (!anterior || flexSinDestino(r)) && porId(S.config.periodos,r.periodoId) && r.nota!=null&&r.min===+S.config.escalaMin&&r.max===+S.config.escalaMax&&alumnosDe(r.grupoId).some(a=>a.id===r.alumnoId)&&!periodoCerradoDocente(r.periodoId)&&flexActividades(r).some(a=>a.id===act);
  if(!valido())return aviso('Actividad, periodo o escala no compatible.','error');
  if(!await respaldarAntesDeCambiar()||S!==estado||!valido())return;
+ if (anterior) (r.vinculosAnteriores||=[]).push({actividadId:anterior,fecha:new Date().toISOString()});
  origenNotas('instrumento-flexible');registrarNota(act,r.alumnoId,r.nota);r.actividadId=act;guardar();cerrarModal();render();aviso('Nota aplicada a una casilla vacía','ok');
 }
 

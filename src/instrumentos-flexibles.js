@@ -552,4 +552,34 @@ function flexOpciones(c){return String(c.opciones||'').split(/\r?\n/).filter(x=>
 
 function flexValidar(t){if(!String(t.nombre||'').trim()||!Array.isArray(t.campos)||!t.campos.length||t.campos.length>100)return 'Indica un nombre y entre 1 y 100 campos.';for(const c of t.campos){if(!String(c.nombre||'').trim()||!['texto','opcion','puntaje'].includes(c.tipo)||!Number.isFinite(c.peso)||c.peso<0||c.peso>1000)return 'Revisa nombres, tipos y pesos (0 a 1000).';if(c.tipo==='texto'&&c.peso!==0)return 'Los campos de texto no tienen peso. Añade un puntaje manual si necesitas calificarlos.';if(c.tipo==='opcion'){const o=flexOpciones(c);if(o.length<2||o.length>30||o.some(x=>!x.nombre||!Number.isFinite(x.valor)||x.valor<0||x.valor>100)||new Set(o.map(x=>x.nombre)).size!==o.length)return 'Cada opción debe tener un nombre único y un valor entre 0 y 100 (Nombre | valor).';}}return '';}
 
-function flexNota(t,res,min,max){if(flexValidar(t)||!Number.isFinite(min)||!Number.isFinite(max)||max<=min)return null;let suma=0,pesos=0;for(let i=0;i<t.campos.length;i++){const c=t.campos[i];if(c.peso===0)continue;const r=res[i];if(r===''||r==null)return null;const n=c.tipo==='opcion'?flexOpciones(c)[Number(r)]?.valor:Number(r);if(!Number.isFinite(n)||n<0||n>100)return null;suma+=n*c.peso;pesos+=c.peso;}return pesos?min+(max-min)*suma/(100*pesos):null;}
+// Solo la plantilla holística original vincula sus cuatro niveles a los rangos
+// institucionales. Las opciones y los pesos personalizados conservan su fórmula.
+function flexNivelElegido(t,res) {
+  const activos = t.campos.filter(c=>c.peso>0);
+  if (activos.length !== 1 || activos[0].tipo !== 'opcion') return null;
+  const indice = res[t.campos.indexOf(activos[0])];
+  if (indice == null || indice === '') return null;
+  return flexOpciones(activos[0])[Number(indice)]?.nombre || null;
+}
+function flexNota(t,res,min,max) {
+  if (flexValidar(t) || !Number.isFinite(min) || !Number.isFinite(max) || max<=min) return null;
+  let suma=0,pesos=0;
+  for (let i=0;i<t.campos.length;i++) {
+    const c=t.campos[i];
+    if (c.peso===0) continue;
+    const r=res[i];
+    if (r==null || String(r).trim()==='') return null;
+    const n=c.tipo==='opcion'?flexOpciones(c)[Number(r)]?.valor:Number(r);
+    if (!Number.isFinite(n) || n<0 || n>100) return null;
+    suma+=n*c.peso; pesos+=c.peso;
+  }
+  if (!pesos) return null;
+  const valor = min+(max-min)*suma/(100*pesos);
+  const c = t.campos[0], plantilla = FLEX_PRESETS[0].campos[0];
+  if (typeof S === 'undefined' || !S || min !== +S.config.escalaMin || max !== +S.config.escalaMax ||
+      c.peso<=0 || c.nombre!==plantilla.nombre || c.opciones!==plantilla.opciones) return valor;
+  const elegido = flexNivelElegido(t,res);
+  const nivel = (S.config.desempenos || []).find(d=>d.nombre===elegido);
+  if (!nivel || desempeno(valor)===elegido || !(+nivel.desde>=min && +nivel.hasta<=max && +nivel.desde<=+nivel.hasta)) return valor;
+  return Math.max(+nivel.desde,Math.min(+nivel.hasta,valor));
+}

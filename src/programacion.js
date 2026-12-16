@@ -92,8 +92,53 @@ const INSTRUMENTOS_INICIALES = {
       indicadores: ['Puntualidad y asistencia', 'Responsabilidad con tareas y materiales', 'Participación e interés', 'Respeto y convivencia', 'Trabajo autónomo'] },
   ],
 };
+// La configuración inicial se abre después de crear el banco. Solo se actualizan
+// niveles prediseñados intactos y sin uso. Las demás plantillas se adaptan en copia.
+function nivelesPlantillaActual(r) {
+  return tipoInstrumento(r) === 'escala' ? nivelesFrecuencia() : nivelesDesempeno();
+}
+function requiereAdaptarEscala(r) {
+  if (tipoInstrumento(r) === 'cotejo' || !r.niveles?.length) return false;
+  return !nivelesEnEscala(r) || Math.max(...r.niveles.map(n => n.valor)) < +S.config.notaAprobacion ||
+    (r.predeterminado && !S.historialInstrumentos?.[r.id]?.length &&
+      r.niveles.some((n,i) => tipoInstrumento(r) === 'rubrica' &&
+        S.config.desempenos.some(d=>d.nombre===n.nombre) && desempeno(n.valor)!==n.nombre));
+}
+function sincronizarBancoEscala() {
+  if (ui.archivo || !S.config.desempenos?.length) return;
+  const usados = new Set(S.planillas.flatMap(p => p.criterios.flatMap(c => c.actividades.map(a => a.rubricaId))));
+  for (const r of S.rubricas) {
+    if (!r.predeterminado || usados.has(r.id) || tipoInstrumento(r) === 'cotejo' ||
+        S.historialInstrumentos?.[r.id]?.length || !INSTRUMENTOS_INICIALES.items.some(x => x.id === r.id && x.tipo === r.tipo)) continue;
+    const niveles = nivelesPlantillaActual(r);
+    if (r.niveles?.length !== niveles.length || !niveles.every((n,i) => r.niveles[i].nombre === n.nombre)) continue;
+    const intacta = Object.values(ESCALAS).some(e => e.desempenos.length === r.niveles.length && e.desempenos.slice().reverse().every((d,i) => {
+      const f = 10 ** e.decimales;
+      return r.niveles[i].valor === (i === 0 ? d[2] : Math.round((d[1]+d[2])*f/2)/f);
+    }));
+    if (intacta && niveles.every(n=>n.valor >= S.config.escalaMin && n.valor <= S.config.escalaMax) &&
+        niveles[0]?.valor === +S.config.escalaMax) r.niveles = niveles;
+  }
+}
+function adaptarInstrumentoEscala(id) {
+  const r = porId(S.rubricas,id);
+  if (!r || ui.archivo || tipoInstrumento(r) === 'cotejo') return;
+  editarRubrica(id,null,true);
+  const nuevos = nivelesPlantillaActual(r);
+  const valores = r.niveles.map(n=>n.valor);
+  const min = Math.min(...valores), max = Math.max(...valores);
+  rubricaEnEdicion.niveles = r.niveles.map(n=>{
+    const igual = nuevos.find(x=>x.nombre===n.nombre);
+    if (igual) return {...igual};
+    const valor = max === min ? +S.config.escalaMin : redondear(+S.config.escalaMin +
+      (n.valor-min)*(S.config.escalaMax-S.config.escalaMin)/(max-min));
+    return {...n,valor};
+  });
+  dibujarEditorRubrica();
+  aviso('Revisa los niveles antes de guardar la copia. Las actividades anteriores conservan su instrumento.');
+}
 function sembrarInstrumentos() {
-  if ((S.instrumentosSemilla || 0) >= INSTRUMENTOS_INICIALES.version) return;
+  if ((S.instrumentosSemilla || 0) >= INSTRUMENTOS_INICIALES.version) return sincronizarBancoEscala();
   const existentes = new Set(S.rubricas.map((r) => r.id));
   const eliminados = new Set(S.instrumentosEliminados || []);
   for (const t of INSTRUMENTOS_INICIALES.items) {
@@ -176,8 +221,8 @@ function registrarValoracion(actId,al,r,sel,valor,usarSeleccion = true) {
     historial.push(detalleInstrumento(anterior,previo,nota(actId,al),''));
   }
   historial.push(detalleInstrumento(r,sel,valor,new Date().toISOString()));
-  registrarNota(actId, al, valor, { desdeInstrumento: true });
   notas[al] = {...(usarSeleccion ? sel : {}), _historial:historial};
+  registrarNota(actId, al, valor, { desdeInstrumento: true });
 }
 function buscarActividad(actId) {
   for (const pl of S.planillas) for (const c of pl.criterios) for (const a of c.actividades) if (a.id === actId) return a;
@@ -443,6 +488,9 @@ function calificarConRubrica(actId, alumnoId) {
   const a = buscarActividad(actId);
   const r = porId(S.rubricas, a.rubricaId);
   if (!r) return aviso('El instrumento de esta actividad ya no existe', 'error');
+  if (requiereAdaptarEscala(r) && r.predeterminado) {
+    return aviso('Revisa la escala en el banco de instrumentos. Crea una copia adaptada y asígnala a la actividad antes de calificar.', 'error');
+  }
   seleccionRubrica = { ...(S.notasRubrica[actId]?.[alumnoId] || {}) };
   delete seleccionRubrica._historial;
   const al = porId(S.alumnos, alumnoId);
@@ -470,12 +518,12 @@ function guardarNotaRubrica(actId, alumnoId, borrar = false) {
   if(!permitirActividadDocente(actId))return;
   const r = porId(S.rubricas, buscarActividad(actId).rubricaId);
   S.notasRubrica[actId] ||= {};
-  origenNotas('rubrica');
-  if (borrar) registrarNota(actId, alumnoId, null);
+  if (borrar) { origenNotas('rubrica'); registrarNota(actId, alumnoId, null); }
   else {
     const n = notaDesdeRubrica(r, seleccionRubrica);
     if (n == null) return aviso(tipoInstrumento(r) === 'cotejo' ? 'Marca Sí o No en cada indicador' : 'Selecciona un nivel en cada criterio', 'error');
     if (!nivelesEnEscala(r)) return avisoEscalaInstrumento();
+    origenNotas('rubrica');
     registrarValoracion(actId,alumnoId,r,seleccionRubrica,redondear(n));
   }
   guardar(); cerrarModal(); render();

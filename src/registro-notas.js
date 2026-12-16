@@ -5,7 +5,7 @@
 
 // El registro vive en un archivo aparte (registro-notas.jsonl, ver almacen.js): aquí se guarda una copia en memoria
 // para mostrarlo y los cambios nuevos se envían al guardar.
-const REG = { notas: null, recup: null, info: {}, origen: '', cache: [], pend: [] };
+const REG = { notas: null, recup: null, info: {}, origen: '', origenUsado: false, celdas: new Map(), cache: [], pend: [] };
 const REGISTRO_MEMORIA = 200000;
 async function cargarRegistroNotas() {
   REG.cache = Array.isArray(S.registroNotas) ? S.registroNotas.slice() : await api.registroLeer().catch(() => []);
@@ -24,12 +24,24 @@ async function externalizarRegistro() {
 async function enviarRegistroPendiente() {
   if (!REG.pend.length) return;
   const lote = REG.pend.splice(0);
-  try { await api.registroAgregar(lote); } catch (e) { REG.pend.unshift(...lote); throw e; }
+  try { await api.registroAgregar(lote); } catch (e) { REG.pend = lote.concat(REG.pend); throw e; }
 }
 const ORIGENES_REG = { computador: '💻 Computador', celular: '📱 Celular', importacion: '📥 Importación', rubrica: '📋 Rúbrica', 'instrumento-flexible': '📋 Instrumento flexible', retro: '✍️ Retroalimentación', lote: '👥 Nota por lote', restaurada: '↩️ Restaurada', papelera: '🗑️ Papelera' };
 
 // Lo llaman las funciones que cambian notas desde un lugar especial (celular, importación…)
-function origenNotas(o) { REG.origen = o; }
+function origenNotas(o) { REG.origen = o; REG.origenUsado = false; }
+// Cada operación conserva su propio origen aunque varias lleguen en los 400 ms del autoguardado.
+function registrarOrigenCelda(act, al, antes, despues) {
+  if (estadoActual() !== S || !REG.notas) return;
+  REG.origenUsado = true;
+  if (antes === despues) return;
+  const porAlumno = REG.celdas.get(act) || new Map();
+  const cambios = porAlumno.get(al) || [];
+  cambios.push({ act, al, antes, despues, origen: REG.origen || 'computador', fecha: new Date().toISOString(),
+    indice: (S.notasRubrica?.[act]?.[al]?._historial?.length || 0) - 1 });
+  porAlumno.set(al, cambios);
+  REG.celdas.set(act, porAlumno);
+}
 function copiaNotas(n) { const c = {}; for (const k in n || {}) c[k] = { ...n[k] }; return c; }
 function copiaRecup(r) { const c = {}; for (const k in r || {}) { c[k] = {}; for (const a in r[k]) c[k][a] = r[k][a]?.nota; } return c; }
 function infoActividades(E) {
@@ -52,29 +64,35 @@ function indicesValoracion(E) {
 // Toma la foto inicial (al abrir, al restaurar un respaldo o al iniciar un año) sin registrar nada
 function reiniciarRegistroNotas() {
   const E = estadoActual();
+  REG.celdas.clear(); REG.origenUsado = false;
   REG.valoraciones = indicesValoracion(E);
   REG.notas = copiaNotas(E.notas); REG.recup = copiaRecup(E.recuperaciones); REG.info = infoActividades(E); REG.origen = '';
 }
 function registrarCambiosNotas() {
   const E = estadoActual();
   if (!E || !REG.notas) return 0;
-  const origen = REG.origen || 'computador';
-  REG.origen = '';
+  const origen = !REG.origenUsado && REG.origen || 'computador';
   const fecha = new Date().toISOString();
   const info = infoActividades(E);
   const nuevos = [];
   const anotar = (act, al, antes, despues, extra = {}) => {
     const i = info[act] || REG.info[act] || {};
-    const indice = REG.valoraciones?.[act]?.[al] ?? -1;
-    nuevos.push({ ...(antes != null && !extra.tipo ? { valoracionAntes: indice } : {}), f: fecha, act, al, antes: antes ?? null, despues: despues ?? null, o: origen, g: i.g || extra.g || '', ar: i.ar || extra.ar || '', p: i.p || extra.p || '', n: extra.n || i.n || '', c: i.c || '', ...(extra.tipo ? { tipo: extra.tipo } : {}) });
+    const indice = extra.indice ?? REG.valoraciones?.[act]?.[al] ?? -1;
+    nuevos.push({ ...(antes != null && !extra.tipo ? { valoracionAntes: indice } : {}), f: extra.fecha || fecha, act, al, antes: antes ?? null, despues: despues ?? null, o: extra.origen || origen, g: i.g || extra.g || '', ar: i.ar || extra.ar || '', p: i.p || extra.p || '', n: extra.n || i.n || '', c: i.c || '', ...(extra.tipo ? { tipo: extra.tipo } : {}) });
   };
   const ahora = E.notas || {};
-  for (const act of new Set([...Object.keys(REG.notas), ...Object.keys(ahora)])) {
-    const a = REG.notas[act] || {}, b = ahora[act] || {};
-    if (a === b) continue;
-    for (const al of new Set([...Object.keys(a), ...Object.keys(b)])) {
+  // Una nota nueva puede haberse borrado antes de guardar y faltar en ambas fotos.
+  for (const act of new Set([...Object.keys(REG.notas), ...Object.keys(ahora), ...REG.celdas.keys()])) {
+    const a = REG.notas[act] || {}, b = ahora[act] || {}, cambios = REG.celdas.get(act);
+    if (a === b && !cambios) continue;
+    for (const al of new Set([...Object.keys(a), ...Object.keys(b), ...(cambios ? cambios.keys() : [])])) {
       const x = a[al] === '' ? undefined : a[al], y = b[al] === '' ? undefined : b[al];
-      if (x !== y && !(x == null && y == null)) anotar(act, al, x, y);
+      const pasos = cambios?.get(al);
+      if (pasos && pasos[0].antes === (x ?? null) && pasos.at(-1).despues === (y ?? null)) {
+        for (const [i, paso] of pasos.entries()) {
+          anotar(act, al, paso.antes, paso.despues, { ...paso, indice:i ? pasos[i-1].indice : undefined });
+        }
+      } else if (x !== y && !(x == null && y == null)) anotar(act, al, x, y);
     }
   }
   const recup = copiaRecup(E.recuperaciones);
@@ -84,13 +102,21 @@ function registrarCambiosNotas() {
       if (a[al] !== b[al]) { const [g, ar, p] = k.split('|'); anotar('rec:' + k, al, a[al], b[al], { g, ar, p, n: p === 'anual' ? 'Recuperación final del año' : 'Recuperación del periodo', tipo: 'recuperacion' }); }
     }
   }
-  REG.valoraciones = indicesValoracion(E);
-  REG.notas = copiaNotas(ahora); REG.recup = recup; REG.info = info;
+  const valoraciones = indicesValoracion(E), notas = copiaNotas(ahora);
   if (nuevos.length) {
-    REG.pend.push(...nuevos);
-    REG.cache.push(...nuevos);
+    // Evita expandir el lote como argumentos y no avanza la foto si algo falla.
+    const inicio = REG.pend.length, memoria = REG.cache.length;
+    try {
+      for (let i = 0; i < nuevos.length; i += 4096) {
+        const parte = nuevos.slice(i, i + 4096);
+        REG.pend.push(...parte);
+        REG.cache.push(...parte);
+      }
+    } catch (e) { REG.pend.length = inicio; REG.cache.length = memoria; throw e; }
     if (REG.cache.length > REGISTRO_MEMORIA) REG.cache.splice(0, REG.cache.length - REGISTRO_MEMORIA);
   }
+  REG.valoraciones = valoraciones; REG.notas = notas; REG.recup = recup; REG.info = info;
+  REG.origen = ''; REG.origenUsado = false; REG.celdas.clear();
   return nuevos.length;
 }
 
@@ -144,29 +170,41 @@ function restaurarNotaRegistro(actId, alumnoId, valor, indice) {
     const r = porId(S.rubricas, buscarActividad(actId)?.rubricaId);
     const historial = S.notasRubrica[actId]?.[alumnoId]?._historial || [];
     const sel = seleccionParaRestaurar(r, valor, historial, indice);
+    origenNotas('restaurada');
     if (sel) registrarValoracion(actId, alumnoId, r, sel, valor);
     else {
       registrarNota(actId, alumnoId, valor);
       if (r) avisoCriterios = ' Se recuperó solo la cifra. Revisa los criterios antes de volver a calificar.';
     }
   }
-  origenNotas('restaurada');
+  if (actId.startsWith('rec:')) origenNotas('restaurada');
   guardar(); cerrarModal(); render();
   aviso(`Nota restaurada: ${fmtNota(valor)}${avisoCriterios}`, 'ok');
 }
 
 // Pestaña "Registro de cambios" en Evaluación y notas
+function filtrarRegistroNotas(c, f) {
+  return registro().filter(r => {
+    if ((c.grupoId && c.grupoId !== r.g) || (c.areaId && c.areaId !== r.ar) ||
+        (c.periodoId && c.periodoId !== r.p) || (f.alumnoId && f.alumnoId !== r.al) ||
+        (f.origen && f.origen !== r.o)) return false;
+    if (!f.desde && !f.hasta) return true;
+    const dia = isoLocal(new Date(r.f));
+    return (!f.desde || dia >= f.desde) && (!f.hasta || dia <= f.hasta);
+  }).reverse();
+}
 function vistaRegistroNotas(c) {
   const f = (ui.regF ||= { alumnoId: '', desde: '', hasta: '', origen: '' });
-  const lista = registro().filter((r) => (!c.grupoId || r.g === c.grupoId) && (!c.areaId || r.ar === c.areaId) && (!c.periodoId || r.p === c.periodoId)
-    && (!f.alumnoId || r.al === f.alumnoId) && (!f.origen || r.o === f.origen) && (!f.desde || r.f.slice(0, 10) >= f.desde) && (!f.hasta || r.f.slice(0, 10) <= f.hasta)).reverse();
+  if (f.alumnoId && !alumnosDe(c.grupoId).some(a => a.id === f.alumnoId)) f.alumnoId = '';
+  const lista = filtrarRegistroNotas(c,f);
   const visibles = lista.slice(0, 500);
   return `<div class="filtros tarjeta">
       <div><label>Estudiante</label><select onchange="ui.regF.alumnoId=this.value;render()"><option value="">Todos</option>${alumnosDe(c.grupoId).map((a) => `<option value="${a.id}" ${f.alumnoId === a.id ? 'selected' : ''}>${esc(nombreAlumno(a))}</option>`).join('')}</select></div>
       <div><label>Desde</label><input type="date" value="${esc(f.desde)}" onchange="ui.regF.desde=this.value;render()"></div>
       <div><label>Hasta</label><input type="date" value="${esc(f.hasta)}" onchange="ui.regF.hasta=this.value;render()"></div>
       <div><label>Origen</label><select onchange="ui.regF.origen=this.value;render()"><option value="">Todos</option>${Object.entries(ORIGENES_REG).map(([k, t]) => `<option value="${k}" ${f.origen === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div style="align-self:end"><button class="btn" onclick="exportarRegistroNotas()">⬇️ Excel</button></div>
+      <div style="align-self:end"><button class="btn" onclick="exportarRegistroNotas()">⬇️ Excel · ${lista.length} filas</button>
+        ${c.grupoId ? '<button class="btn" onclick="exportarGrupoRegistro()">Todo el grupo…</button>' : ''}</div>
     </div>
     <div class="tarjeta">${visibles.length ? `<table class="tabla"><thead><tr><th>Fecha del cambio</th><th>Estudiante</th><th>Actividad</th><th>Fecha de entrega</th><th class="num">Antes</th><th class="num">Después</th><th>Desde</th><th></th></tr></thead><tbody>
       ${visibles.map((r) => { const a = porId(S.alumnos, r.al); return `<tr><td style="white-space:nowrap">${esc(fechaHoraReg(r.f))}</td><td>${esc(a ? nombreAlumno(a) : '(estudiante retirado)')}</td>
@@ -176,10 +214,17 @@ function vistaRegistroNotas(c) {
       : '<div class="vacio">No hay cambios de notas con estos filtros.</div>'}
     <p class="ayuda">Cada vez que una nota se pone, se cambia o se borra (en el computador, desde el celular, al importar, con rúbrica o al eliminar una actividad) queda aquí. Clic derecho sobre una nota de la planilla muestra su historial y permite volver a un valor anterior. El registro de cada año queda en Años anteriores.</p></div>`;
 }
-function exportarRegistroNotas() {
-  const c = ui.cal;
+async function exportarGrupoRegistro() {
+  const estado = S, grupoId = ui.cal.grupoId;
+  if (!grupoId) return;
+  const lista = filtrarRegistroNotas({grupoId},{});
+  if (await confirmar(`¿Exportar las ${lista.length} filas de ${nombreGrupoId(grupoId)} de todas las áreas y periodos, sin aplicar los filtros?`, {boton:'Exportar grupo',peligro:false}) && S === estado && ui.cal?.grupoId === grupoId) {
+    exportarRegistroNotas(lista, {grupoId});
+  }
+}
+function exportarRegistroNotas(lista = filtrarRegistroNotas(ui.cal,ui.regF || {}), c = ui.cal) {
   const filas = [['Fecha del cambio', 'Hora', 'Estudiante', 'Grupo', 'Área', 'Periodo', 'Componente', 'Actividad', 'Nota anterior', 'Nota nueva', 'Desde', 'Fecha de entrega']];
-  for (const r of registro().filter((x) => (!c.grupoId || x.g === c.grupoId) && (!c.areaId || x.ar === c.areaId))) {
+  for (const r of lista) {
     const a = porId(S.alumnos, r.al), d = new Date(r.f);
     filas.push([d.toLocaleDateString('es-CO'), d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), a ? nombreAlumno(a) : '', nombreGrupoId(r.g), nombreArea(r.ar), r.p === 'anual' ? 'Año' : nombrePeriodo(r.p), r.c || '', r.n || '', textoNotaReg(r.antes), textoNotaReg(r.despues), (ORIGENES_REG[r.o] || r.o).replace(/^\S+\s/, ''), fechaDeEntrega(r.act, r.al)]);
   }

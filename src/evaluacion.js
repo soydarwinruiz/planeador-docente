@@ -176,6 +176,7 @@ function obtenerPlanilla(grupoId, areaId, periodoId) {
 // Las fechas de entrega solo cambian cuando el docente registra la entrega.
 function registrarNota(actId, alumnoId, valor, { desdeInstrumento = false } = {}) {
   if(!permitirActividadDocente(actId))return false;
+  const previa = nota(actId, alumnoId);
   // Una nota directa, importada o borrada no debe heredar criterios de otra valoración.
   const anterior = S.notasRubrica?.[actId]?.[alumnoId];
   if (anterior && !desdeInstrumento) {
@@ -191,6 +192,7 @@ function registrarNota(actId, alumnoId, valor, { desdeInstrumento = false } = {}
   } else {
     (S.notas[actId] ||= {})[alumnoId] = valor;
   }
+  registrarOrigenCelda(actId, alumnoId, previa, nota(actId, alumnoId));
 }
 function nota(actId, alumnoId) { const v = S.notas[actId]?.[alumnoId]; return v === '' || v == null ? null : +v; }
 function promedioCriterio(crit, alumnoId) {
@@ -394,8 +396,8 @@ function ponerNota(actId, alumnoId, input) {
     let v = +txt;
     if (v < +S.config.escalaMin || v > +S.config.escalaMax) {
       aviso(`La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}`, 'error');
-      v = Math.min(+S.config.escalaMax, Math.max(+S.config.escalaMin, v));
-      input.value = v;
+      input.value = anterior ?? '';
+      return;
     }
     valor = v;
   }
@@ -466,6 +468,11 @@ async function eliminarCriterio(plId, crId) {
   const conNotas = cr.actividades.map((a) => [a, calificacionesDe(a.id)]).filter(([, n]) => n);
   if (conNotas.length) return avisoNoEliminar(`No se puede eliminar el componente "${cr.nombre}"`, conNotas);
   if (!(await confirmar(`¿Eliminar el componente "${cr.nombre}" y sus ${cr.actividades.length} actividad(es) (sin notas)?`))) return;
+  if (porId(S.planillas, plId) !== pl || porId(pl.criterios, crId) !== cr ||
+      ui.archivo || !permitirPlanillaDocente(plId) || cr.actividades.some(a => calificacionesDe(a.id))) {
+    cancelarPapelera();
+    return aviso('El componente cambió o recibió calificaciones. Se conservó completo.', 'error');
+  }
   cr.actividades.forEach((a) => { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; });
   pl.criterios = pl.criterios.filter((x) => x.id !== crId);
   guardar(); render();
@@ -512,6 +519,12 @@ async function eliminarActividad(plId, crId, actId) {
   const n = calificacionesDe(actId);
   if (n) return avisoNoEliminar(`No se puede eliminar "${a.nombre}"`, [[a, n]]);
   if (!(await confirmar(`¿Eliminar la actividad "${a.nombre}"? (no tiene notas)`))) return;
+  const actual = porId(S.planillas, plId);
+  if (!actual || porId(actual.criterios, crId) !== cr || porId(cr.actividades, actId) !== a ||
+      ui.archivo || !permitirPlanillaDocente(plId) || calificacionesDe(actId)) {
+    cancelarPapelera();
+    return aviso('La actividad cambió o recibió calificaciones. Se conservó completa.', 'error');
+  }
   cr.actividades = cr.actividades.filter((a) => a.id !== actId);
   borrarEntregasActividad(actId); delete S.notas[actId]; delete S.notasRubrica[actId];
   guardar(); render();

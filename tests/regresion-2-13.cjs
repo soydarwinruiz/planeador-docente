@@ -1,0 +1,432 @@
+'use strict';
+// Ejecutar con Node 22.13 o posterior en la raíz del proyecto Tiza. No usa el perfil del docente.
+// Se cargan los scripts reales del renderer de Tiza. DOM, IPC, reloj de guardado
+// y los servicios externos están simulados. Las pruebas expresan el resultado deseable.
+process.env.TZ='America/Bogota';
+const {test}=require('node:test'), assert=require('node:assert/strict');
+const fs=require('node:fs'), vm=require('node:vm');
+const scripts=[...fs.readFileSync('src/index.html','utf8').matchAll(/<script src="([^"]+)"/g)].map(m=>
+  new vm.Script(fs.readFileSync('src/'+m[1],'utf8'),{filename:m[1]}));
+function nodo(){
+  const tokens=new Set();
+  return {value:'',textContent:'',innerHTML:'',dataset:{},style:{},setAttribute(){},append(){},appendChild(){},remove(){},querySelector(){return null},
+    querySelectorAll(){return []},closest(){return null},contains(){return false},addEventListener(){},focus(){},
+    classList:{add(k){tokens.add(k)},remove(k){tokens.delete(k)},contains(k){return tokens.has(k)},toggle(k,v){if(v)tokens.add(k);else tokens.delete(k)}}};
+}
+function entorno(){
+  const nodos={}, el=id=>nodos[id]??=nodo(), teclas=[], vacio=()=>{};
+  const doc={...nodo(),body:nodo(),activeElement:null,documentElement:nodo(),getElementById:el,createElement:nodo,
+    addEventListener(k,f){if(k==='keydown')teclas.push(f)}};
+  el('modal-fondo').classList.add('oculto');
+  const llamadas={cancelar:0,confirmar:0,avisos:[]};
+  const api=new Proxy({
+    guardarExcel:async o=>{llamadas.excel=o.filas;return {ok:true}},
+    respaldoPrevio:async()=>true,guardar:async()=>true,guardarClaves:async()=>true,registroAgregar:async()=>true,
+    aniosLeer:async()=>({config:{anio:2024}}),importarRespaldo:async()=>({ok:true,vista:{anio:2024}}),
+    cancelarRestauracion:async()=>{llamadas.cancelar++},confirmarRestauracion:async()=>{llamadas.confirmar++}
+  },{get:(obj,k)=>k in obj?obj[k]:String(k).startsWith('al')?vacio:undefined});
+  const ctx=vm.createContext({document:doc,api,console,crypto:globalThis.crypto,TextEncoder,TextDecoder,structuredClone,
+    setTimeout:vacio,clearTimeout:vacio,setInterval:vacio,clearInterval:vacio,requestAnimationFrame:vacio,addEventListener:vacio,
+    matchMedia:()=>({matches:false,addEventListener:vacio}),navigator:{language:'es-CO'}});
+  ctx.window=ctx;
+  for(const script of scripts)script.runInContext(ctx);
+  const run=c=>vm.runInContext(c,ctx);
+  ctx.actualizarFilaPlanilla=ctx.render=ctx.renderNav=ctx.avisoPapelera=vacio;
+  ctx.aviso=t=>{llamadas.avisos.push(t)};
+  const S=run('S=estadoInicial()'),ui=run('ui'),REG=run('REG');
+  const escape=()=>teclas[0]({key:'Escape'});
+  const [p,q,,u]=S.config.periodos;
+  function semilla(){
+    Object.assign(S.config,{configurado:true,institucion:'Colegio de prueba'});
+    S.grupos.push({id:'g',grado:7,nombre:'A',areas:[{areaId:'ar',horas:4}]});
+    S.areas.push({id:'ar',nombre:'Matemáticas'});
+    for(const id of ['A','B'])S.alumnos.push({id,grupoId:'g',nombres:'Ejemplo',apellidos:id,activo:true});
+    ui.cal={grupoId:'g',areaId:'ar',periodoId:p.id,pestana:'registro'};
+    ctx.reiniciarRegistroNotas();
+  }
+  function planilla(){
+    S.planillas.push({id:'pl',grupoId:'g',areaId:'ar',periodoId:p.id,criterios:[{id:'cr',nombre:'Logro',peso:100,
+      actividades:[{id:'a',nombre:'Lectura'},{id:'b',nombre:'Ensayo'}]}]});
+    ctx.reiniciarRegistroNotas();
+  }
+  function formulario(per=p,nombre='Lista de cotejo ponderada'){
+    const pre=run('FLEX_PRESETS');
+    ctx.flexDesdePlantilla(pre.findIndex(t=>t.nombre===nombre));ctx.flexGuardar();
+    ctx.flexAplicar(S.instrumentosFlexibles.at(-1).id);
+    el('flex-grupo').value='g';ctx.flexAlumnos();el('flex-alumno').value='A';
+    el('flex-modo').value='Heteroevaluación';el('flex-periodo').value=per.id;el('flex-fecha').value=per.inicio;
+  }
+  function valorar(per=p){
+    formulario(per);ctx.flexRespuesta(0,'0');ctx.flexRespuesta(1,'1');ctx.flexGuardarValoracion();
+    return S.valoracionesFlexibles.at(-1);
+  }
+  async function movil(){
+    const token='ejemplo-temporal';
+    S.config.celular={dispositivos:[{hash:await ctx.resumenToken(token),ultimo:new Date().toISOString()}]};
+    const base={token,anio:S.config.anio,contextoAnio:S.config.identidadAnio,actividadId:'a',alumnoId:'A'};
+    return (v,extras={})=>ctx.atenderCelular('nota',{...base,valor:v,...extras},'127.0.0.1');
+  }
+  function cambio(extra={}){
+    return {f:'2026-03-15T15:00:00Z',al:'A',g:'g',ar:'ar',p:p.id,o:'computador',n:'Lectura',act:'a',antes:3,despues:4,...extra};
+  }
+  function filas(){return (ctx.vistaRegistroNotas(ui.cal).match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>/g)||[]).length}
+  return {ctx,S,ui,REG,p,q,u,run,escape,el,llamadas,semilla,planilla,formulario,valorar,movil,cambio,filas};
+}
+const caso=(id,titulo,f)=>test(id+' · '+titulo,async t=>{const e=entorno();e.semilla();await f(e,t)});
+caso('R1','Excel respeta grupo, área, periodo, estudiante, origen y rango de días',({ui,REG,cambio,q,filas,ctx,llamadas},t)=>{
+  ui.regF={alumnoId:'A',desde:'2026-03-15',hasta:'2026-03-15',origen:'computador'};
+  REG.cache=[{}, {al:'B',n:'Otro alumno'}, {p:q.id,n:'Otro periodo'}, {o:'celular',n:'Otro origen'},
+    {f:'2026-03-16T15:00:00Z',n:'Otro día'}, {ar:'ar2',n:'Otra área'},{g:'g2',n:'Otro grupo'}].map(cambio);
+  const n=filas();assert.equal(n,1);ctx.exportarRegistroNotas();
+  const datos=llamadas.excel.slice(1); t.diagnostic('Vista '+n+' / Excel '+datos.length+' · '+datos.map(r=>r[7]).join(', '));
+  assert.equal(datos.length,n);
+});
+caso('R2','Filtro por día de Colombia a las 20 h locales',({ui,REG,cambio,filas,ctx},t)=>{
+  REG.cache=[cambio({f:'2026-03-16T01:00:00Z'})];
+  ui.regF={desde:'2026-03-15',hasta:'2026-03-15'};
+  const n=filas();ui.regF={desde:'2026-03-16',hasta:'2026-03-16'};
+  t.diagnostic(ctx.fechaHoraReg(REG.cache[0].f)+' · día 15 = '+n+', día 16 = '+filas());
+  assert.equal(n,1);assert.equal(filas(),0);
+});
+caso('R3','La vista limita a 500 cambios y Excel incluye las 510 coincidencias',({REG,cambio,filas,ctx,llamadas})=>{
+  REG.cache=Array.from({length:510},()=>cambio());assert.equal(filas(),500);ctx.exportarRegistroNotas();assert.equal(llamadas.excel.length,511);
+});
+caso('R4','Al cambiar de grupo el filtro de estudiante anterior se limpia',({ctx,ui,S,REG,cambio,filas})=>{
+  S.grupos.push({id:'g2',grado:7,nombre:'B',areas:[{areaId:'ar'}]});
+  S.alumnos.push({id:'C',grupoId:'g2',nombres:'Ejemplo',apellidos:'C',activo:true});
+  REG.cache=[cambio({g:'g2',al:'C'})];ui.regF={alumnoId:'A'};ui.cal.grupoId='g2';ui.cal.areaId='';
+  const vista=ctx.contextoPorDefecto(ui.cal);assert.equal(vista.areaId,'ar');assert.equal(filas(),1);
+});
+caso('M1','Una nota que llega durante el diálogo de borrar una actividad queda protegida',async({ctx,planilla,movil,S},t)=>{
+  planilla();const enviar=await movil();const pend=ctx.eliminarActividad('pl','cr','a');
+  const r=await enviar('4,5');assert.equal(r.codigo,200);assert.equal(ctx.nota('a','A'),4.5);
+  ctx.responderConfirmacion(true);await pend;
+  t.diagnostic('Después de confirmar · nota '+ctx.nota('a','A')+', entradas en papelera '+S.papelera.length);
+  assert.equal(ctx.nota('a','A'),4.5);assert.ok(ctx.actividadPorId('a'));
+});
+caso('M2','Una nota que llega durante el diálogo de borrar un componente queda protegida',async({ctx,planilla,movil})=>{
+  planilla();const enviar=await movil(),pend=ctx.eliminarCriterio('pl','cr');
+  assert.equal((await enviar('4,5')).codigo,200);ctx.responderConfirmacion(true);await pend;
+  assert.equal(ctx.nota('a','A'),4.5);assert.ok(ctx.actividadPorId('a'));
+});
+caso('M3','Se protege la actividad con nota anterior a abrir el diálogo',async({ctx,planilla,movil,el})=>{
+  planilla();const enviar=await movil();assert.equal((await enviar('3,8')).codigo,200);
+  await ctx.eliminarActividad('pl','cr','a');assert.equal(ctx.nota('a','A'),3.8);assert.match(el('modal').innerHTML,/No se puede eliminar/);
+});
+caso('M4','El canal móvil rechaza escala inválida, otro año y periodo cerrado',async({ctx,planilla,movil,p,S})=>{
+  planilla();const enviar=await movil();assert.equal((await enviar('6')).codigo,400);
+  assert.equal((await enviar('4',{anio:2000})).codigo,409);S.cierresPeriodos={[p.id]:{cerrado:true}};
+  assert.equal((await enviar('4')).codigo,409);assert.equal(ctx.nota('a','A'),null);
+});
+caso('M5','Dos cambios cercanos del PC y celular conservan el origen de cada uno',async({ctx,planilla,movil,REG},t)=>{
+  planilla();const enviar=await movil();ctx.ponerNota('b','B',{value:'3'});assert.equal((await enviar('4')).codigo,200);
+  await ctx.pasoGuardado();t.diagnostic(REG.cache.map(r=>r.act+' '+r.o).join(', '));
+  assert.equal(REG.cache.find(r=>r.act==='a').o,'celular');assert.equal(REG.cache.find(r=>r.act==='b').o,'computador');
+});
+caso('M6','Rechazar una nota móvil inválida no afecta al siguiente cambio del PC',async({ctx,planilla,movil,REG})=>{
+  planilla();const enviar=await movil();assert.equal((await enviar('6')).codigo,400);
+  ctx.ponerNota('b','B',{value:'3'});await ctx.pasoGuardado();assert.equal(REG.cache.at(-1).o,'computador');
+});
+caso('M7','En PC una entrada 45 en escala 1–5 conserva la nota previa igual que en móvil',async({ctx,planilla,movil,llamadas},t)=>{
+  planilla();const enviar=await movil();ctx.ponerNota('a','A',{value:'3,5'});
+  assert.equal(ctx.nota('a','A'),3.5);assert.equal((await enviar('45')).codigo,400);assert.equal(ctx.nota('a','A'),3.5);
+  ctx.ponerNota('a','A',{value:'45'});t.diagnostic('Aviso '+llamadas.avisos.at(-1)+' · valor final '+ctx.nota('a','A'));
+  assert.equal(ctx.nota('a','A'),3.5);
+});
+caso('M8','Una edición móvil directa diferida detecta una nota modificada en el PC',async({ctx,planilla,movil},t)=>{
+  planilla();const enviar=await movil();
+  ctx.ponerNota('a','A',{value:'3'});await ctx.pasoGuardado();
+  const leida=ctx.nota('a','A');assert.equal(leida,3);
+  ctx.ponerNota('a','A',{value:'4,8'});await ctx.pasoGuardado();
+  const r=await enviar('3,2');t.diagnostic('Móvil leyó 3, PC guardó 4,8 y luego entró 3,2 · respuesta '+r.codigo+' · nota '+ctx.nota('a','A'));
+  assert.equal(ctx.nota('a','A'),4.8);
+});
+caso('M9','La papelera recupera una actividad con una nota tardía si llegó a borrarse',async({ctx,planilla,movil,S})=>{
+  planilla();const enviar=await movil();const pend=ctx.eliminarActividad('pl','cr','a');
+  assert.equal((await enviar('4,5')).codigo,200);ctx.responderConfirmacion(true);await pend;
+  if(!ctx.actividadPorId('a'))await ctx.recuperarPapelera(S.papelera[0].id);
+  assert.ok(ctx.actividadPorId('a'));assert.equal(ctx.nota('a','A'),4.5);
+});
+async function primeraApertura(){
+  const e=entorno();
+  Object.assign(e.ctx.api,{cargar:async()=>null,accesoEstado:async()=>({activa:false}),registroLeer:async()=>[],infoVersion:async()=>({version:'2.13.0'})});
+  e.ctx.localStorage={getItem:()=>null,setItem(){}};
+  e.ctx.aplicarApariencia=()=>{};
+  await e.ctx.iniciar();
+  e.S=e.run('S');e.ctx.abrirAsistente();
+  return e;
+}
+const vuelta=()=>new Promise(resolve=>setImmediate(resolve));
+caso('A1','Escape al reactivar un año libera el bloqueo de operaciones',async({ctx,run,escape,movil,planilla,el},t)=>{
+  planilla();const enviar=await movil();ctx.reactivarAnio('archivo2024');await vuelta();
+  assert.match(el('modal').innerHTML,/Reactivar/);escape();await vuelta();
+  assert.ok(el('modal-fondo').classList.contains('oculto'));
+  const r=await enviar('4');t.diagnostic('Bloqueo '+run('cambioAnioEnCurso')+' · móvil '+r.codigo+' '+(r.datos.error||''));
+  assert.equal(run('cambioAnioEnCurso'),false);assert.equal(r.codigo,200);
+});
+caso('A2','El botón Cancelar al reactivar sí libera el bloqueo',async({ctx,run})=>{
+  const op=ctx.reactivarAnio('archivo2024');await vuelta();ctx.responderConfirmacion(false);await op;
+  assert.equal(run('cambioAnioEnCurso'),false);
+});
+caso('A3','Escape en la vista previa de un respaldo envía la cancelación',async({ctx,escape,llamadas,el})=>{
+  ctx.restaurarRespaldo();await vuelta();assert.match(el('modal').innerHTML,/Respaldo del año/);escape();await vuelta();
+  assert.equal(llamadas.confirmar,0);assert.equal(llamadas.cancelar,1);
+});
+test('A4 · El asistente genera periodos del año recién elegido',async t=>{
+  const {ctx,S,ui,el}=await primeraApertura();const antes=S.config.anio;
+  const destino=antes===2028?2029:2028;ctx.cambiarNumeroConfig('anio',{value:String(destino)});
+  assert.equal(S.config.anio,destino);assert.equal(S.config.periodos[0].inicio.slice(0,4),String(destino));
+  ui.wiz.paso=2;ctx.dibujarAsistente();assert.match(el('modal').innerHTML,/Generar periodos/);
+  await ctx.generarPeriodos(ui.wiz.n,ui.wiz.inicio,ui.wiz.fin);
+  t.diagnostic('Año '+S.config.anio+' · desde '+S.config.periodos[0].inicio+' hasta '+S.config.periodos.at(-1).fin);
+  assert.ok(S.config.periodos.every(x=>[x.inicio,x.fin].every(d=>d.startsWith(destino+'-'))));
+});
+caso('A5','29 de febrero, cambio de siglo y distribución de periodos sin huecos',async({ctx,S})=>{
+  assert.equal(ctx.correrAnio('2028-02-29'), '2029-02-28');assert.equal(ctx.correrAnio('2028-02-29',4),'2032-02-29');
+  assert.equal(ctx.correrAnio('2096-02-29',4),'2100-02-28');
+  for(let n=2;n<=6;n++){
+    await ctx.generarPeriodos(n,'2028-01-01','2028-12-31');
+    const ps=S.config.periodos;assert.equal(ps.length,n);assert.equal(ps.reduce((a,b)=>a+b.peso,0),100);
+    assert.equal(ps.reduce((a,b)=>a+1+ctx.difDias(b.inicio,b.fin),0),366);
+    assert.ok(ps.every((p,i)=>!i||ctx.sumarDias(ps[i-1].fin,1)===p.inicio));
+  }
+});
+caso('A6','Al cambiar de año conserva las plantillas y reinicia valoraciones y notas',({ctx,S,valorar,planilla})=>{
+  valorar();planilla();ctx.registrarNota('a','A',4);
+  const id=S.instrumentosFlexibles[0].id,anio=+S.config.anio+1;ctx.aplicarNuevoAnio({grupos:true,estudiantes:true},anio);
+  assert.equal(S.config.anio,anio);assert.equal(S.instrumentosFlexibles[0].id,id);assert.equal(S.valoracionesFlexibles.length,0);assert.equal(ctx.nota('a','A'),null);
+});
+caso('F1','No permite quitar un periodo usado solo por una valoración flexible',async({ctx,u,S,valorar,run},t)=>{
+  const r=valorar(u);assert.equal(r.nota,4);const op=ctx.eliminarPeriodo(3);if(run('resolverConfirmacion'))ctx.responderConfirmacion(true);await op;
+  t.diagnostic('Periodos '+S.config.periodos.length+' · valoraciones '+S.valoracionesFlexibles.length+' · alertas '+ctx.problemasPeriodos().length);
+  assert.ok(S.config.periodos.some(p=>p.id===r.periodoId));
+});
+caso('F2','Reducir de cuatro a tres periodos conserva la referencia de la valoración',async({ctx,u,p,S,valorar,run})=>{
+  const r=valorar(u);const op=ctx.generarPeriodos(3,p.inicio,u.fin);if(run('resolverConfirmacion'))ctx.responderConfirmacion(true);await op;
+  assert.ok(S.config.periodos.some(p=>p.id===r.periodoId));
+});
+for(const k of ['1-5','1-10','1-100'])caso('F3.'+k,'Rúbrica holística y desempeño institucional coinciden',({ctx,S,run,formulario,p},t)=>{
+  ctx.aplicarEscala(k);const rub=run('FLEX_PRESETS.find(t=>t.nombre==="Rúbrica holística")');
+  const r=ctx.flexOpciones(rub.campos[0]).map(({nombre},i)=>{
+    const nota=ctx.redondear(ctx.flexNota(rub,[String(i),''],S.config.escalaMin,S.config.escalaMax));
+    formulario(p,'Rúbrica holística');ctx.flexRespuesta(0,String(i));ctx.flexGuardarValoracion();
+    assert.equal(S.valoracionesFlexibles.at(-1).nota,nota);
+    return {nombre,nota,nivel:ctx.desempeno(nota)};
+  });
+  t.diagnostic(k+' · '+r.map(x=>x.nombre+' → '+x.nota+' → '+x.nivel).join(' / '));
+  assert.equal(r.filter(x=>x.nombre!==x.nivel).length,0);
+});
+caso('F4','Ponderación y límites de 100 y 101 criterios',({ctx})=>{
+  const f={nombre:'Ejemplo',campos:Array.from({length:100},(_,i)=>({nombre:'Campo '+i,tipo:'puntaje',peso:1}))};
+  assert.equal(ctx.flexValidar(f),'');assert.equal(ctx.flexNota(f,Array(100).fill('75'),1,5),4);
+  f.campos.push({...f.campos[0],nombre:'Extra'});assert.ok(ctx.flexValidar(f));
+});
+caso('F5','Registro cualitativo válido sin nota y copia independiente',({ctx,S,formulario,p})=>{
+  formulario(p,'Registro anecdótico');ctx.flexRespuesta(0,'Observación');ctx.flexGuardarValoracion();
+  const r=S.valoracionesFlexibles[0];assert.equal(r.nota,null);S.instrumentosFlexibles[0].nombre='Cambio';
+  assert.equal(r.instrumento.nombre,'Registro anecdótico');assert.equal(r.res[0],'Observación');
+});
+caso('F6','Una respuesta ponderada faltante exige aviso o permite continuar el borrador',({ctx,S,formulario,el,llamadas},t)=>{
+  formulario();ctx.flexRespuesta(0,'0');ctx.flexGuardarValoracion();ctx.flexHistorial();
+  const r=S.valoracionesFlexibles[0];t.diagnostic('Registros '+S.valoracionesFlexibles.length+' · nota '+r?.nota+' · '+llamadas.avisos.at(-1));
+  assert.ok(!r||/borrador|completar|continuar|editar/i.test(el('modal').innerHTML+llamadas.avisos.at(-1)));
+});
+caso('F7','Una fecha fuera del periodo requiere aviso o confirmación',({ctx,S,formulario,el,p,q,llamadas})=>{
+  formulario(p);el('flex-fecha').value=q.inicio;ctx.flexRespuesta(0,'0');ctx.flexRespuesta(1,'1');ctx.flexGuardarValoracion();
+  assert.ok(!S.valoracionesFlexibles.length||/fuera|fecha/i.test(llamadas.avisos.at(-1)));
+});
+caso('F8','El envío flexible respeta una casilla ocupada durante el respaldo',async({ctx,planilla,valorar,el,movil})=>{
+  planilla();const r=valorar(),enviar=await movil();ctx.flexVincular(r.id);el('flex-act').value='a';
+  let liberar;ctx.api.respaldoPrevio=()=>new Promise(res=>{liberar=res});
+  const op=ctx.flexEnviar(r.id);await vuelta();assert.equal((await enviar('3,1')).codigo,200);liberar(true);await op;
+  assert.equal(ctx.nota('a','A'),3.1);assert.equal(r.actividadId,undefined);
+});
+caso('F9','Doble confirmación de envío flexible no duplica la nota',async({ctx,planilla,valorar,el,REG})=>{
+  planilla();const r=valorar();ctx.flexVincular(r.id);el('flex-act').value='a';
+  await Promise.all([ctx.flexEnviar(r.id),ctx.flexEnviar(r.id)]);await ctx.pasoGuardado();
+  assert.equal(ctx.nota('a','A'),4);assert.equal(r.actividadId,'a');assert.equal(REG.cache.length,1);
+});
+caso('F10','Si se vacía y elimina la actividad, la valoración indica su situación o se puede volver a vincular',async({ctx,planilla,valorar,el})=>{
+  planilla();const r=valorar();ctx.flexVincular(r.id);el('flex-act').value='a';await ctx.flexEnviar(r.id);
+  assert.equal(ctx.nota('a','A'),4);let op=ctx.vaciarNotasActividad('pl','cr','a');ctx.responderConfirmacion(true);await op;
+  op=ctx.eliminarActividad('pl','cr','a');ctx.responderConfirmacion(true);await op;
+  assert.equal(ctx.actividadPorId('a'),null);ctx.flexHistorial();assert.match(el('modal').innerHTML,/Enviar nota|desvincular|eliminada|no existe|vínculo/i);
+});
+for(const k of ['1-5','1-10','1-100'])test('C1.'+k+' · Instrumentos clásicos al elegir la escala después de iniciar',async t=>{
+  const {ctx,S,ui}=await primeraApertura();
+  ui.wiz.paso=3;ctx.dibujarAsistente();ctx.aplicarEscala(k);ctx.dibujarAsistente();
+  assert.equal(S.rubricas.length,17);
+  const filas=S.rubricas.map(r=>{
+    const tipo=ctx.tipoInstrumento(r);
+    const sel=Object.fromEntries(r.criterios.map(c=>[c.id,tipo==='cotejo'?1:0]));
+    const n=ctx.redondear(ctx.notaDesdeRubrica(r,sel));
+    return {tipo,nota:n,aprueba:n>=S.config.notaAprobacion};
+  });
+  const fallan=filas.filter(r=>!r.aprueba);
+  t.diagnostic('Máximo de cada instrumento · '+JSON.stringify([...new Set(filas.map(r=>r.tipo+' '+r.nota))])+' · sin alcanzar aprobación '+fallan.length+' de '+filas.length);
+  assert.equal(fallan.length,0);
+});
+caso('C2','Control al crear el banco después de fijar la escala de 1 a 100',({ctx,S})=>{
+  ctx.aplicarEscala('1-100');ctx.sembrarInstrumentos();
+  const r=S.rubricas.find(r=>r.id==='ins-exposicion');
+  const sel=Object.fromEntries(r.criterios.map(c=>[c.id,0]));assert.equal(ctx.notaDesdeRubrica(r,sel),100);
+});
+caso('C3','Criterios incompletos en las tres familias clásicas no generan nota',({ctx,S})=>{
+  ctx.sembrarInstrumentos();
+  for(const tipo of ['rubrica','escala','cotejo']){
+    const r=S.rubricas.find(r=>ctx.tipoInstrumento(r)===tipo);assert.ok(r);
+    assert.equal(ctx.notaDesdeRubrica(r,{}),null);
+    const sel=Object.fromEntries(r.criterios.map(c=>[c.id,tipo==='cotejo'?1:0]));
+    assert.equal(ctx.notaDesdeRubrica(r,sel),5);
+  }
+});
+// Cliente móvil real en otro contexto JS. fetch pasa por atenderCelular sin red física.
+async function cliente(e){
+  await e.movil();const {ctx,S}=e;const nodos={},ls=new Map(),red={activa:true,retener:null,codigos:[]};
+  const m=vm.createContext({console,AbortSignal,navigator:{userAgent:'Prueba'},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},addEventListener(){},
+    document:{querySelector:k=>nodos[k]??=nodo(),addEventListener(){}},
+    localStorage:{setItem:(k,v)=>ls.set(k,v),getItem:k=>ls.get(k)||null,removeItem:k=>ls.delete(k)},
+    fetch:async(url,op)=>{
+      if(!red.activa)throw Error('Desconectado');
+      const accion=url.split('/').at(-1),b=JSON.parse(op.body);
+      const r=await ctx.atenderCelular(accion,b,'127.0.0.1');
+      const datos=structuredClone(r.datos);red.codigos.push(r.codigo);
+      if(red.retener&&accion==='notas'&&b.actividadId==='a')await red.retener;
+      return {ok:r.codigo===200,status:r.codigo,json:async()=>datos};
+    }});
+  const ejecutar=c=>vm.runInContext(c,m);
+  m.window=m;m.anioFuente=S.config.anio;m.identidadFuente=S.config.identidadAnio;
+  const script=fs.readFileSync('pagina-celular.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+  ejecutar(script);
+  ejecutar("token='ejemplo-temporal';info={anio:anioFuente,contextoAnio:identidadFuente,escala:{min:1,max:5,aprobacion:3}};ctx={datos:{periodo:'Periodo',actividades:[{id:'a',nombre:'Lectura'},{id:'b',nombre:'Ensayo'}],alumnos:[{id:'A',nombre:'Ejemplo A'}],entregas:{a:{},b:{}},fechasEntregas:{a:{},b:{}}}}");
+  return {ejecutar,m,red,nodos,pendientes:()=>JSON.parse(ls.get('pd-cel-cola'))};
+}
+caso('L1','Cola móvil sin red, edición en PC y reconexión sin sobrescritura',async(e,t)=>{
+  const {ctx,planilla}=e;planilla();ctx.ponerNota('a','A',{value:'3'});await ctx.pasoGuardado();
+  const {ejecutar,m,red,pendientes}=await cliente(e);await m.vNotas();assert.equal(ejecutar('notasAct.A'),3);
+  red.activa=false;m.ponerNota('A',Object.assign(nodo(),{value:'3,2'}));await vuelta();assert.equal(pendientes().length,1);
+  ctx.ponerNota('a','A',{value:'4,8'});await ctx.pasoGuardado();
+  red.activa=true;await m.procesarCola();await ctx.pasoGuardado();
+  t.diagnostic('Tras reconectar · código '+red.codigos.at(-1)+' · PC '+ctx.nota('a','A')+' · pendientes '+pendientes().length);
+  assert.equal(ctx.nota('a','A'),4.8);assert.equal(pendientes()[0]?.conflicto,true);
+});
+caso('L2','Cambio rápido de actividad con respuestas de red en orden inverso',async(e,t)=>{
+  const {ctx,planilla}=e;planilla();ctx.registrarNota('a','A',2);ctx.registrarNota('b','A',4.6);
+  const {ejecutar,m,red,nodos}=await cliente(e);
+  let liberar;red.retener=new Promise(res=>{liberar=res});const anterior=m.vNotas();
+  ejecutar("actividadSel='b'");await m.vNotas();assert.equal(ejecutar('notasAct.A'),4.6);
+  liberar();await anterior;
+  t.diagnostic('Actividad '+ejecutar('actividadSel')+' · nota cargada '+ejecutar('notasAct.A')+' · nota real '+ctx.nota('b','A'));
+  assert.equal(ejecutar('notasAct.A'),4.6);assert.match(nodos['#lista-notas'].innerHTML,/value="4.6"/);
+});
+caso('L3','Dos ediciones en cola sin conflicto se sincronizan al reconectar',async e=>{
+  const {ctx,planilla}=e;planilla();const {m,red,pendientes}=await cliente(e);
+  await m.vNotas();red.activa=false;
+  for(const v of ['3,2','4,1']){m.ponerNota('A',Object.assign(nodo(),{value:v}));await vuelta()}
+  assert.ok(pendientes().length);red.activa=true;await m.procesarCola();assert.equal(ctx.nota('a','A'),4.1);assert.equal(pendientes().length,0);
+});
+// La versión anunciada en las pruebas U es una respuesta ficticia, sin salir a Internet.
+function actualizador(e,portable=false,remota='2.13.1'){
+  const ipc={},ruta=[],up={on(){},checkForUpdates:async()=>({updateInfo:{version:remota}}),
+    downloadUpdate:async()=>{ruta.push('descarga')},quitAndInstall:()=>ruta.push('instalación')};
+  const electron={app:{isPackaged:true,getVersion:()=> '2.13.0'},ipcMain:{handle:(k,f)=>ipc[k]=f},
+    shell:{openExternal:()=>ruta.push('página')},net:{fetch:async()=>({ok:true,json:async()=>({tag_name:'v'+remota})})}};
+  const entornoPrincipal=vm.createContext({module:{exports:{}},process:{env:portable?{PORTABLE_EXECUTABLE_DIR:'demo'}:{}},AbortSignal,
+    require:id=>{if(id==='electron')return electron;if(id==='electron-updater')return {autoUpdater:up};
+      if(id==='./src/novedades.json')return {};throw Error(id)}});
+  vm.runInContext(fs.readFileSync('actualizaciones.js','utf8'),entornoPrincipal);
+  entornoPrincipal.module.exports.iniciarActualizaciones(null);
+  Object.assign(e.ctx.api,{buscarActualizacion:ipc['act:buscar'],descargarActualizacion:ipc['act:descargar'],paginaDescargas:ipc['act:pagina']});
+  const anterior=e.ctx.document.getElementById;e.ctx.document.getElementById=k=>k==='banda-act'?null:anterior(k);
+  return {ipc,up,ruta};
+}
+caso('U1','La ayuda de actualización coincide con el comportamiento al iniciar',async(e,t)=>{
+  const {ruta,up}=actualizador(e);await e.ctx.buscarActualizaciones(true);
+  const manual=e.ctx.tarjetaActualizaciones().includes('descarga e instala las mejoras sola');
+  t.diagnostic('Ayuda automática '+manual+' · autoDownload '+up.autoDownload+' · fase '+e.run('estadoAct.fase')+' · descargas '+ruta.length);
+  assert.ok(!manual||up.autoDownload||ruta.includes('descarga'));
+});
+caso('U2','La instalada reconoce una versión nueva, admite descarga manual y descarta la misma versión',async e=>{
+  const {ruta}=actualizador(e);await e.ctx.buscarActualizaciones(false);assert.equal(e.run('estadoAct.fase'),'disponible');
+  await e.ctx.descargarAct();assert.deepEqual(ruta,['descarga']);
+  actualizador(e,false,'2.13.0');await e.ctx.buscarActualizaciones(false);assert.equal(e.run('estadoAct.fase'),'aldia');
+});
+caso('U3','La edición portable solo avisa y abre la página al solicitar la descarga',async e=>{
+  const {ruta}=actualizador(e,true);await e.ctx.buscarActualizaciones(true);
+  assert.equal(e.run('estadoAct.soloAviso'),true);assert.equal(ruta.length,0);
+  await e.ctx.descargarAct();assert.deepEqual(ruta,['página']);
+});
+for(const n of [100000,150000])caso('H'+n,'Registrar en una sola operación '+n+' cambios de notas',({ctx,REG,S},t)=>{
+  // Situación extrema. La cantidad de cambios en un solo guardado es distinta del total de notas almacenadas.
+  const alumnos=Array.from({length:40},(_,i)=>['al'+i,3]);
+  for(let j=0;j<n/40;j++)S.notas['act'+j]=Object.fromEntries(alumnos);
+  let error='';
+  try{ctx.registrarCambiosNotas()}catch(err){error=err.name+' · '+err.message}
+  const segundoIntento=ctx.registrarCambiosNotas();
+  t.diagnostic('Primer intento '+(error||'correcto')+' · reintento '+segundoIntento+' · pendientes '+REG.pend.length);
+  assert.equal(REG.pend.length,n);assert.equal(REG.cache.length,n);
+});
+
+caso('X1','Continuar un borrador conserva las respuestas y no duplica la valoración',({ctx,S,formulario})=>{
+  formulario();ctx.flexRespuesta(0,'0');ctx.flexGuardarValoracion(true);
+  const [r]=S.valoracionesFlexibles;assert.equal(r.borrador,true);assert.equal(r.nota,null);
+  ctx.flexAplicar('',r.id);ctx.flexRespuesta(1,'1');ctx.flexGuardarValoracion();
+  assert.equal(S.valoracionesFlexibles.length,1);const [final]=S.valoracionesFlexibles;
+  assert.equal(final.id,r.id);assert.equal(final.nota,4);assert.equal(final.borrador,false);
+});
+caso('X2','La excepción de fecha debe confirmarse y se guarda junto a la valoración',({ctx,S,formulario,el,q})=>{
+  formulario();el('flex-fecha').value=q.inicio;ctx.flexRespuesta(0,'0');ctx.flexRespuesta(1,'1');
+  ctx.flexGuardarValoracion();assert.equal(S.valoracionesFlexibles.length,0);
+  el('flex-acepta').checked=true;ctx.flexRespuesta(1,'0');assert.equal(el('flex-acepta').checked,false);
+  el('flex-acepta').checked=true;ctx.flexGuardarValoracion();
+  assert.equal(S.valoracionesFlexibles[0].excepciones.length,1);
+  assert.equal(S.valoracionesFlexibles[0].fecha,q.inicio);
+});
+caso('X3','Adaptar una rúbrica usada a 100 conserva la original y sus notas',({ctx,planilla,S,run})=>{
+  ctx.sembrarInstrumentos();planilla();const a=ctx.buscarActividad('a');a.rubricaId='ins-exposicion';
+  const r=S.rubricas.find(x=>x.id===a.rubricaId);ctx.registrarNota('a','A',4);
+  const previo=JSON.stringify(r),cantidad=S.rubricas.length;
+  ctx.aplicarEscala('1-100');assert.equal(JSON.stringify(r),previo);assert.ok(ctx.requiereAdaptarEscala(r));
+  ctx.adaptarInstrumentoEscala(r.id);const copia=run('rubricaEnEdicion');
+  assert.equal(copia.niveles[0].valor,100);ctx.guardarRubrica();
+  assert.equal(S.rubricas.length,cantidad+1);assert.equal(ctx.nota('a','A'),4);assert.equal(a.rubricaId,r.id);
+  assert.equal(JSON.stringify(S.rubricas.find(x=>x.id===r.id)),previo);
+});
+for (const lado of ['pc','mov']) caso('X4.'+lado,'Resolver el conflicto de la cola conservando la nota elegida',async e=>{
+  const {ctx,planilla}=e;planilla();ctx.ponerNota('a','A',{value:'3'});await ctx.pasoGuardado();
+  const {m,red,pendientes,nodos}=await cliente(e);await m.vNotas();
+  red.activa=false;m.ponerNota('A',Object.assign(nodo(),{value:'3,2'}));await vuelta();
+  ctx.ponerNota('a','A',{value:'4,8'});await ctx.pasoGuardado();
+  red.activa=true;await m.procesarCola();assert.ok(pendientes()[0].conflicto);
+  m.revisarCola();const enviar=m.procesarCola;m.procesarCola=()=>{};
+  nodos['#'+lado+'-0'].onclick();await enviar();await ctx.pasoGuardado();
+  assert.equal(ctx.nota('a','A'),lado==='mov'?3.2:4.8);assert.equal(pendientes().length,0);
+});
+caso('X5','Reintentar una operación ya aceptada no deshace una edición posterior',async({planilla,ctx,movil})=>{
+  planilla();const enviar=await movil(),op={notaAnterior:null,operacionId:'nota-prueba-1'};
+  assert.equal((await enviar('3',op)).codigo,200);await ctx.pasoGuardado();
+  assert.equal((await enviar('3',op)).codigo,200);assert.equal(ctx.nota('a','A'),3);
+  ctx.ponerNota('a','A',{value:'4,5'});await ctx.pasoGuardado();
+  const conflicto=await enviar('3',op);
+  assert.equal(conflicto.codigo,409);assert.equal(conflicto.datos.actual,4.5);
+  assert.equal(conflicto.datos.conflicto,true);assert.equal(ctx.nota('a','A'),4.5);
+});
+caso('X6','Volver a vincular una valoración deja constancia de la actividad eliminada',async({ctx,planilla,valorar,el})=>{
+  planilla();const r=valorar();ctx.flexVincular(r.id);el('flex-act').value='a';await ctx.flexEnviar(r.id);
+  let op=ctx.vaciarNotasActividad('pl','cr','a');ctx.responderConfirmacion(true);await op;
+  op=ctx.eliminarActividad('pl','cr','a');ctx.responderConfirmacion(true);await op;
+  ctx.flexVincular(r.id);el('flex-act').value='b';await ctx.flexEnviar(r.id);
+  assert.equal(ctx.nota('b','A'),4);assert.equal(r.actividadId,'b');assert.equal(r.vinculosAnteriores[0].actividadId,'a');
+});
+caso('X7','Una nota recibida y borrada antes de guardar deja los dos cambios con su origen',async({planilla,ctx,movil,REG})=>{
+  planilla();const enviar=await movil();assert.equal((await enviar('4')).codigo,200);
+  ctx.ponerNota('a','A',{value:''});await ctx.pasoGuardado();
+  assert.deepEqual(Array.from(REG.cache,c=>[c.o,c.antes,c.despues]),[['celular',null,4],['computador',4,null]]);
+});
+caso('X8','El Excel de todo el grupo requiere confirmación y excluye otros grupos',async({REG,ctx,cambio,q,llamadas,ui})=>{
+  REG.cache=[cambio(),cambio({al:'B',p:q.id}),cambio({g:'otro'})];ui.regF={alumnoId:'A'};
+  let op=ctx.exportarGrupoRegistro();ctx.responderConfirmacion(false);await op;
+  assert.equal(llamadas.excel,undefined);
+  op=ctx.exportarGrupoRegistro();ctx.responderConfirmacion(true);await op;
+  assert.equal(llamadas.excel.length,3);assert.equal(ui.regF.alumnoId,'A');
+});

@@ -255,6 +255,13 @@ function guardar() {
   if (S && (!ui.archivo || ui.archivo.guardandoActual)) protegerCierresDocente(estadoActual());
   if (ui.archivo && !ui.archivo.guardandoActual && !ui.archivo.avisado) { ui.archivo.avisado = true; aviso('Estás consultando un año anterior: los cambios que hagas aquí no se guardan.', 'error'); }
   if (typeof cerrarPapelera === 'function' && !ui.archivo) cerrarPapelera();
+  if (REG.origen && (!ui.archivo || ui.archivo.guardandoActual)) {
+    // Una operación que escribió mapas directamente (deshacer, papelera o recuperación)
+    // conserva su origen sin atribuírselo a la siguiente edición del PC.
+    if (!REG.origenUsado) registrarCambiosNotas();
+    REG.origen = '';
+    REG.origenUsado = false;
+  }
   clearTimeout(temporizadorGuardado);
   marcarGuardado('Guardando…');
   temporizadorGuardado = setTimeout(() => {
@@ -330,6 +337,8 @@ function aviso(texto, tipo = '') {
 
 let alCerrarModal = null;
 function abrirModal(html, { ancho = false, alCerrar = null } = {}) {
+  // Reemplazar una confirmación también equivale a cancelar.
+  resolverDialogoPendiente(false);
   alCerrarModal = alCerrar;
   const m = document.getElementById('modal');
   m.className = ancho ? 'ancho' : '';
@@ -341,6 +350,7 @@ function abrirModal(html, { ancho = false, alCerrar = null } = {}) {
   if (primero) setTimeout(() => { if (m.contains(primero) && !m.contains(document.activeElement)) primero.focus({ preventScroll: true }); }, 30);
 }
 function cerrarModal() {
+  resolverDialogoPendiente(false);
   document.getElementById('modal-fondo').classList.add('oculto');
   document.getElementById('modal').innerHTML = '';
   const volver = alCerrarModal;
@@ -354,16 +364,22 @@ let resolverConfirmacion = null;
 function confirmar(texto, { boton = 'Eliminar', peligro = true, papelera } = {}) {
   const aPapelera = papelera ?? (peligro && /eliminar|vaciar|reiniciar|retirar|borrar|quitar/i.test(boton));
   return new Promise((res) => {
-    resolverConfirmacion = (v) => {
+    const completar = (v) => {
       if (v && aPapelera && typeof iniciarPapelera === 'function') iniciarPapelera(String(texto).replace(/^¿/, '').split('?')[0].trim());
       res(v);
     };
     abrirModal(`<h2>Confirmar</h2><p>${esc(texto)}</p>
       <div class="botones"><button class="btn" onclick="responderConfirmacion(false)">Cancelar</button>
       <button class="btn ${peligro ? 'peligro' : 'primario'}" onclick="responderConfirmacion(true)">${esc(boton)}</button></div>`);
+    resolverConfirmacion = completar;
   });
 }
-function responderConfirmacion(v) { cerrarModal(); if (resolverConfirmacion) resolverConfirmacion(v); resolverConfirmacion = null; }
+function resolverDialogoPendiente(v) {
+  const completar = resolverConfirmacion;
+  resolverConfirmacion = null;
+  if (completar) completar(v);
+}
+function responderConfirmacion(v) { resolverDialogoPendiente(v); cerrarModal(); }
 
 // ---------- IA ----------
 const PROVEEDORES_IA = {

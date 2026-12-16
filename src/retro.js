@@ -167,8 +167,8 @@ function guardarRetro(siguiente) {
   const n = notaDesdeRubrica(r, x.sel);
   if (n == null) return aviso('Completa la valoración de todos los criterios', 'error');
   const act = buscarActividad(R.actId);
-  origenNotas('retro');
   if (!nivelesEnEscala(r)) return avisoEscalaInstrumento();
+  origenNotas('retro');
   registrarValoracion(R.actId,R.alumnoId,r,x.sel,redondear(n),act?.rubricaId === r.id);
   ((S.retro ||= {})[R.actId] ||= {})[R.alumnoId] = { texto: document.getElementById('rt-ret').value.trim(), fortalezas: document.getElementById('rt-fort').value.trim(), mejoras: document.getElementById('rt-mej').value.trim(), rubricaId: r.id, fecha: hoyISO() };
   guardar();

@@ -133,7 +133,10 @@ async function escenario(fn, reinicio) {
       ponerNota('act1','al0',{value:'4'});undo();
       const n=nota('act1','al0');
       ponerNota('act1','al0',{value:'4'});
-      ACCIONES_CEL.nota({actividadId:'act1',alumnoId:'al0',valor:'4.5'});undo();
+      const edicion={actividadId:'act1',alumnoId:'al0',valor:'4.5'};
+      if(ACCIONES_CEL.nota(edicion).codigo!==409)throw Error('Una página antigua sobrescribió la nota');
+      if(ACCIONES_CEL.nota({...edicion,notaAnterior:4,operacionId:'nota-prueba-undo'}).codigo!==200)throw Error('No llegó la nota actualizada');
+      undo();
       return [fechaDeEntrega('act1','al0'),n,nota('act1','al0')];
     },per);
     assert.deepStrictEqual(r,['2026-02-02',3,4.5]);

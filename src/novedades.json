@@ -1,4 +1,13 @@
 {
+  "2.13.1": [
+    "Calificaciones. Una nota fuera de escala conserva el valor anterior. El historial identifica cada cambio del computador y del celular, incluso al guardar muchos cambios juntos.",
+    "El Excel del registro respeta los filtros de la pantalla. Para exportar todo el grupo hay una opción aparte con confirmación.",
+    "Si el celular y el computador modifican la misma nota sin conexión, elige qué valor conservar en Inicio → Revisar pendientes del celular. Recarga la página del celular después de actualizar.",
+    "Las plantillas originales sin usar se ajustan a la escala. Puedes adaptar una rúbrica usada en una copia y revisar sus niveles sin cambiar las calificaciones anteriores.",
+    "Instrumentos flexibles. Guarda y retoma borradores, revisa la nota antes de finalizar, confirma fechas fuera del periodo y vuelve a vincular una valoración si eliminaste su actividad.",
+    "El asistente ajusta las fechas al año elegido y protege los periodos con valoraciones. Al cerrar un diálogo con Esc se cancela la operación pendiente.",
+    "La ayuda de actualización distingue la descarga desde la aplicación instalada y el reemplazo manual de la versión portable."
+  ],
   "2.13.0": [
     "Banco de instrumentos flexibles: 25 plantillas adaptables de observación, rúbricas alternativas, escalas, listas, entrevistas, diarios, evidencias, seguimiento, matrices y formularios mixtos.",
     "Constructor con texto libre, opciones puntuadas y puntaje manual; ponderación opcional, sugerencias de campos con IA y exportación de plantillas a Word, Excel y PDF.",

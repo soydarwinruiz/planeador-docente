@@ -13,12 +13,21 @@ const {assert,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,terminar}=
       await w.evaluate(()=>flexAplicar(S.instrumentosFlexibles[0].id));
       await w.locator('#flex-grupo').selectOption('g1');
       await w.locator('#flex-alumno').selectOption('al0');
-      await w.evaluate(()=>{document.getElementById('flex-periodo').value=S.config.periodos[0].id;flexRespuesta(0,'Observación de prueba');flexGuardarValoracion();});
+      await w.evaluate(()=>{document.getElementById('flex-periodo').value=S.config.periodos[0].id;document.getElementById('flex-fecha').value=S.config.periodos[0].inicio;flexRespuesta(0,'Observación de prueba');flexGuardarValoracion();});
       assert.equal(await w.evaluate(()=>S.valoracionesFlexibles[0].nota),null);
       await w.evaluate(()=>{flexDesdePlantilla(FLEX_PRESETS.findIndex(t=>t.nombre==='Lista de cotejo ponderada'));flexGuardar();flexAplicar(S.instrumentosFlexibles.find(t=>t.nombre==='Lista de cotejo ponderada').id);});
       await w.locator('#flex-grupo').selectOption('g1');
       await w.locator('#flex-alumno').selectOption('al1');
-      await w.evaluate(()=>{document.getElementById('flex-periodo').value=S.config.periodos[0].id;flexRespuesta(0,'0');flexRespuesta(1,'1');flexGuardarValoracion();});
+      await w.evaluate(()=>{document.getElementById('flex-periodo').value=S.config.periodos[0].id;document.getElementById('flex-fecha').value=S.config.periodos[0].inicio;flexRespuesta(0,'0');});
+      await w.getByRole('button',{name:'Guardar borrador',exact:true}).click();
+      const borrador=await w.evaluate(()=>S.valoracionesFlexibles[1]);
+      assert.equal(borrador.borrador,true);
+      assert.equal(borrador.nota,null);
+      await w.evaluate(id=>flexAplicar('',id),borrador.id);
+      assert.equal(await w.locator('#flex-alumno').inputValue(),'al1');
+      await w.evaluate(()=>flexRespuesta(1,'1'));
+      await w.getByRole('button',{name:'Finalizar valoración',exact:true}).click();
+      assert.equal(await w.evaluate(()=>S.valoracionesFlexibles[1].id),borrador.id);
       assert.equal(await w.evaluate(()=>S.valoracionesFlexibles[1].nota),4);
       await w.evaluate(()=>{
         const r=S.valoracionesFlexibles[1],per=S.config.periodos[0];
