@@ -430,3 +430,112 @@ caso('X8','El Excel de todo el grupo requiere confirmación y excluye otros grup
   op=ctx.exportarGrupoRegistro();ctx.responderConfirmacion(true);await op;
   assert.equal(llamadas.excel.length,3);assert.equal(ui.regF.alumnoId,'A');
 });
+
+// 2.13.2. Casos límite y controles positivos de la auditoría de 2.13.1.
+caso('Y1','Recuperación anual y del periodo rechazan 45 y conservan el 3,4 anterior',({ctx,p})=>{
+  for(const pid of [p.id,'anual']){
+    for(const value of ['3,4','45','-1'])ctx.ponerRecuperacion('g','ar',pid,'A',{value});
+    assert.equal(ctx.recuperacion('g','ar',pid,'A'),3.4);
+  }
+});
+caso('Y2','Escala e historial no reintroducen cifras de otra escala',({ctx,S,planilla})=>{
+  planilla();ctx.aplicarEscala('1-100');ctx.registrarNota('a','A',90);ctx.aplicarEscala('1-5');
+  assert.equal(S.config.escalaMax,100);ctx.cambiarNumeroConfig('escalaMax',{value:'80'});
+  assert.equal(S.config.escalaMax,100);ctx.registrarNota('a','A',null);
+  ctx.aplicarEscala('1-5');ctx.restaurarNotaRegistro('a','A',90);
+  assert.equal(S.config.escalaMax,5);assert.equal(ctx.nota('a','A'),null);
+});
+caso('Y3','La nota necesaria basta para alcanzar el mínimo a la precisión indicada',({ctx,S,planilla})=>{
+  planilla();
+  for(const d of [0,1,2]){
+    S.config.decimales=d;
+    for(let i=10;i<50;i++){
+      ctx.registrarNota('a','A',i/10);ctx.registrarNota('b','A',null);
+      const r=ctx.notaNecesariaPeriodo(S.planillas[0],'A');
+      const v=Math.max(1,+ctx.fmtNota(r.necesaria));
+      if(v<=5){ctx.registrarNota('b','A',v);assert.ok(ctx.redondear(ctx.notaFinal(S.planillas[0],'A'))>=3)}
+    }
+  }
+});
+async function tablaRevision(e,filas){
+  const {S,ctx}=e;
+  Object.assign(S.alumnos[0],{nombres:'Ana',apellidos:'Paz',documento:'101'});
+  Object.assign(S.alumnos[1],{nombres:'José',apellidos:'Rey',documento:'102'});
+  ctx.api.abrirTabla=async()=>({ok:true,nombre:'Prueba',filas:[['Nombre','Documento','Lectura'],...filas]});
+  await ctx.importarNotas();return ctx._imp;
+}
+caso('Y4','Un documento contradictorio se revisa y una columna consecutiva se puede incluir',async e=>{
+  e.planilla();const {ctx}=e;const imp=await tablaRevision(e,[['José Rey','101',1],['José Rey','102',2],['Eva','103',3]]);
+  assert.equal(imp.columnas[0].activa,false);imp.columnas[0].activa=true;ctx.ejecutarImportacionNotas();
+  assert.equal(ctx.nota('a','A'),null);assert.equal(ctx.nota('a','B'),2);
+});
+caso('Y5','Máximos negativos, atípicos y destinos con rúbrica no alteran la planilla',async e=>{
+  e.planilla();const {ctx}=e;ctx.registrarNota('a','A',4.1);
+  const imp=await tablaRevision(e,[['Ana Paz','101','4.5'],['José Rey','102','45']]);imp.sobrescribir=true;
+  ctx.ejecutarImportacionNotas();assert.equal(ctx.nota('a','A'),4.1);assert.equal(ctx.nota('a','B'),null);
+  Object.assign(imp.columnas[0],{max:-1,confirmado:true});ctx.ejecutarImportacionNotas();assert.equal(ctx.nota('a','A'),4.1);
+  imp.columnas[0].max=100;ctx.buscarActividad('a').rubricaId='ins-exposicion';ctx.ejecutarImportacionNotas();
+  assert.equal(ctx.nota('a','A'),4.1);assert.equal(ctx.nota('a','B'),null);
+});
+caso('Y6','La confirmación de un máximo válido permite convertir el lote',async e=>{
+  e.planilla();const imp=await tablaRevision(e,[['Ana Paz','101','80']]);imp.columnas[0].confirmado=true;
+  e.ctx.ejecutarImportacionNotas();assert.equal(e.ctx.nota('a','A'),4);
+});
+for (const tipo of ['Grupo','Alumno'])caso('Y7.'+tipo,'Cancelar la baja si llegó una nota durante el respaldo',async({ctx,S,planilla,movil})=>{
+  planilla();const enviar=await movil();
+  ctx.api.respaldoPrevio=async()=>{assert.equal((await enviar(4.8)).codigo,200);return true};
+  const op=ctx['eliminar'+tipo](tipo==='Grupo'?'g':'A');ctx.responderConfirmacion(true);await op;
+  assert.equal(ctx.nota('a','A'),4.8);assert.equal(S.alumnos.length,2);assert.equal(S.grupos.length,1);
+});
+caso('Y8','El cierre protege al estudiante aunque solo tenga una entrega',async({ctx,S,planilla,p,el})=>{
+  planilla();ctx.registrarEntrega('a','A','E');el('cierre-motivo').value='Prueba';
+  await ctx.confirmarCierreDocente(p.id,false);ctx.confirmar=async()=>true;
+  await ctx.eliminarAlumno('A');assert.equal(S.alumnos.length,2);assert.equal(ctx.entrega('a','A'),'E');
+});
+caso('Y9','Una valoración sin matrícula ya no invita a continuar',({ctx,S,formulario,el})=>{
+  formulario();ctx.flexRespuesta(0,'0');ctx.flexGuardarValoracion(true);S.alumnos.shift();ctx.flexHistorial();
+  assert.match(el('modal').innerHTML,/Solo lectura/);assert.doesNotMatch(el('modal').innerHTML,/Continuar borrador/);
+});
+for (const accion of ['asistencia','entrega'])for(const lado of ['pc','mov'])caso('Y10.'+accion+'.'+lado,'Cola real con dos versiones distintas y resolución explícita',async e=>{
+  e.planilla();const {ctx,S}=e;const {ejecutar,m,red,pendientes,nodos}=await cliente(e);
+  ejecutar("Object.assign(ctx,{fecha:'2026-03-12',grupoId:'g',areaId:'ar'});ctx.datos.asistencia={};actividadSel='a'");
+  red.activa=false;
+  if(accion==='asistencia')m.marcar('A','P');else m.cambiarEntrega('A',nodo());
+  await vuelta();const propuesta=pendientes()[0].cuerpo.estado;
+  if(accion==='asistencia')ctx.cambiarAsistencia({fecha:'2026-03-12',grupoId:'g',areaId:'ar'},d=>d.A='A',false);
+  else ctx.registrarEntrega('a','A',propuesta==='N'?'E':'N');
+  const leer=()=>accion==='asistencia'?S.asistencia['g|ar']['2026-03-12'].A:ctx.entrega('a','A');
+  const pc=leer();red.activa=true;await m.procesarCola();assert.ok(pendientes()[0].conflicto);assert.equal(leer(),pc);
+  m.revisarCola();const enviar=m.procesarCola;m.procesarCola=()=>{};
+  nodos['#'+lado+'-0'].onclick();await enviar();
+  assert.equal(leer(),lado==='pc'?pc:propuesta);assert.equal(pendientes().length,0);
+});
+for(const accion of ['anotacion','pendiente','puntos'])caso('Y11.'+accion,'Reintentar después de recargar conserva una sola operación',async e=>{
+  const {ctx,run}=e;const {m,red,pendientes}=await cliente(e);red.activa=false;
+  m.enviar(accion,{grupoId:'g',alumnoId:'A',motivo:0,texto:'Prueba'});await vuelta();
+  const body={...pendientes()[0].cuerpo,token:'ejemplo-temporal'};assert.ok(body.operacionId);
+  const enviar=b=>ctx.atenderCelular(accion,{...b},'127.0.0.1');
+  const leer=()=>run(accion==='puntos'?"puntosAlumno(juego('g'),'A')":accion==='anotacion'?'S.anotaciones.length':'S.pendientes.length');
+  assert.equal((await enviar(body)).codigo,200);assert.equal(leer(),1);
+  run('S=migrar(JSON.parse(JSON.stringify(S)))');
+  assert.equal((await enviar(body)).codigo,200);assert.equal(leer(),1);
+  assert.equal((await enviar({...body,operacionId:'otra-accion'})).codigo,200);assert.equal(leer(),2);
+});
+caso('Y12','La serie vincula la hoja a su alumno original aunque cambie el orden',({ctx,S})=>{
+  const p={id:'pr',grupoId:'g',preguntas:[ctx.nuevaPregunta()]};S.pruebas.push(p);
+  p.loteOMR=ctx.crearLoteOMR(p,ctx.alumnosDe('g'));
+  S.alumnos.unshift({id:'N',grupoId:'g',apellidos:'001',nombres:'Nuevo',activo:true});
+  const r={serie:p.loteOMR.serie,numero:1};
+  assert.equal(ctx.alumnosDe('g')[0].id,'N');assert.equal(ctx.alumnoHojaOMR(p,r).id,'A');
+  assert.ok(!ctx.alumnoHojaOMR(p,{numero:1}));assert.ok(!ctx.alumnoHojaOMR({...p,id:'otra'},r));
+  S.alumnos.find(a=>a.id==='A').activo=false;assert.ok(!ctx.alumnoHojaOMR(p,r));
+});
+caso('Y13','El aviso de asistencia espera a todos los estudiantes activos',({ctx,S})=>{
+  const hoy=ctx.hoyISO();ctx.clasesDelDia=()=>[{b:{id:'1',inicio:'00:00',fin:'00:00'},c:{grupoId:'g',areaId:'ar'}}];
+  const alertas=()=>ctx.calcularAlertas().filter(x=>x.clave.startsWith('asis|')).length;
+  S.asistencia['g|ar']={[hoy]:{A:'P'}};assert.equal(alertas(),1);S.asistencia['g|ar'][hoy].B='A';assert.equal(alertas(),0);
+});
+caso('Y14','Pizarra distingue una imagen cambiada de otra idéntica',({ctx})=>{
+  const a=ctx.pzFirmaRecursos({imagen:'AAAA'});assert.ok(ctx.pzMismosRecursos(a,{imagen:'AAAA'}));
+  assert.ok(!ctx.pzMismosRecursos(a,{imagen:'BBBB'}));
+});

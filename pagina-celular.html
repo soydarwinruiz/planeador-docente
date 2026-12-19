@@ -67,7 +67,7 @@ async function api(accion, cuerpo = {}) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (d.revincular) { token = ''; localStorage.removeItem(LS.token); pantallaVincular(d.error); }
-    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, conflicto:d.conflicto, actual:d.actual, alumno:d.alumno, actividad:d.actividad });
+    throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, revisarHoja:d.revisarHoja, conflicto:d.conflicto, actual:d.actual, alumno:d.alumno, actividad:d.actividad });
   }
   return d;
 }
@@ -75,30 +75,46 @@ async function api(accion, cuerpo = {}) {
 // ---------- Cola de envíos: lo que se marca sin señal se envía al volver la conexión ----------
 let cola = JSON.parse(localStorage.getItem(LS.cola) || '[]'), enviando = false;
 function guardarCola() { localStorage.setItem(LS.cola, JSON.stringify(cola)); const c = $('#cola'); c.style.display = cola.length ? 'inline' : 'none'; c.textContent = '⏳ ' + cola.length + ' por enviar'; }
+// Un reintento conserva el mismo identificador incluso después de recargar la página.
+function identificarEnvio(item) {
+  if (['puntos','anotacion','pendiente'].includes(item.accion) && !item.cuerpo.operacionId) {
+    item.cuerpo.operacionId = 'cel-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  }
+}
+if (cola.length) {
+  cola.forEach(identificarEnvio);
+  localStorage.setItem(LS.cola, JSON.stringify(cola));
+}
 function enviar(accion, cuerpo) {
   if (!info || !info.contextoAnio) return aviso('Abre Inicio para verificar el año lectivo.');
   const item = { accion, cuerpo:{...cuerpo,anio:info.anio,contextoAnio:info.contextoAnio} };
-  const anterior = accion === 'nota' && cola.find(a => a.conflicto && mismaCasilla(a,item));
+  identificarEnvio(item);
+  const anterior = cola.find(a => a.conflicto && mismaCasilla(a,item));
   if (anterior) {
     item.conflicto = true; item.revision = anterior.revision;
-    aviso('Hay una diferencia pendiente. Revisa las notas en Inicio.');
+    aviso('Hay una diferencia pendiente. Revisa los pendientes en Inicio.');
   }
   cola.push(item); guardarCola(); procesarCola();
 }
 function mismaCola(x) { return info && x.cuerpo.contextoAnio === info.contextoAnio && +x.cuerpo.anio === +info.anio; }
 function mismaCasilla(a,b) {
-  return a.accion === 'nota' && b.accion === 'nota' && mismaCola(a) && mismaCola(b) &&
-    a.cuerpo.actividadId === b.cuerpo.actividadId && a.cuerpo.alumnoId === b.cuerpo.alumnoId;
+  if (!mismaCola(a) || !mismaCola(b) || a.accion !== b.accion || a.cuerpo.alumnoId !== b.cuerpo.alumnoId) return false;
+  if (a.accion === 'asistencia') return ['fecha','grupoId','areaId'].every(k => a.cuerpo[k] === b.cuerpo[k]);
+  return ['nota','entrega'].includes(a.accion) && a.cuerpo.actividadId === b.cuerpo.actividadId;
 }
 function nuevaOperacionNota() { return 'nota-'+Date.now()+'-'+Math.random().toString(36).slice(2); }
 function revisarCola() {
-  const conflictos = cola.filter(x => mismaCola(x) && x.conflicto && x.accion==='nota' && x.revision);
-  const valor = v => v == null || v === '' ? 'Sin nota' : esc(v);
+  const conflictos = cola.filter(x => mismaCola(x) && x.conflicto && x.revision);
+  const valor = (x,v) => {
+    if (x.accion==='nota') return v == null || v === '' ? 'Sin nota' : esc(v);
+    const nombres = x.accion==='asistencia' ? {P:'Presente',A:'Ausente',T:'Tarde',E:'Excusa'} : {E:'Entregado',N:'Sin entregar',T:'Tarde'};
+    return esc(nombres[v] || v || 'Sin registrar');
+  };
   const ultimas = conflictos.filter((x,i) => !conflictos.slice(i+1).some(y => mismaCasilla(x,y)));
   const otros = cola.filter(x => (!mismaCola(x) || x.conflicto) && !conflictos.includes(x));
   $('#app').innerHTML = '<h2>Revisar pendientes</h2>' + ultimas.map((x,i) =>
-    '<div class="tarjeta"><b>'+esc(x.revision.alumno)+' · '+esc(x.revision.actividad)+'</b><p>Computador al detectar el cambio · '+valor(x.revision.actual)+
-    '</p><p>Última propuesta del celular · '+valor(x.cuerpo.valor)+'</p><button class="sec" id="pc-'+i+'">Conservar la del computador</button> '+
+    '<div class="tarjeta"><b>'+esc(x.revision.alumno)+' · '+esc(x.revision.actividad)+'</b><p>Computador al detectar el cambio · '+valor(x,x.revision.actual)+
+    '</p><p>Última propuesta del celular · '+valor(x,x.accion==='nota'?x.cuerpo.valor:x.cuerpo.estado)+'</p><button class="sec" id="pc-'+i+'">Conservar la del computador</button> '+
     '<button class="primario" id="mov-'+i+'">Usar la del celular</button></div>').join('') +
     (otros.length ? '<div class="tarjeta"><p>'+otros.length+' pendientes de otro año o con otros conflictos.</p><button id="descartar-otros">Descartar esos pendientes</button></div>' : '') +
     '<button class="sec" onclick="cargarInicio()">Volver a Inicio</button>';
@@ -107,7 +123,8 @@ function revisarCola() {
       if (!mismaCola(x) || !cola.includes(x)) return cargarInicio();
       cola=cola.filter(a=>!mismaCasilla(a,x));
       if (usarMovil) {
-        cola.push({accion:'nota',cuerpo:{...x.cuerpo,notaAnterior:x.revision.actual,operacionId:nuevaOperacionNota()}});
+        const cambio = x.accion==='nota' ? {notaAnterior:x.revision.actual,operacionId:nuevaOperacionNota()} : {estadoAnterior:x.revision.actual};
+        cola.push({accion:x.accion,cuerpo:{...x.cuerpo,...cambio}});
       }
       guardarCola(); procesarCola(); revisarCola();
     };
@@ -128,7 +145,7 @@ async function procesarCola() {
       const x = cola.find(x => mismaCola(x) && !x.conflicto);
       try { await api(x.accion, x.cuerpo); cola=cola.filter(a=>a!==x); guardarCola(); }
       catch (e) {
-        if (e.conflicto && x.accion === 'nota' && e.actual !== undefined) {
+        if (e.conflicto && ['nota','asistencia','entrega'].includes(x.accion) && e.actual !== undefined) {
           for (const y of cola) if (mismaCasilla(y,x)) {
             y.conflicto=true; y.revision={actual:e.actual,alumno:e.alumno,actividad:e.actividad};
           }
@@ -257,9 +274,9 @@ function vAsistencia() {
     <p class="ayuda" style="text-align:center">P presente · A ausente · T tarde · E excusa. Tocar de nuevo quita la marca.</p>`;
 }
 function marcar(alumnoId, e) {
-  const a = ctx.datos.asistencia; const estado = a[alumnoId] === e ? '' : e;
+  const a = ctx.datos.asistencia, estadoAnterior = a[alumnoId] || ''; const estado = estadoAnterior === e ? '' : e;
   if (estado) a[alumnoId] = estado; else delete a[alumnoId];
-  enviar('asistencia', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha, alumnoId, estado });
+  enviar('asistencia', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha, alumnoId, estado, estadoAnterior });
   vAsistencia();
 }
 function todosPresentes() {
@@ -328,7 +345,7 @@ function aplicarEntregaLocal({ actividadId, alumnoId, estado, fecha }) {
 function cambiarEntrega(alumnoId, boton) {
   const anterior = (ctx.datos.entregas[actividadSel] || {})[alumnoId] || '';
   const estado = CICLO_ENTREGA[(CICLO_ENTREGA.indexOf(anterior) + 1) % CICLO_ENTREGA.length];
-  const cambio = { actividadId: actividadSel, alumnoId, estado, fecha: ctx.fecha };
+  const cambio = { actividadId: actividadSel, alumnoId, estado, estadoAnterior: anterior, fecha: ctx.fecha };
   aplicarEntregaLocal(cambio);
   boton.outerHTML = botonEntrega(alumnoId);
   enviar('entrega', cambio);
@@ -368,7 +385,24 @@ async function enviarFoto(input) {
   try {
     const imagen = await reducirFoto(f, cam.modo === 'omr' ? 1800 : 1600);
     const cuerpo = cam.modo === 'omr' ? { tipo: 'omr', pruebaId: cam.pruebaId, imagen } : { tipo: 'trabajo', grupoId: ctx.grupoId, alumnoId: cam.alumnoId, actividadId: ($('#cam-act') ? $('#cam-act').value : '') || '', imagen };
-    const r = await api('foto', cuerpo);
+    let r;
+    try { r = await api('foto', cuerpo); }
+    catch (error) {
+      if (!error.revisarHoja || !est.isConnected) throw error;
+      est.innerHTML = '<p>'+esc(error.message)+'</p><select id="cam-confirmar"><option value="">Selecciona el estudiante</option>'+
+        ctx.datos.alumnos.map(a => '<option value="'+esc(a.id)+'">'+esc(a.nombre)+'</option>').join('')+
+        '</select><button class="primario" id="cam-registrar">Registrar para este estudiante</button>';
+      $('#cam-registrar').onclick = async function() {
+        const alumnoId = $('#cam-confirmar').value;
+        if (!alumnoId) return aviso('Selecciona un estudiante.');
+        this.disabled = true;
+        try {
+          const res = await api('foto',{...cuerpo,alumnoId});
+          cam.resultados.unshift(res); vCamara(); $('#cam-estado').textContent = 'Registrado para '+res.nombre;
+        } catch (e) { this.disabled = false; aviso(e.message); }
+      };
+      return;
+    }
     if (cam.modo === 'omr') { cam.resultados.unshift(r); vCamara(); $('#cam-estado').innerHTML = `✔ <b>${esc(r.nombre)}</b>: ${esc(r.nota)} (${r.correctas} de ${r.total}). Toma la siguiente.`; if (navigator.vibrate) navigator.vibrate(80); }
     else { est.textContent = '✔ Foto enviada al computador. Abre la retroalimentación con IA allí.'; }
   } catch (e) { est.textContent = '⚠ ' + e.message; }

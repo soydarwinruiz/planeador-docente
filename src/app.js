@@ -559,8 +559,8 @@ function vistasMenu(incluirOcultas = false) {
   return incluirOcultas ? lista : lista.filter((v) => VISTAS_FIJAS.includes(v.id) || !ocultos.has(v.id));
 }
 function vistaVisible(id) { return !(S.config.menu?.ocultos || []).includes(id); }
-function renderNav() {
-  const insignia = typeof numeroAlertas === 'function' ? numeroAlertas() : 0;
+function renderNav(alertasInicio) {
+  const insignia = typeof numeroAlertas === 'function' ? numeroAlertas(alertasInicio) : 0;
   document.getElementById('nav').innerHTML = vistasMenu().map((v) =>
     `<button class="${ui.vista === v.id || (ui.vista === 'menuDocente' && v.id === 'personal-' + S.config.menusDocente?.[ui.params.indice]?.id) || (ui.vista === 'editor' && v.id === 'planeaciones') || ((ui.vista === 'alumnos' || ui.vista === 'perfil') && v.id === 'grupos') || (ui.vista === 'piarEditor' && v.id === 'piar') || ((ui.vista === 'pruebaEditor' || ui.vista === 'bancoPreguntas') && v.id === 'pruebas') || (ui.vista === 'pizarra' && v.id === 'pizarras') ? 'activo' : ''}" onclick="${v.id === 'miClase' ? 'abrirMiClase()' : `ir('${v.id}')`}" title="${esc(v.nombre)}"><span class="ico">${v.ico}</span><span class="nom">${esc(v.nombre)}</span>${v.id === 'inicio' && insignia ? `<span class="insignia" title="Alertas y pendientes">${insignia}</span>` : ''}</button>`
   ).join('');
@@ -570,16 +570,17 @@ function renderNav() {
 const RENDERS = {};
 function render() {
   capturarPendiente();
-  renderNav();
   const fn = RENDERS[ui.vista] || RENDERS.inicio;
-  document.getElementById('contenido').innerHTML = (ui.archivo ? bandaArchivo() : '') + (ui.vista === 'inicio' && ui.novedades ? tarjetaNovedades(ui.novedades) : '') + fn(ui.params);
+  const alertasInicio = fn === RENDERS.inicio ? calcularAlertas() : undefined;
+  renderNav(alertasInicio);
+  document.getElementById('contenido').innerHTML = (ui.archivo ? bandaArchivo() : '') + (ui.vista === 'inicio' && ui.novedades ? tarjetaNovedades(ui.novedades) : '') + (alertasInicio ? fn(ui.params, alertasInicio) : fn(ui.params));
   if (ui.vista === 'inicio') recuperarPendiente();
   aplicarMenu();
   if (RENDERS[ui.vista + '_despues']) RENDERS[ui.vista + '_despues'](ui.params);
 }
 
 // ---------- Inicio ----------
-RENDERS.inicio = () => {
+RENDERS.inicio = (_params, alertas = calcularAlertas()) => {
   const c = S.config;
   const hoy = hoyISO();
   const limite = sumarDias(hoy, 7);
@@ -594,7 +595,6 @@ RENDERS.inicio = () => {
   const periodo = periodoDeFecha(hoy);
   const borradores = S.planeaciones.filter((p) => p.estado !== 'terminada').length;
   const configurado = c.institucion && c.docente;
-  const alertas = calcularAlertas();
   const conAlertas = alertas.length || ['calificaciones','asistencia','calendario','comunicados'].some(vistaVisible);
   const planear = vistaVisible('planeaciones');
   const grupos = vistaVisible('grupos');

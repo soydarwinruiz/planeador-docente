@@ -161,6 +161,7 @@ function seleccionParaRestaurar(r, valor, historial, indice) {
 }
 function restaurarNotaRegistro(actId, alumnoId, valor, indice) {
   if(actId.startsWith('rec:')?!permitirPeriodoDocente(actId.slice(4).split('|')[2]):!permitirActividadDocente(actId))return;
+  if (valor != null && !notaEnEscalaActual(valor)) return aviso('La nota histórica está fuera de la escala actual. Se conservó la planilla.', 'error');
   let avisoCriterios = '';
   if (actId.startsWith('rec:')) {
     const k = actId.slice(4);
@@ -223,10 +224,13 @@ async function exportarGrupoRegistro() {
   }
 }
 function exportarRegistroNotas(lista = filtrarRegistroNotas(ui.cal,ui.regF || {}), c = ui.cal) {
+  const indice = new Map(S.alumnos.map(a => [a.id,a]));
+  const fecha = new Intl.DateTimeFormat('es-CO');
+  const hora = new Intl.DateTimeFormat('es-CO', {hour:'2-digit', minute:'2-digit'});
   const filas = [['Fecha del cambio', 'Hora', 'Estudiante', 'Grupo', 'Área', 'Periodo', 'Componente', 'Actividad', 'Nota anterior', 'Nota nueva', 'Desde', 'Fecha de entrega']];
   for (const r of lista) {
-    const a = porId(S.alumnos, r.al), d = new Date(r.f);
-    filas.push([d.toLocaleDateString('es-CO'), d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), a ? nombreAlumno(a) : '', nombreGrupoId(r.g), nombreArea(r.ar), r.p === 'anual' ? 'Año' : nombrePeriodo(r.p), r.c || '', r.n || '', textoNotaReg(r.antes), textoNotaReg(r.despues), (ORIGENES_REG[r.o] || r.o).replace(/^\S+\s/, ''), fechaDeEntrega(r.act, r.al)]);
+    const a = indice.get(r.al), d = new Date(r.f), valida = Number.isFinite(d.getTime());
+    filas.push([valida ? fecha.format(d) : '', valida ? hora.format(d) : '', a ? nombreAlumno(a) : '', nombreGrupoId(r.g), nombreArea(r.ar), r.p === 'anual' ? 'Año' : nombrePeriodo(r.p), r.c || '', r.n || '', textoNotaReg(r.antes), textoNotaReg(r.despues), (ORIGENES_REG[r.o] || r.o).replace(/^\S+\s/, ''), fechaDeEntrega(r.act, r.al)]);
   }
   exportarExcel(`Registro de cambios de notas ${nombreGrupoId(c.grupoId)} ${nombreArea(c.areaId)}`, filas);
 }

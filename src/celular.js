@@ -151,6 +151,8 @@ async function atenderCelular(accion, b, ip) {
   if (!['inicio','desvincular'].includes(accion) && (b.contextoAnio !== actual.config.identidadAnio || +b.anio !== +actual.config.anio))
     return celFalla(409, 'La solicitud pertenece a otro año lectivo o a una sesión antigua. Abre Inicio y revisa los pendientes.', { otroAnio:true });
   if (['nota','rubrica','entrega'].includes(accion) && periodoCerradoDocente(periodoActividadDocente(b.actividadId,actual),actual)) return celFalla(409,'El periodo de esta actividad está cerrado. Reábrelo desde Tiza.',{conflicto:true});
+  if (['puntos','anotacion','pendiente'].includes(accion) && !b.operacionId)
+    return celFalla(409, 'Recarga la página del celular para enviar los pendientes sin duplicarlos.');
   if (accion === 'foto') return ui.archivo ? celFalla(409, 'En el computador se está consultando un año anterior: vuelve al año en curso.') : fn(b, disp);
   return conAnioActual(() => fn(b, disp));
 }
@@ -193,6 +195,30 @@ function actividadPorId(id) {
 
 // Las respuestas que se perdieron en la red se pueden reintentar sin repetir la edición.
 const operacionesNotaMovil = new Map();
+// La respuesta y el cambio entran en el mismo guardado del año. Dos pulsaciones
+// voluntarias, aunque lleven el mismo texto, tienen identificadores distintos.
+function aplicarEnvioCelular(accion, cuerpo, dispositivo, aplicar) {
+  // El cliente guarda el ID antes del primer envío. Los llamadores locales
+  // pueden conservar el propio objeto para reintentar una acción en memoria.
+  if (cuerpo.operacionId == null) cuerpo.operacionId = uid();
+  const id = cuerpo.operacionId;
+  if (typeof id !== 'string' || !ID_SEGURO.test(id)) return celFalla(400,'Identificador de operación no válido.');
+  const clave = JSON.stringify([S.config.identidadAnio,dispositivo?.id,accion,id]);
+  const anteriores = S.operacionesCelular || {};
+  if (Object.hasOwn(anteriores, clave)) return celOk(anteriores[clave]);
+  const r = aplicar();
+  if (r.codigo === 200) {
+    anteriores[clave] = r.datos;
+    S.operacionesCelular = anteriores;
+    guardar();
+  }
+  return r;
+}
+function conflictoEstadoMovil(actual, alumnoId, actividad) {
+  return celFalla(409, 'El registro cambió en el computador. Revisa los pendientes en Inicio.', {
+    conflicto:true, actual, alumno:nombreAlumno(porId(S.alumnos,alumnoId)), actividad
+  });
+}
 const ACCIONES_CEL = {
   inicio(b, disp) {
     const hoy = hoyISO();
@@ -238,11 +264,15 @@ const ACCIONES_CEL = {
         momentos: ses ? MOMENTOS.map((m) => ({ t: m.t, texto: ses[m.k] || '', med: ses[m.k + 'Med'] || '' })).filter((m) => m.texto || m.med) : [] } : null,
     });
   },
-  asistencia({ grupoId, areaId, fecha, alumnoId, estado }) {
+  asistencia({ grupoId, areaId, fecha, alumnoId, estado, estadoAnterior }) {
     if (!grupoValido(grupoId) || !porId(S.areas, areaId)) return celFalla(404, 'Grupo o área no válidos.');
     if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
     if (estado && !ESTADOS_ASIS[estado]) return celFalla(400, 'Estado no válido.');
-    cambiarAsistencia({grupoId, areaId, fecha: fecha || hoyISO()}, dia => {
+    fecha = fecha || hoyISO();
+    const actual = S.asistencia[grupoId + '|' + areaId]?.[fecha]?.[alumnoId] || '';
+    if (actual === estado) return celOk();
+    if (actual !== (estadoAnterior ?? '')) return conflictoEstadoMovil(actual, alumnoId, 'Asistencia · ' + nombreArea(areaId) + ' · ' + fecha);
+    cambiarAsistencia({grupoId, areaId, fecha}, dia => {
       if (estado) dia[alumnoId] = estado; else delete dia[alumnoId];
     }, false);
     refrescarPorCelular(['asistencia', 'inicio', 'seguimiento', 'miClase']);
@@ -329,38 +359,47 @@ const ACCIONES_CEL = {
     const pl=buscarPlanilla(grupoId,areaId,periodoId),per=porId(S.config.periodos,periodoId);
     return celOk({nota:pl?notaFinal(pl,alumnoId):null,asistencia:asistenciaAlumno(alumnoId,grupoId,per),competencias:(S.competenciasDocente||[]).filter(c=>c.grupoId===grupoId&&c.areaId===areaId&&c.periodoId===periodoId).map(c=>({nombre:c.nombre,...resultadoCompetenciaDocente(c,alumnoId)}))});
   },
-  anotacion({ grupoId, areaId, alumnoId, tipo, texto }) {
-    texto = String(texto || '').trim().slice(0, 2000);
-    if (!texto) return celFalla(400, 'Escribe la anotación.');
-    if (!grupoValido(grupoId)) return celFalla(404, 'Grupo no válido.');
-    const fecha = hoyISO();
-    if (alumnoId) {
+  anotacion(cuerpo, dispositivo) {
+    return aplicarEnvioCelular('anotacion', cuerpo, dispositivo, () => {
+      let { grupoId, areaId, alumnoId, tipo, texto } = cuerpo;
+      texto = String(texto || '').trim().slice(0, 2000);
+      if (!texto) return celFalla(400, 'Escribe la anotación.');
+      if (!grupoValido(grupoId)) return celFalla(404, 'Grupo no válido.');
+      const fecha = hoyISO();
+      if (alumnoId) {
+        if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
+        (S.anotaciones ||= []).push({ id: uid(), alumnoId, grupoId, areaId: areaId || '', fecha, tipo: TIPOS_ANOTACION[tipo] ? tipo : 'general', texto, origen: 'celular', creada: new Date().toISOString() });
+      } else {
+        // Anotación del grupo: va a las novedades del diario de campo de la clase de hoy
+        let d = entradaDiario(grupoId, areaId || '', fecha);
+        if (!d) { d = { id: uid(), creado: new Date().toISOString(), grupoId, areaId: areaId || '', fecha, clima: '', logrado: '', pendiente: '', novedades: '' }; S.diario.push(d); }
+        d.novedades = [d.novedades, texto].filter(Boolean).join('\n');
+      }
+      guardar(); refrescarPorCelular(['seguimiento', 'diario', 'inicio']);
+      return celOk();
+    });
+  },
+  puntos(cuerpo, dispositivo) {
+    return aplicarEnvioCelular('puntos', cuerpo, dispositivo, () => {
+      let { grupoId, alumnoId, motivo } = cuerpo;
       if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
-      (S.anotaciones ||= []).push({ id: uid(), alumnoId, grupoId, areaId: areaId || '', fecha, tipo: TIPOS_ANOTACION[tipo] ? tipo : 'general', texto, origen: 'celular', creada: new Date().toISOString() });
-    } else {
-      // Anotación del grupo: va a las novedades del diario de campo de la clase de hoy
-      let d = entradaDiario(grupoId, areaId || '', fecha);
-      if (!d) { d = { id: uid(), creado: new Date().toISOString(), grupoId, areaId: areaId || '', fecha, clima: '', logrado: '', pendiente: '', novedades: '' }; S.diario.push(d); }
-      d.novedades = [d.novedades, texto].filter(Boolean).join('\n');
-    }
-    guardar(); refrescarPorCelular(['seguimiento', 'diario', 'inicio']);
-    return celOk();
+      const m = motivosPuntos()[+motivo];
+      if (!m) return celFalla(400, 'Motivo no válido.');
+      darPuntos(grupoId, ['a:' + alumnoId], m.p, m.t);
+      refrescarPorCelular(['gamificacion']);
+      return celOk({ puntos: puntosAlumno(juego(grupoId), alumnoId) });
+    });
   },
-  puntos({ grupoId, alumnoId, motivo }) {
-    if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
-    const m = motivosPuntos()[+motivo];
-    if (!m) return celFalla(400, 'Motivo no válido.');
-    darPuntos(grupoId, ['a:' + alumnoId], m.p, m.t);
-    refrescarPorCelular(['gamificacion']);
-    return celOk({ puntos: puntosAlumno(juego(grupoId), alumnoId) });
-  },
-  entrega({ actividadId, alumnoId, estado, fecha }) {
+  entrega({ actividadId, alumnoId, estado, fecha, estadoAnterior }) {
     const x = actividadPorId(actividadId);
     if (!x) return celFalla(404, 'La actividad ya no existe.');
     if(periodoCerradoDocente(x.pl.periodoId))return celFalla(409,'El periodo está cerrado.',{conflicto:true});
     if (!alumnoDeGrupo(x.pl.grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
     if (estado && !Object.hasOwn(ESTADOS_ENTREGA, estado)) return celFalla(400, 'Estado no válido.');
     if (fecha != null && (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || isoLocal(deISO(fecha)) !== fecha)) return celFalla(400, 'Fecha de entrega no válida.');
+    const actual = entrega(actividadId,alumnoId) || '';
+    if (actual === estado) return celOk();
+    if (actual !== (estadoAnterior ?? '')) return conflictoEstadoMovil(actual, alumnoId, 'Entrega · ' + x.a.nombre);
     registrarEntrega(actividadId, alumnoId, estado, fecha || hoyISO());
     guardar(); refrescarPorCelular(['calificaciones', 'seguimiento', 'miClase', 'inicio']);
     return celOk();
@@ -379,8 +418,8 @@ const ACCIONES_CEL = {
       const { n, ops } = datosOMR(p);
       const r = leerHojaOMR(img, n, ops);
       if (!r.ok) return celFalla(422, 'No se encontraron las 4 marcas de la hoja. Toma la foto de frente, con buena luz, y que se vea la hoja completa.');
-      const a = r.numero ? alumnosDe(p.grupoId)[r.numero - 1] : null;
-      if (!a) return celFalla(422, 'Se leyó la hoja, pero no el número de lista. Revisa que esté marcado.');
+      const a = alumnoHojaOMR(p,r) || (alumnoId && alumnosDe(p.grupoId).find(x => x.id === alumnoId));
+      if (!a) return celFalla(409, 'No se pudo verificar la lista de impresión. Confirma el nombre escrito en la hoja.', {revisarHoja:true});
       registrarOMR(p, a, r, 'celular');
       refrescarPorCelular(['pruebaEditor', 'pruebas']);
       const res = resultadoAlumno(p, a.id);
@@ -394,12 +433,15 @@ const ACCIONES_CEL = {
     avisoFotoCelular();
     return celOk();
   },
-  pendiente({ texto, fecha }) {
-    texto = String(texto || '').trim().slice(0, 500);
-    if (!texto) return celFalla(400, 'Escribe el pendiente.');
-    S.pendientes.push({ id: uid(), texto, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hecho: false, creado: hoyISO() });
-    guardar(); refrescarPorCelular(['inicio']);
-    return celOk();
+  pendiente(cuerpo, dispositivo) {
+    return aplicarEnvioCelular('pendiente', cuerpo, dispositivo, () => {
+      let { texto, fecha } = cuerpo;
+      texto = String(texto || '').trim().slice(0, 500);
+      if (!texto) return celFalla(400, 'Escribe el pendiente.');
+      S.pendientes.push({ id: uid(), texto, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hecho: false, creado: hoyISO() });
+      guardar(); refrescarPorCelular(['inicio']);
+      return celOk();
+    });
   },
   pendienteHecho({ id }) {
     const p = porId(S.pendientes, id);

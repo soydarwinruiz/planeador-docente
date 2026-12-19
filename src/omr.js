@@ -5,7 +5,7 @@ const OMR = {
   pagina: { ancho: 215.9, alto: 279.4 },
   marcas: { x0: 18, y0: 52, x1: 197.9, y1: 266, lado: 9 }, // centros de las 4 marcas
   burbuja: 5.2, pasoX: 7.2, pasoY: 8.4,
-  idY: [10, 19], idX0: 34, // filas de decenas y unidades del número de lista
+  idY: [10, 18.5, 27], idX0: 34, // filas de centenas, decenas y unidades del número de lista
   respY0: 36, filasPorColumna: 20, columnaX: [12, 72, 132], numAncho: 8,
 };
 OMR.W = OMR.marcas.x1 - OMR.marcas.x0; OMR.H = OMR.marcas.y1 - OMR.marcas.y0;
@@ -13,16 +13,35 @@ const LETRAS_OMR = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 // Posiciones (mm relativos a la marca superior izquierda) de todas las burbujas
 function geometriaOMR(nPreg, nOps) {
-  const id = [0, 1].map((f) => Array.from({ length: 10 }, (_, d) => ({ u: OMR.idX0 + d * OMR.pasoX, v: OMR.idY[f] })));
+  const id = [0, 1, 2].map((f) => Array.from({ length: 10 }, (_, d) => ({ u: OMR.idX0 + d * OMR.pasoX, v: OMR.idY[f] })));
   const resp = Array.from({ length: nPreg }, (_, i) => {
     const col = Math.floor(i / OMR.filasPorColumna), fila = i % OMR.filasPorColumna;
     return Array.from({ length: nOps }, (_, j) => ({ u: OMR.columnaX[col] + OMR.numAncho + j * OMR.pasoX, v: OMR.respY0 + fila * OMR.pasoY }));
   });
-  return { id, resp };
+  // Un punto por columna permite distinguir una serie válida de un código incompleto.
+  const serie = Array.from({length:12}, (_,i) => OMR.idY.map(v => ({u:110+6*i,v})));
+  return { id, resp, serie };
 }
 
 // ---------- Hoja imprimible ----------
-function htmlHojaOMR(p, hojas) {
+function crearLoteOMR(p, lista) {
+  const alumnos = lista.map(a => a.id);
+  const preguntas = preguntasCerradas(p).slice(0,60).map(q => q.id);
+  const previo = p.loteOMR;
+  if (previo && previo.prueba === p.id && previo.grupo === p.grupoId &&
+      JSON.stringify(previo.alumnos) === JSON.stringify(alumnos) &&
+      JSON.stringify(previo.preguntas) === JSON.stringify(preguntas)) return previo;
+  const serie = Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v % 3).join('');
+  return { prueba:p.id, grupo:p.grupoId, alumnos, preguntas, serie };
+}
+function alumnoHojaOMR(p, r) {
+  const lote = p.loteOMR;
+  if (!lote || !r.serie || r.serie !== lote.serie || lote.grupo !== p.grupoId || lote.prueba !== p.id ||
+      JSON.stringify(lote.preguntas) !== JSON.stringify(preguntasCerradas(p).slice(0,60).map(q => q.id))) return null;
+  const id = lote.alumnos?.[r.numero - 1];
+  return id && alumnosDe(p.grupoId).find(a => a.id === id);
+}
+function htmlHojaOMR(p, hojas, lote = p.loteOMR) {
   const nPreg = Math.min(60, preguntasCerradas(p).length);
   const nOps = Math.min(6, Math.max(2, ...preguntasCerradas(p).map((q) => q.opciones.length)));
   const g = geometriaOMR(nPreg, nOps);
@@ -30,15 +49,17 @@ function htmlHojaOMR(p, hojas) {
   const abs = (u, v) => `left:${(m.x0 + u).toFixed(2)}mm;top:${(m.y0 + v).toFixed(2)}mm`;
   const burbuja = (u, v, txt, llena) => `<div class="b ${llena ? 'llena' : ''}" style="${abs(u - b / 2, v - b / 2)}">${llena ? '' : txt}</div>`;
   const hoja = (h) => {
-    const dec = h.numero != null ? Math.floor(h.numero / 10) : -1, uni = h.numero != null ? h.numero % 10 : -1;
+    const digitos = h.numero == null ? '' : String(h.numero).padStart(3,'0');
     return `<div class="pag">
       ${['x0', 'x1'].flatMap((x) => ['y0', 'y1'].map((y) => `<div class="marca" style="left:${m[x] - m.lado / 2}mm;top:${m[y] - m.lado / 2}mm"></div>`)).join('')}
       <div class="cab"><div class="inst">${esc((S.config.institucion || '').toUpperCase())}</div>
         <div class="tit">HOJA DE RESPUESTAS · ${esc(p.titulo || 'Prueba')}</div>
         <div class="datos"><span><b>Estudiante:</b> ${esc(h.nombre || '_______________________________________')}</span><span><b>Grupo:</b> ${esc(nombreGrupoId(p.grupoId))}</span><span><b>Fecha:</b> __________</span></div></div>
-      <div class="et" style="${abs(8, OMR.idY[0] - 8.5)}">N.° DE LISTA ${h.numero != null ? `(${h.numero})` : '— rellena tu número, ej.: 07 = decenas 0, unidades 7'}</div>
-      <div class="et" style="${abs(4, OMR.idY[0] - 2)}">Decenas</div><div class="et" style="${abs(4, OMR.idY[1] - 2)}">Unidades</div>
-      ${g.id[0].map((x, d) => burbuja(x.u, x.v, d, d === dec)).join('')}${g.id[1].map((x, d) => burbuja(x.u, x.v, d, d === uni)).join('')}
+      <div class="et" style="${abs(5, 1)}">N.° DE LISTA ${h.numero != null ? '('+digitos+')' : '· Ejemplo 007 para el número 7'}</div>
+      ${g.id.map((fila,i) => `<div class="et" style="${abs(4,OMR.idY[i]-2)}">${['Centenas','Decenas','Unidades'][i]}</div>` +
+        fila.map((x,d) => burbuja(x.u,x.v,d,String(d) === digitos[i])).join('')).join('')}
+      ${lote ? `<div class="et" style="${abs(109,1)}">SERIE · No marcar aquí</div>` +
+        g.serie.map((col,i) => { const x = col[+lote.serie[i]]; return burbuja(x.u,x.v,'',true); }).join('') : ''}
       ${g.resp.map((fila, i) => `<div class="num" style="${abs(fila[0].u - OMR.numAncho - 3.6, fila[0].v - 2.3)}">${i + 1}</div>${fila.map((x, j) => burbuja(x.u, x.v, LETRAS_OMR[j])).join('')}`).join('')}
       <div class="pie">Rellena completamente un solo círculo por pregunta con lápiz o lapicero oscuro. No dobles ni manches las marcas negras de las esquinas.</div>
     </div>`;
@@ -64,17 +85,24 @@ function dialogoHojasOMR(id) {
     <p class="ayuda">Hojas con marcas negras en las esquinas: después las calificas mostrándolas a la cámara del computador o con fotos del celular. ${preguntasCerradas(p).length > 60 ? '<b>Se incluyen las primeras 60 preguntas.</b>' : ''}</p>
     <label style="font-weight:normal;color:inherit;display:block;margin:8px 0"><input type="radio" name="omr-tipo" value="nombres" checked> <b>Una por estudiante</b>, con su nombre y número de lista ya marcados (${alumnosDe(p.grupoId).length} hojas)</label>
     <label style="font-weight:normal;color:inherit;display:block;margin:8px 0"><input type="radio" name="omr-tipo" value="blanco"> <b>En blanco</b>: cada estudiante rellena su número de lista <input type="number" id="omr-n" min="1" max="200" value="${alumnosDe(p.grupoId).length}" style="width:70px;display:inline-block"> hojas</label>
-    <details class="ayuda"><summary>Números de lista de ${esc(nombreGrupoId(p.grupoId))}</summary>${alumnosDe(p.grupoId).map((a, i) => `${i + 1}. ${esc(nombreAlumno(a))}`).join('<br>')}</details>
+    <details class="ayuda"><summary>Números de lista de ${esc(nombreGrupoId(p.grupoId))}</summary>${alumnosDe(p.grupoId).map((a, i) => `${String(i + 1).padStart(3,'0')}. ${esc(nombreAlumno(a))}`).join('<br>')}</details>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="generarHojasOMR('${id}')">Crear PDF</button></div>`);
 }
 async function generarHojasOMR(id) {
   const p = porId(S.pruebas, id);
   const tipo = document.querySelector('input[name=omr-tipo]:checked').value;
-  const hojas = tipo === 'nombres' ? alumnosDe(p.grupoId).map((a, i) => ({ nombre: tipoTitulo(`${a.nombres} ${a.apellidos}`), numero: i + 1 }))
+  const lista = alumnosDe(p.grupoId);
+  if (ui.archivo || lista.length > 999 || !lista.length) return aviso('Genera las hojas para un grupo activo de 1 a 999 estudiantes.', 'error');
+  const lote = crearLoteOMR(p,lista);
+  const hojas = tipo === 'nombres' ? lista.map((a, i) => ({ nombre: tipoTitulo(`${a.nombres} ${a.apellidos}`), numero: i + 1 }))
     : Array.from({ length: Math.max(1, +document.getElementById('omr-n').value || 1) }, () => ({ nombre: '', numero: null }));
   cerrarModal();
-  const r = await api.guardarPDF({ nombre: `Hojas de respuestas - ${p.titulo || 'prueba'}`, html: htmlHojaOMR(p, hojas) });
-  if (r.ok) aviso('PDF creado. Imprímelo al 100% (sin ajustar a la página).', 'ok'); else if (r.error) aviso(r.error, 'error');
+  const r = await api.guardarPDF({ nombre: `Hojas de respuestas - ${p.titulo || 'prueba'}`, html: htmlHojaOMR(p, hojas, lote) });
+  if (r.ok && !ui.archivo && porId(S.pruebas,id) === p) {
+    p.loteOMR = lote;
+    guardar();
+    aviso('PDF creado. Imprímelo al 100% (sin ajustar a la página).', 'ok');
+  } else if (r.error) aviso(r.error, 'error');
 }
 
 // ---------- Lectura óptica ----------
@@ -193,6 +221,8 @@ function leerHojaOMR(fuente, nPreg, nOps) {
   };
   const decidir = (valores) => {
     const orden = valores.map((v, i) => ({ v, i })).sort((a, b) => b.v - a.v);
+    // Si todas las opciones están rellenas, la más clara tampoco es fondo.
+    if (orden.every(x => x.v >= 0.48)) return -2;
     const fondo = orden[orden.length - 1].v;
     const umbral = Math.max(0.33, fondo + 0.22);
     const marcadas = orden.filter((x) => x.v >= umbral && x.v - fondo > 0.2 && x.v >= orden[0].v * 0.72);
@@ -202,9 +232,13 @@ function leerHojaOMR(fuente, nPreg, nOps) {
   };
   const g = geometriaOMR(nPreg, nOps);
   const dig = g.id.map((fila) => decidir(fila.map((x) => oscuridad(x.u, x.v))));
-  const numero = dig[0] >= 0 && dig[1] >= 0 ? dig[0] * 10 + dig[1] : null;
+  const codigo = g.serie.map(col => decidir(col.map(x => oscuridad(x.u,x.v))));
+  const serie = codigo.every(n => n >= 0) ? codigo.join('') : null;
+  // En impresos anteriores solo se leían dos dígitos. Su asignación siempre es manual.
+  const numero = dig.every(n => n >= 0) ? 100*dig[0] + 10*dig[1] + dig[2]
+    : !serie && dig[0] >= 0 && dig[1] >= 0 ? 10*dig[0] + dig[1] : null;
   const respuestas = g.resp.map((fila) => { const r = decidir(fila.map((x) => oscuridad(x.u, x.v))); return r >= 0 ? LETRAS_OMR[r] : r === -2 ? '*' : '-'; });
-  return { ok: true, numero, letras: respuestas.join(''), multiples: respuestas.filter((x) => x === '*').length, marcas };
+  return { ok: true, numero, serie: dig.every(n => n >= 0) ? serie : null, letras: respuestas.join(''), multiples: respuestas.filter((x) => x === '*').length, marcas };
 }
 
 // ---------- Interfaz de cámara ----------
@@ -259,14 +293,14 @@ function dibujarMarcas(r, v) {
 function datosOMR(p) { const c = preguntasCerradas(p); return { n: Math.min(60, c.length), ops: Math.min(6, Math.max(2, ...c.map((q) => q.opciones.length))) }; }
 function cuadroOMR(pid) {
   const v = document.getElementById('cam-video');
-  if (!v || !v.videoWidth || !camOMR) return;
+  if (!v || !v.videoWidth || !camOMR || camOMR.pendiente) return;
   const p = porId(S.pruebas, pid);
   const { n, ops } = datosOMR(p);
   const r = leerHojaOMR(v, n, ops);
   dibujarMarcas(r, v);
   const est = document.getElementById('cam-estado');
   if (!r.ok) { est.innerHTML = `<span class="ayuda">🔎 ${esc(r.error)}</span>`; camOMR.repetido = 0; return; }
-  const firma = r.numero + '|' + r.letras;
+  const firma = r.serie + '|' + r.numero + '|' + r.letras;
   camOMR.repetido = firma === camOMR.ultimo ? camOMR.repetido + 1 : 0;
   camOMR.ultimo = firma;
   if (camOMR.repetido < 1) { est.innerHTML = '<span class="ayuda">📄 Hoja detectada, leyendo…</span>'; return; }
@@ -274,20 +308,37 @@ function cuadroOMR(pid) {
 }
 function mostrarLecturaOMR(p, r, origen = 'cámara') {
   const est = document.getElementById('cam-estado');
-  const al = alumnosDe(p.grupoId);
-  const a = r.numero ? al[r.numero - 1] : null;
-  const ya = camOMR.registrados.find((x) => x.firma === r.numero + '|' + r.letras);
-  if (a && !ya) return registrarOMR(p, a, r, origen);
-  est.innerHTML = a ? `✔ <b>${esc(nombreAlumno(a))}</b> ya registrado. Pon la siguiente hoja.`
-    : `<b>No se pudo leer el número de lista.</b><p class="ayuda">Respuestas leídas: <code>${esc(r.letras)}</code></p>
-      <select id="cam-al">${al.map((x, i) => `<option value="${x.id}">${i + 1}. ${esc(nombreAlumno(x))}</option>`).join('')}</select>
-      <button class="btn primario" style="margin-top:6px" onclick="registrarOMR(porId(S.pruebas,'${p.id}'),porId(S.alumnos,document.getElementById('cam-al').value),${esc(JSON.stringify(r)).replace(/"/g, '&quot;')})">Registrar</button>`;
+  const a = alumnoHojaOMR(p,r);
+  const firma = r.serie + '|' + r.numero + '|' + r.letras;
+  if (a && camOMR?.registrados?.some(x => x.firma === firma)) {
+    est.innerHTML = `✔ <b>${esc(nombreAlumno(a))}</b> ya registrado. Pon la siguiente hoja.`;
+    return;
+  }
+  if (a) return registrarOMR(p, a, r, origen);
+  if (camOMR?.pendiente) return;
+  if (camOMR) camOMR.pendiente = true;
+  est.innerHTML = `<b>Confirma el estudiante</b><p>La hoja no coincide con la lista de impresión o es de una versión anterior. Verifica el nombre en el papel.</p>
+    <p>Respuestas: <code>${esc(r.letras)}</code></p>
+    <select id="cam-al"><option value="">Selecciona el estudiante</option>${alumnosDe(p.grupoId).map(x => `<option value="${esc(x.id)}">${esc(nombreAlumno(x))}</option>`).join('')}</select>
+    <button id="cam-aceptar" class="btn primario">Registrar</button>
+    <button id="cam-omitir" class="btn">Omitir</button>`;
+  const terminar = () => {
+    if (camOMR) { camOMR.pendiente = false; camOMR.repetido = 0; }
+  };
+  document.getElementById('cam-aceptar').onclick = () => {
+    const al = alumnosDe(p.grupoId).find(x => x.id === document.getElementById('cam-al').value);
+    if (!al) return aviso('Elige el estudiante que figura en la hoja.', 'error');
+    terminar();
+    registrarOMR(p, al, r, origen);
+  };
+  document.getElementById('cam-omitir').onclick = () => { terminar(); est.textContent = 'Hoja omitida.'; };
 }
 function registrarOMR(p, a, r, origen = 'cámara') {
+  if (ui.archivo || porId(S.pruebas,p.id) !== p || !a || a.grupoId !== p.grupoId || a.activo === false) return;
   (p.respuestas ||= {})[a.id] = r.letras.replace(/\*/g, '-');
   tocarPrueba(p);
   const res = resultadoAlumno(p, a.id);
-  camOMR?.registrados?.unshift({ firma: r.numero + '|' + r.letras, a, res, multiples: r.multiples }); // la cámara del PC puede no estar abierta (foto desde el celular)
+  camOMR?.registrados?.unshift({ firma: r.serie + '|' + r.numero + '|' + r.letras, a, res, multiples: r.multiples }); // la cámara del PC puede no estar abierta (foto desde el celular)
   sonidoOK();
   const est = document.getElementById('cam-estado');
   if (est) est.innerHTML = `<div style="font-size:18px">✔ <b>${esc(nombreAlumno(a))}</b></div><div style="font-size:28px;font-weight:800" class="${claseNota(res?.nota)}">${fmtNota(res?.nota)}</div>
@@ -297,6 +348,7 @@ function registrarOMR(p, a, r, origen = 'cámara') {
 }
 function sonidoOK() { try { const c = new AudioContext(); const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1320; g.gain.value = 0.12; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.12); } catch (e) { /* */ } }
 async function fotosOMR(pid, archivos) {
+  if (camOMR?.pendiente) return aviso('Confirma u omite primero la hoja anterior.');
   const p = porId(S.pruebas, pid);
   const { n, ops } = datosOMR(p);
   let ok = 0, mal = 0;
@@ -307,8 +359,12 @@ async function fotosOMR(pid, archivos) {
     if (!cargo) { mal++; continue; }
     const r = leerHojaOMR(img, n, ops);
     if (!r.ok) { mal++; continue; }
-    const a = r.numero ? alumnosDe(p.grupoId)[r.numero - 1] : null;
-    if (a) { registrarOMR(p, a, r, 'foto'); ok++; } else { mostrarLecturaOMR(p, r, 'foto'); mal++; }
+    const a = alumnoHojaOMR(p,r);
+    if (a) { registrarOMR(p, a, r, 'foto'); ok++; }
+    else {
+      mal++;
+      if (archivos.length === 1) mostrarLecturaOMR(p, r, 'foto');
+    }
   }
-  aviso(`${ok} hoja(s) calificadas${mal ? `, ${mal} sin leer o sin número de lista` : ''}.`, ok ? 'ok' : '');
+  aviso(`${ok} hoja(s) calificadas${mal ? `, ${mal} sin verificar. Carga esas fotos de una en una para elegir el estudiante` : ''}.`, ok ? 'ok' : '');
 }

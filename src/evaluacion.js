@@ -261,17 +261,21 @@ function aplicarRecuperacion(def, rec) {
   return def == null ? v : Math.max(def, v);
 }
 function necesitaRecuperacion(def) { return def != null && redondear(def) < +S.config.notaAprobacion; }
+function notaEnEscalaActual(n) {
+  return n != null && String(n).trim() !== '' && Number.isFinite(+n) && +n >= +S.config.escalaMin && +n <= +S.config.escalaMax;
+}
 function ponerRecuperacion(grupoId, areaId, periodoId, alumnoId, input) {
   if(!permitirPeriodoDocente(periodoId)){input.value=recuperacion(grupoId,areaId,periodoId,alumnoId)??'';return;}
   const txt = input.value.replace(',', '.').trim();
   const k = claveRecuperacion(grupoId, areaId, periodoId);
+  if (entradaInvalida(input) || (txt !== '' && !notaEnEscalaActual(txt))) {
+    input.value = S.recuperaciones?.[k]?.[alumnoId]?.nota ?? '';
+    return aviso(`La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}. Se conservó el registro anterior.`, 'error');
+  }
   const reg = ((S.recuperaciones ||= {})[k] ||= {});
-  if (entradaInvalida(input)) { aviso('Nota no válida: escribe un número, por ejemplo 3.5.', 'error'); input.value = reg[alumnoId]?.nota ?? ''; return; }
   if (txt === '') delete reg[alumnoId];
   else {
-    let v = +txt;
-    if (isNaN(v)) { aviso('Nota no válida', 'error'); input.value = reg[alumnoId]?.nota ?? ''; return; }
-    if (v < +S.config.escalaMin || v > +S.config.escalaMax) { aviso(`La nota debe estar entre ${S.config.escalaMin} y ${S.config.escalaMax}`, 'error'); v = Math.min(+S.config.escalaMax, Math.max(+S.config.escalaMin, v)); input.value = v; }
+    const v = +txt;
     reg[alumnoId] = { ...(reg[alumnoId] || {}), nota: v, fecha: hoyISO() };
   }
   if (!Object.keys(reg).length) delete S.recuperaciones[k];

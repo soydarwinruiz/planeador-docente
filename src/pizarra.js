@@ -6,7 +6,13 @@
 const PZ = { id: null, listo: false, cerrando: null, temporizadorCierre: null, firmaRecursos: '' };
 // Las imágenes de cada tablero (assets) se guardan en un archivo aparte (ver almacen.js) y no dentro de S:
 // así guardar el resto de los datos sigue siendo rápido. t.assets solo existe mientras hay imágenes por escribir.
-function pzFirmaRecursos(a) { return Object.entries(a || {}).map(([k, v]) => k + ':' + String(v).length).sort().join('|'); }
+// Guardar referencias a las cadenas inmutables evita duplicar imágenes grandes.
+function pzFirmaRecursos(a) { return { ...a }; }
+function pzMismosRecursos(a,b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const claves = Object.keys(a);
+  return claves.length === Object.keys(b).length && claves.every(k => Object.hasOwn(b,k) && a[k] === b[k]);
+}
 async function pzRecursos(t) { return t.assets !== undefined ? t.assets || {} : await api.leerRecursosTablero(t.id); }
 
 // ---------- Datos ----------
@@ -112,13 +118,14 @@ window.addEventListener('message', (ev) => {
     t.items = m.items || [];
     if (m.assets) {
       const firma = pzFirmaRecursos(m.assets);
-      if (firma !== PZ.firmaRecursos) { t.assets = m.assets; PZ.firmaRecursos = firma; } // solo se reescriben si cambiaron
+      if (!pzMismosRecursos(firma,PZ.firmaRecursos)) { t.assets = m.assets; PZ.firmaRecursos = firma; } // solo se reescriben si cambiaron
     }
     t.view = m.view || null;
     if (m.nombre != null && m.nombre !== 'Tablero sin título') t.titulo = m.nombre;
     t.modificada = new Date().toISOString();
     guardar();
   } else if (m.tipo === 'cerrado') {
+    PZ.firmaRecursos = null;
     if (m.miniatura != null) t.miniatura = m.miniatura;
     guardar();
     if (PZ.cerrando) { const fn = PZ.cerrando; PZ.cerrando = null; clearTimeout(PZ.temporizadorCierre); fn(); }

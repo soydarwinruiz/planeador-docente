@@ -151,6 +151,40 @@ function guardarGrupo(id) {
   else S.grupos.push({ id: uid(), ...datos });
   guardar(); cerrarModal(); render();
 }
+// Comparar los registros que desaparecerían al confirmar y al terminar el respaldo.
+// La papelera empieza al final, para no absorber una edición concurrente del celular.
+async function confirmarBajaDocente(tipo, id, texto) {
+  if (ui.archivo) return false;
+  const estado = S;
+  const afectados = () => S.alumnos.filter(a => tipo === 'grupo' ? a.grupoId === id : a.id === id);
+  const foto = () => {
+    const alumnos = afectados(), ids = new Set(alumnos.map(a => a.id));
+    const propios = mapa => Object.entries(mapa || {}).flatMap(([k,m]) => {
+      const seleccion = Object.entries(m || {}).filter(([al]) => ids.has(al));
+      return seleccion.length ? [[k, seleccion]] : [];
+    });
+    return JSON.stringify([alumnos, propios(S.notas), propios(S.notasRubrica), propios(S.entregas),
+      propios(S.fechasEntregas), propios(S.recuperaciones),
+      (S.valoracionesFlexibles || []).filter(r => ids.has(r.alumnoId)),
+      tipo === 'grupo' ? S.planillas.filter(p => p.grupoId === id) : null,
+      tipo === 'grupo' ? Object.entries(S.asistencia).filter(([k]) => k.startsWith(id+'|')) : null]);
+  };
+  const protegida = () => afectados().some(a => alumnoCerradoDocente(a.id)) ||
+    (tipo === 'grupo' && entidadCerradaDocente('grupoId',id));
+  if (protegida()) { aviso('Hay registros de un periodo cerrado. Retira al estudiante sin eliminar su historial.', 'error'); return false; }
+  const antes = foto();
+  const borradores = (S.valoracionesFlexibles || []).filter(r => (tipo === 'grupo' ? r.grupoId : r.alumnoId) === id && flexEsBorrador(r));
+  if (borradores.length) texto += ' Quedarán ' + borradores.length + ' borrador(es) solo para consulta hasta recuperar la matrícula.';
+  if (!await confirmar(texto,{papelera:false})) return false;
+  const vigente = () => estado === S && !ui.archivo && !protegida() && foto() === antes;
+  if (!vigente() || !await respaldarAntesDeCambiar() || !vigente()) {
+    cancelarPapelera();
+    aviso('Se canceló la eliminación. Revisa los datos actualizados y el respaldo antes de repetirla.', 'error');
+    return false;
+  }
+  iniciarPapelera(texto.split('?')[0].replace('¿',''));
+  return true;
+}
 async function eliminarGrupo(id) {
   if(entidadCerradaDocente('grupoId',id))return aviso('El grupo tiene registros en periodos cerrados. Reábralos antes de eliminarlo.','error');
   const n = S.alumnos.filter(a => a.grupoId === id).length;
@@ -158,8 +192,7 @@ async function eliminarGrupo(id) {
   const cantidad = planillas.length;
   const notas = planillas.flatMap(p => p.criterios.flatMap(c => c.actividades))
     .reduce((n, a) => n + Object.keys(S.notas[a.id] || {}).length, 0);
-  if (!(await confirmar(`¿Eliminar el grupo ${nombreGrupoId(id)}? Se eliminarán sus ${n} estudiantes, asistencia, ${notas} notas de grupo, ${cantidad} planillas y ${celdasVinculadas("grupoId", id)} franjas. Las planeaciones se conservan.`))) return;
-  if (!await respaldarAntesDeCambiar()) return;
+  if (!(await confirmarBajaDocente('grupo', id, `¿Eliminar el grupo ${nombreGrupoId(id)}? Se eliminarán sus ${n} estudiantes, asistencia, ${notas} notas de grupo, ${cantidad} planillas y ${celdasVinculadas("grupoId", id)} franjas. Las planeaciones se conservan.`))) return;
   quitarFranjas('grupoId', id);
   const alumnosIds = new Set(S.alumnos.filter((a) => a.grupoId === id).map((a) => a.id));
   S.traslados = (S.traslados || []).filter(t => !alumnosIds.has(t.alumnoId));
@@ -233,8 +266,7 @@ async function eliminarAlumno(id) {
   const a = porId(S.alumnos, id);
   const n = Object.values(S.notas).filter(m => m[id] != null).length;
   const entregas = Object.values(S.entregas || {}).filter(m => m[id]).length;
-  if (!(await confirmar(`¿Eliminar a ${nombreAlumno(a)}? Se borrarán ${n} notas, ${entregas} registros de entrega y su historial de traslados.`))) return;
-  if (!await respaldarAntesDeCambiar()) return;
+  if (!(await confirmarBajaDocente('alumno', id, `¿Eliminar a ${nombreAlumno(a)}? Se borrarán ${n} notas, ${entregas} registros de entrega y su historial de traslados.`))) return;
   S.traslados = (S.traslados || []).filter(t => t.alumnoId !== id);
   S.alumnos = S.alumnos.filter((x) => x.id !== id);
   borrarEntregasAlumno(id);

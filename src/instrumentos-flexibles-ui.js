@@ -78,6 +78,7 @@ function flexAplicar(id, borradorId='') {
   if (ui.archivo) return;
   const previo=borradorId && porId(flexRegistros(),borradorId);
   if (borradorId && (!previo || !flexEsBorrador(previo) || !permitirPeriodoDocente(previo.periodoId))) return;
+  if (previo && !flexMatriculaVigente(previo)) return aviso('Recupera primero la matrícula original del estudiante.', 'error');
   const t=previo ? previo.instrumento : porId(flexPlantillas(),id);
   if (!t || flexValidar(t)) return aviso('Revisa el instrumento antes de aplicarlo.','error');
   const d=ui.flexAplicacion={estado:S,t:structuredClone(t),res:t.campos.map((_,i)=>previo?.res?.[i]??''),
@@ -177,6 +178,10 @@ function flexGuardarValoracion(borrador=false) {
 function flexSinDestino(r) {
   return !!r.actividadId && !buscarActividad(r.actividadId);
 }
+function flexMatriculaVigente(r) {
+  const a = porId(S.alumnos,r.alumnoId);
+  return a && a.activo !== false && a.grupoId === r.grupoId && !!porId(S.grupos,r.grupoId);
+}
 function flexHistorial() {
   const tarjetas=flexRegistros().slice().reverse().map(r=>{
     const id=esc(r.id),borrador=flexEsBorrador(r),per=porId(S.config.periodos,r.periodoId);
@@ -185,7 +190,7 @@ function flexHistorial() {
     const enviar=editable && per && !borrador && r.nota!=null && (!r.actividadId || perdida)
       ? flexBoton(perdida?'Volver a vincular':'Enviar nota a planilla',`flexVincular('${id}')`):'';
     const borrar=editable&&!r.actividadId?flexBoton('Eliminar registro',`flexBorrarRegistro('${id}')`):'';
-    const continuar=editable&&borrador?flexBoton('Continuar borrador',`flexAplicar('', '${id}')`,'primario'):'';
+    const continuar=borrador&&!flexMatriculaVigente(r)?'<p class="ayuda">Solo lectura. Recupera la matrícula original para continuar.</p>':editable&&borrador?flexBoton('Continuar borrador',`flexAplicar('', '${id}')`,'primario'):'';
     const destino=perdida?'Actividad eliminada · Puedes volver a vincular la nota a una casilla vacía.':act?'Destino · '+act.nombre:'';
     return `<div class="tarjeta"><b>${esc(r.instrumento.nombre)}</b><p>${esc(r.alumno)} · ${esc(r.grupo)} · ${esc(per?.nombre||'Periodo no disponible')} · ${esc(r.fecha)} · ${esc(r.modo)} · ${borrador?'Borrador':r.nota==null?'Sin nota':esc(r.nota)}</p>
       ${destino?'<p class="ayuda">'+esc(destino)+'</p>':''}

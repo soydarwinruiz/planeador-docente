@@ -42,7 +42,13 @@ function permitirActividadDocente(id){return permitirPeriodoDocente(periodoActiv
 function permitirPlanillaDocente(id){return permitirPeriodoDocente(porId(S.planillas,id)?.periodoId);}
 function instrumentoCerradoDocente(id){return S.planillas.some(p=>periodoCerradoDocente(p.periodoId)&&p.criterios.some(c=>c.actividades.some(a=>a.rubricaId===id)));}
 function entidadCerradaDocente(campo,id){return S.planillas.some(p=>p[campo]===id&&periodoCerradoDocente(p.periodoId));}
-function alumnoCerradoDocente(id){return Object.values(S.cierresPeriodos||{}).some(c=>c.cerrado&&c.foto&&(Object.values(c.foto.mapas.notas||{}).some(n=>Object.hasOwn(n,id))||Object.values(c.foto.recuperaciones||{}).some(n=>Object.hasOwn(n,id))));}
+function alumnoCerradoDocente(id) {
+  return Object.entries(S.cierresPeriodos || {}).some(([pid,c]) => c?.cerrado && (
+    MAPAS_CIERRE_DOCENTE.some(k => Object.values(c.foto?.mapas?.[k] || {}).some(m => m && Object.hasOwn(m,id))) ||
+    Object.values(c.foto?.recuperaciones || {}).some(m => m && Object.hasOwn(m,id)) ||
+    (S.valoracionesFlexibles || []).some(r => r.periodoId === pid && r.alumnoId === id)
+  ));
+}
 function gestionarCierresDocente(){
   abrirModal('<h2>Cierre de periodos académicos</h2><p>El cierre protege la programación evaluativa, las calificaciones, valoraciones, entregas, recuperaciones y escala institucional. Asistencia, diario y planeaciones siguen editables. Se crea un respaldo antes de cerrar o reabrir.</p><ul class="lista-simple">'+S.config.periodos.map(p=>{const c=S.cierresPeriodos?.[p.id];return '<li><div><b>'+esc(p.nombre)+'</b><br>'+esc(c?.cerrado?'Cerrado · '+new Date(c.fecha).toLocaleString('es-CO'):'Abierto')+'</div>'+(!ui.archivo?'<button class="btn pequeno" onclick="cambiarCierreDocente(\''+esc(p.id)+'\')">'+(c?.cerrado?'Reabrir':'Cerrar periodo')+'</button>':'')+'</li>';}).join('')+'</ul><details><summary>Historial de cierres y reaperturas</summary><ul>'+[...(S.historialCierres||[])].reverse().slice(0,50).map(c=>'<li>'+esc(c.accion+' · '+c.nombre+' · '+new Date(c.fecha).toLocaleString('es-CO')+' · '+c.motivo)+'</li>').join('')+'</ul></details><div class="botones"><button class="btn" onclick="cerrarModal()">Cerrar</button></div>',{ancho:true});
 }

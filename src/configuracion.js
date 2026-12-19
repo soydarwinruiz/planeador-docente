@@ -4,6 +4,19 @@ function campoConfig(k, t, tipo = 'text', extra = '') {
   return `<div class="campo"><label>${esc(t)}</label><input type="${tipo}" value="${esc(S.config[k] ?? '')}" ${extra} onchange="${tipo === 'number' ? `cambiarNumeroConfig('${k}',this)` : `S.config['${k}']=this.value;guardar();renderNav()`}"></div>`;
 }
 
+// No reinterpretar calificaciones ni eliminar cifras que no cabrían en la nueva escala.
+function escalaAdmiteRegistros(min, max) {
+  const fuera = n => n != null && n !== '' && (!Number.isFinite(+n) || +n < min || +n > max);
+  let total = 0;
+  for (const grupo of Object.values(S.notas || {}))
+    for (const n of Object.values(grupo)) if (fuera(n)) total++;
+  for (const grupo of Object.values(S.recuperaciones || {}))
+    for (const r of Object.values(grupo)) if (fuera(r?.nota)) total++;
+  for (const r of S.valoracionesFlexibles || []) if (fuera(r.nota)) total++;
+  if (total) aviso('Hay ' + total + ' calificación(es) fuera de la nueva escala. Se conservó la escala anterior. Revisa los registros o cambia la escala al iniciar un año nuevo.', 'error');
+  return total === 0;
+}
+
 // Números de la configuración con validación (año lectivo y escala de valoración)
 function cambiarNumeroConfig(k, input) {
   if(['escalaMin','escalaMax','notaAprobacion','decimales'].includes(k) && Object.values(S.cierresPeriodos||{}).some(c=>c.cerrado)){input.value=S.config[k];return aviso('Reabre los periodos antes de cambiar la escala.','error');}
@@ -11,7 +24,7 @@ function cambiarNumeroConfig(k, input) {
   const c = S.config;
   const prueba = { escalaMin: +c.escalaMin, escalaMax: +c.escalaMax, notaAprobacion: +c.notaAprobacion, [k]: v };
   let error = '';
-  if (input.value === '' || isNaN(v)) error = 'Escribe un número.';
+  if (input.value === '' || !Number.isFinite(v)) error = 'Escribe un número.';
   else if (k === 'anio' && (!Number.isInteger(v) || v < 2000 || v > 2100)) error = 'El año lectivo debe ser un año completo, por ejemplo 2027.';
   else if (['escalaMin', 'escalaMax', 'notaAprobacion'].includes(k) && !(prueba.escalaMin < prueba.escalaMax && prueba.notaAprobacion >= prueba.escalaMin && prueba.notaAprobacion <= prueba.escalaMax))
     error = 'La nota mínima debe ser menor que la máxima, y la aprobatoria debe estar entre las dos.';
@@ -30,6 +43,9 @@ function cambiarNumeroConfig(k, input) {
     }
     delete ui.calMes;
     input.value = v;
+  }
+  if (['escalaMin','escalaMax'].includes(k) && v !== +c[k] && !escalaAdmiteRegistros(prueba.escalaMin, prueba.escalaMax)) {
+    input.value = c[k]; return;
   }
   c[k] = v;
   if (['escalaMin','escalaMax','notaAprobacion','decimales'].includes(k)) sincronizarBancoEscala();
@@ -763,6 +779,7 @@ function aplicarEscala(k) {
   if (ui.archivo || !Object.hasOwn(ESCALAS,k)) return;
   if (Object.values(S.cierresPeriodos || {}).some(c=>c?.cerrado)) return aviso('Reabre los periodos antes de cambiar la escala.','error');
   const e = ESCALAS[k];
+  if (!escalaAdmiteRegistros(e.escalaMin,e.escalaMax)) return;
   Object.assign(S.config, { escalaMin: e.escalaMin, escalaMax: e.escalaMax, notaAprobacion: e.notaAprobacion, decimales: e.decimales });
   S.config.desempenos = e.desempenos.map(([nombre, desde, hasta]) => ({ nombre, desde, hasta }));
   sincronizarBancoEscala();

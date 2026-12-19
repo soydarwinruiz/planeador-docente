@@ -3,6 +3,15 @@
 const SEMAFORO = { rojo: { t: 'Riesgo alto', ico: '🔴' }, amarillo: { t: 'En observación', ico: '🟡' }, verde: { t: 'Va bien', ico: '🟢' }, gris: { t: 'Sin notas', ico: '⚪' } };
 const ORDEN_SEMAFORO = { rojo: 0, amarillo: 1, verde: 2, gris: 3 };
 
+// El valor que se muestra debe bastar al volver a introducirlo en la planilla.
+// Se comprueba con las mismas operaciones de promedio para respetar los redondeos.
+function metaEnEscala(estimada, calcular) {
+  const factor = 10 ** (S.config.decimales ?? 1);
+  const paso = Math.ceil(estimada * factor - 1e-9);
+  const n = paso / factor;
+  return redondear(calcular(n)) >= +S.config.notaAprobacion ? n : (paso + 1) / factor;
+}
+
 // Nota que debe sacar en promedio en las actividades que aún no tienen nota para aprobar el periodo
 function notaNecesariaPeriodo(pl, alumnoId) {
   let W = 0, A = 0, B = 0;
@@ -16,7 +25,16 @@ function notaNecesariaPeriodo(pl, alumnoId) {
   if (!W) return null;
   A /= W; B /= W;
   const meta = +S.config.notaAprobacion - 0.5 / 10 ** (S.config.decimales ?? 1);
-  return { porEvaluar: B, necesaria: B > 0 ? (meta - A) / B : null, asegurada: A >= meta };
+  const necesaria = B > 0 ? metaEnEscala((meta - A) / B, v => {
+    let suma = 0;
+    for (const c of pl.criterios) {
+      if (!c.actividades.length || !+c.peso) continue;
+      const notas = c.actividades.reduce((s,a) => s + (nota(a.id,alumnoId) ?? v), 0);
+      suma += (notas / c.actividades.length) * +c.peso;
+    }
+    return suma / W;
+  }) : null;
+  return { porEvaluar: B, necesaria, asegurada: redondear(A) >= +S.config.notaAprobacion };
 }
 // Nota necesaria en los periodos restantes para aprobar el año
 function notaNecesariaAnual(grupoId, areaId, alumnoId) {
@@ -31,7 +49,7 @@ function notaNecesariaAnual(grupoId, areaId, alumnoId) {
   }
   if (!W || !restante) return null;
   const meta = +S.config.notaAprobacion - 0.5 / 10 ** (S.config.decimales ?? 1);
-  return (meta * W - conocido) / restante;
+  return metaEnEscala((meta * W - conocido) / restante, v => (conocido + restante * v) / W);
 }
 
 function umbralesRiesgo() {

@@ -50,8 +50,9 @@ function calcularAlertas() {
   for (const { b, c } of clasesDelDia(hoy)) {
     if (b.fin > ahora) continue;
     const reg = (S.asistencia[`${c.grupoId}|${c.areaId}`] || {})[hoy];
-    if (reg && Object.keys(reg).length) continue;
-    add(`asis|${c.grupoId}|${c.areaId}|${hoy}|${b.id}`, 'aviso', '✅', `No has registrado la asistencia de <b>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</b> de hoy (${esc(b.inicio)}).`, `asistenciaDe('${c.grupoId}','${c.areaId}','${hoy}')`, 'Registrar');
+    const pendientes = alumnosDe(c.grupoId).filter(a => !reg?.[a.id]).length;
+    if (!pendientes) continue;
+    add(`asis|${c.grupoId}|${c.areaId}|${hoy}|${b.id}`, 'aviso', '✅', `Falta registrar la asistencia de ${pendientes} estudiante(s) en <b>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))}</b> de hoy (${esc(b.inicio)}).`, `asistenciaDe('${c.grupoId}','${c.areaId}','${hoy}')`, 'Registrar');
   }
 
   // 4. Estudiantes con muchas faltas en el periodo
@@ -163,10 +164,10 @@ function tarjetaMisPendientes() {
         : ''}</div>`;
 }
 // Número de alertas urgentes y pendientes vencidos (para la insignia del menú)
-function numeroAlertas() {
+function numeroAlertas(alertas) {
   try {
     const hoy = hoyISO();
-    return calcularAlertas().filter((a) => a.nivel !== 'info').length + S.pendientes.filter((p) => !p.hecho && p.fecha && p.fecha <= hoy).length;
+    return (alertas ?? calcularAlertas()).filter((a) => a.nivel !== 'info').length + S.pendientes.filter((p) => !p.hecho && p.fecha && p.fecha <= hoy).length;
   } catch (e) { return 0; }
 }
 

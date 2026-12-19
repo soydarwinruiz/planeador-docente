@@ -1,4 +1,12 @@
 {
+  "2.13.2": [
+    "Importación de notas. Revisa las coincidencias dudosas, confirma los máximos fuera de escala y elige si una columna consecutiva contiene notas. Las actividades con instrumento se califican con sus criterios.",
+    "Las recuperaciones y el historial conservan el valor anterior ante una nota fuera de rango. Tiza detiene los cambios de escala que dejarían calificaciones incompatibles y comprueba la nota necesaria para aprobar.",
+    "Celular. Recarga la página tras actualizar. En Inicio → Revisar pendientes puedes resolver diferencias de asistencia y entregas. Los reintentos de puntos, anotaciones y pendientes conservan el mismo identificador.",
+    "Las hojas de respuestas nuevas incluyen una serie vinculada a la prueba y a la lista de impresión. Admiten tres dígitos, por ejemplo 007. Confirma el estudiante en las hojas antiguas o sin serie verificable.",
+    "Tiza comprueba si llegaron datos mientras eliminabas un grupo o estudiante. También protege las entregas de periodos cerrados e identifica los borradores sin matrícula disponible.",
+    "Inicio avisa si aún faltan estudiantes por marcar. Se agilizaron el resumen de alertas y la preparación del historial para Excel. La pizarra distingue imágenes distintas del mismo tamaño."
+  ],
   "2.13.1": [
     "Calificaciones. Una nota fuera de escala conserva el valor anterior. El historial identifica cada cambio del computador y del celular, incluso al guardar muchos cambios juntos.",
     "El Excel del registro respeta los filtros de la pantalla. Para exportar todo el grupo hay una opción aparte con confirmación.",

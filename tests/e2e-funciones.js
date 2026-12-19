@@ -194,12 +194,12 @@ async function sembrarNotas(w) {
     assert.strictEqual(cl.d.alumnos.length, 25);
     assert.strictEqual(cl.d.actividades.length, 2);
     await post('todosPresentes', { token, grupoId: 'g1', areaId: 'a1', fecha });
-    await post('asistencia', { token, grupoId: 'g1', areaId: 'a1', fecha, alumnoId: 'al3', estado: 'A' });
+    await post('asistencia', { token, grupoId: 'g1', areaId: 'a1', fecha, alumnoId: 'al3', estado: 'A', estadoAnterior: 'P' });
     assert.strictEqual((await post('nota', { token, actividadId: 'act1', alumnoId: 'al5', valor: '4,5' })).status, 200);
     assert.strictEqual((await post('nota', { token, actividadId: 'act1', alumnoId: 'al5', valor: '9' })).status, 400);
-    await post('anotacion', { token, grupoId: 'g1', areaId: 'a1', alumnoId: 'al1', tipo: 'positiva', texto: 'Explicó el ejercicio al grupo' });
-    await post('anotacion', { token, grupoId: 'g1', areaId: 'a1', alumnoId: '', tipo: 'general', texto: 'Simulacro a las 10' });
-    const pts = await post('puntos', { token, grupoId: 'g1', alumnoId: 'al2', motivo: 0 });
+    await post('anotacion', { token, operacionId: 'envio-0', grupoId: 'g1', areaId: 'a1', alumnoId: 'al1', tipo: 'positiva', texto: 'Explicó el ejercicio al grupo' });
+    await post('anotacion', { token, operacionId: 'envio-1', grupoId: 'g1', areaId: 'a1', alumnoId: '', tipo: 'general', texto: 'Simulacro a las 10' });
+    const pts = await post('puntos', { token, operacionId: 'envio-2', grupoId: 'g1', alumnoId: 'al2', motivo: 0 });
     assert.strictEqual(pts.d.puntos, 1);
     assert.strictEqual((await post('inicio', { token: 'falso' })).status, 401);
     await esperarGuardado(w);

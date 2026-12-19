@@ -637,9 +637,9 @@ if (require.main === module) (async () => {
     assert.strictEqual((await post('entrega', { token, actividadId: 'act1', alumnoId: 'al5', estado: 'N' })).status, 200);
     const cl = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha: ini.d.fecha });
     assert.strictEqual(cl.d.entregas.act1.al5, 'N');
-    const entregaMovil = { token, actividadId: 'act1', alumnoId: 'al5', estado: 'E', fecha: '2026-11-23' };
+    const entregaMovil = { token, actividadId: 'act1', alumnoId: 'al5', estado: 'E', estadoAnterior: 'N', fecha: '2026-11-23' };
     assert.strictEqual((await post('entrega', entregaMovil)).status, 200);
-    assert.strictEqual((await post('entrega', { ...entregaMovil, estado: 'T', fecha: '2026-11-27' })).status, 200);
+    assert.strictEqual((await post('entrega', { ...entregaMovil, estadoAnterior: 'E', estado: 'T', fecha: '2026-11-27' })).status, 200);
     const actual = await post('clase', { token, grupoId: 'g1', areaId: 'a1', fecha: ini.d.fecha });
     assert.strictEqual(actual.d.fechasEntregas.act1.al5, '2026-11-23');
     // foto blanca de 400x300 (sin marcas de hoja de respuestas)
@@ -683,7 +683,10 @@ if (require.main === module) (async () => {
       x.fillStyle = '#000';
       for (const mx of [m.x0, m.x1]) for (const my of [m.y0, m.y1]) x.fillRect((mx - m.lado / 2) * k, (my - m.lado / 2) * k, m.lado * k, m.lado * k);
       const burbuja = (b, llena) => { x.beginPath(); x.arc((m.x0 + b.u) * k, (m.y0 + b.v) * k, (OMR.burbuja / 2) * k, 0, Math.PI * 2); if (llena) x.fill(); else { x.lineWidth = 1; x.strokeStyle = '#444'; x.stroke(); } };
-      g.id[0].forEach((b, d) => burbuja(b, d === 0)); g.id[1].forEach((b, d) => burbuja(b, d === 4));
+      const prueba = porId(S.pruebas,'pq');
+      prueba.loteOMR = crearLoteOMR(prueba,alumnosDe(prueba.grupoId));
+      g.id.forEach((fila,i) => fila.forEach((b,d) => burbuja(b,d === [0,0,4][i])));
+      g.serie.forEach((col,i) => burbuja(col[+prueba.loteOMR.serie[i]],true));
       g.resp.forEach((fila, i) => fila.forEach((b, j) => burbuja(b, j === 'ABCDB'.charCodeAt(i) - 65)));
       return c.toDataURL('image/jpeg', 0.9);
     });
