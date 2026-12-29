@@ -16,7 +16,9 @@ function registrosRuta(c,alumnoId) {
   return (S.evidenciasAula||[]).filter(x=>coincideRuta(c,x) && (!alumnoId || x.alumnoId===alumnoId))
     .reverse().sort((a,b)=>b.fecha.localeCompare(a.fecha));
 }
-function registrarEvidenciaRuta(d,origen='pc') {
+function registrarEvidenciaRuta(d,origen='pc',previa=null) {
+  if(previa && (!S.evidenciasAula?.includes(previa)||!coincideRuta(d,previa)||d.alumnoId!==previa.alumnoId))
+    return 'La evidencia cambió. Abre la ficha de nuevo.';
   if(!editableRuta(d)) return 'Revisa el grupo, el área y el periodo abierto.';
   if(!porId(alumnosDe(d.grupoId),d.alumnoId)) return 'El estudiante no está activo en este grupo.';
   const per=porId(S.config.periodos,d.periodoId);
@@ -29,10 +31,14 @@ function registrarEvidenciaRuta(d,origen='pc') {
   const comp=porId(competenciasEnContextoDocente(d),d.competenciaId);
   const act=actividadesCompetenciaDocente(d).find(({a})=>a.id===d.actividadId)?.a;
   if((d.competenciaId&&!comp)||(d.actividadId&&!act)) return 'La competencia o actividad ya no pertenece a esta clase.';
-  (S.evidenciasAula||=[]).push({
-    ...contextoRuta(d),id:uid(),alumnoId:d.alumnoId,fecha:d.fecha,fase:d.fase,nivel:d.nivel,texto,siguiente,origen,
+  const registro={
+    ...contextoRuta(d),id:previa?.id||uid(),alumnoId:d.alumnoId,fecha:d.fecha,fase:d.fase,nivel:d.nivel,texto,siguiente,origen:previa?.origen||origen,
     competenciaId:comp?.id||'',competencia:comp?.nombre||'',actividadId:act?.id||'',actividad:act?.nombre||''
-  });
+  };
+  if(previa) {
+    registro.modificada=new Date().toISOString();
+    S.evidenciasAula[S.evidenciasAula.indexOf(previa)]=registro;
+  } else (S.evidenciasAula||=[]).push(registro);
   return '';
 }
 function abrirIntegralRuta(c) {
@@ -50,23 +56,28 @@ function opcionesRuta(mapa,actual) {
   return Object.entries(mapa).map(([v,t])=>`<option value="${v}" ${v===actual?'selected':''}>${esc(t)}</option>`).join('');
 }
 let borradorRuta;
-function dialogoEvidenciaRuta(c,alumnoId) {
+function editarEvidenciaRuta(id) {
+  const x=porId(S.evidenciasAula||[],id);
+  if(!x||ui.archivo||!coincideRuta(ui.cal,x)||!editableRuta(x)) return;
+  dialogoEvidenciaRuta(x,x.alumnoId,x);
+}
+function dialogoEvidenciaRuta(c,alumnoId,previa=null) {
   if(!editableRuta(c)) return;
   const per=porId(S.config.periodos,c.periodoId), hoy=hoyISO();
-  const fecha=hoy>=per.inicio && hoy<=per.fin?hoy:'';
-  borradorRuta={estado:S,contexto:contextoRuta(c)};
-  abrirModal(`<h2>Nueva evidencia</h2><p>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))} · ${esc(per.nombre)}</p>
+  const fecha=previa?.fecha||(hoy>=per.inicio && hoy<=per.fin?hoy:'');
+  borradorRuta={estado:S,contexto:contextoRuta(c),previa};
+  abrirModal(`<h2>${previa?'Editar':'Nueva'} evidencia</h2><p>${esc(nombreGrupoId(c.grupoId))} · ${esc(nombreArea(c.areaId))} · ${esc(per.nombre)}</p>
     <form onsubmit="event.preventDefault();guardarEvidenciaRuta()">
     <div class="ruta-grid">
-      <label>Estudiante<select required id="ruta-al">${opciones(alumnosDe(c.grupoId),alumnoId,{vacio:'Selecciona…',texto:nombreAlumno})}</select></label>
+      <label>Estudiante<select required id="ruta-al" ${previa?'disabled':''}>${opciones(alumnosDe(c.grupoId),alumnoId,{vacio:'Selecciona…',texto:nombreAlumno})}</select></label>
       <label>Fecha del trabajo<input required type="date" id="ruta-fecha" value="${fecha}" min="${esc(per.inicio)}" max="${esc(per.fin)}"></label>
-      <label>Momento<select id="ruta-fase">${opcionesRuta(FASES_RUTA,'formativa')}</select></label>
-      <label>Resultado<select required id="ruta-nivel"><option value="">Selecciona…</option>${opcionesRuta(NIVELES_RUTA)}</select></label>
-      <label>Competencia<select id="ruta-comp">${opciones(competenciasEnContextoDocente(c),'',{vacio:'General'})}</select></label>
-      <label>Actividad<select id="ruta-act">${opciones(actividadesCompetenciaDocente(c).map(x=>x.a),'',{vacio:'Sin actividad'})}</select></label>
+      <label>Momento<select id="ruta-fase">${opcionesRuta(FASES_RUTA,previa?.fase||'formativa')}</select></label>
+      <label>Resultado<select required id="ruta-nivel"><option value="">Selecciona…</option>${opcionesRuta(NIVELES_RUTA,previa?.nivel)}</select></label>
+      <label>Competencia<select id="ruta-comp">${opciones(competenciasEnContextoDocente(c),previa?.competenciaId,{vacio:'General'})}</select></label>
+      <label>Actividad<select id="ruta-act">${opciones(actividadesCompetenciaDocente(c).map(x=>x.a),previa?.actividadId,{vacio:'Sin actividad'})}</select></label>
     </div>
-    <label>¿Qué demostró el estudiante?<textarea id="ruta-texto" required maxlength="1200" rows="3"></textarea></label>
-    <label>Próximo paso acordado<textarea id="ruta-paso" maxlength="600" rows="2"></textarea></label>
+    <label>¿Qué demostró el estudiante?<textarea id="ruta-texto" required maxlength="1200" rows="3">${esc(previa?.texto)}</textarea></label>
+    <label>Próximo paso acordado<textarea id="ruta-paso" maxlength="600" rows="2">${esc(previa?.siguiente)}</textarea></label>
     <p class="ayuda">Quedará en la ficha. No modifica la nota. El texto puede incluirse en el PDF individual.</p>
     <div class="botones"><button type="button" class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">Guardar evidencia</button></div></form>`,{ancho:true,alCerrar:()=>{borradorRuta=null;}});
 }
@@ -74,7 +85,7 @@ function guardarEvidenciaRuta() {
   if(borradorRuta?.estado!==S||ui.archivo) return aviso('Vuelve a abrir el registro en el año actual.','error');
   const valor=k=>document.getElementById('ruta-'+k).value;
   const error=registrarEvidenciaRuta({...borradorRuta.contexto,alumnoId:valor('al'),fecha:valor('fecha'),fase:valor('fase'),
-    nivel:valor('nivel'),competenciaId:valor('comp'),actividadId:valor('act'),texto:valor('texto'),siguiente:valor('paso')});
+    nivel:valor('nivel'),competenciaId:valor('comp'),actividadId:valor('act'),texto:valor('texto'),siguiente:valor('paso')},'pc',borradorRuta.previa);
   if(error) return aviso(error,'error');
   borradorRuta=null;
   if(ui.vista==='calificaciones') { ui.cal.estudianteRuta=valor('al'); ui.cal.faseRuta=''; }
@@ -116,7 +127,7 @@ function vistaIntegralRuta(c) {
     <h3>Registros (${lista.length})</h3>
     ${lista.map(x=>`<article class="ruta-item"><div class="ruta-fila"><strong>${esc(nombreAlumno(porAlumno.get(x.alumnoId)))}</strong>
     <div>${vistaVisible('seguimiento')?`<button class="btn pequeno" data-id="${esc(x.alumnoId)}" onclick="abrirFichaRuta(this.dataset.id)">Ficha</button>`:''}
-    ${editableRuta(c)?`<button class="btn pequeno" data-id="${esc(x.id)}" onclick="eliminarEvidenciaRuta(this.dataset.id)">Eliminar</button>`:''}</div></div>${textoEvidenciaRuta(x)}</article>`).join('')||'<p>Sin registros para esta selección. Las observaciones no cambian las notas.</p>'}
+    ${editableRuta(c)?`<button class="btn pequeno" data-id="${esc(x.id)}" onclick="editarEvidenciaRuta(this.dataset.id)">Editar</button> <button class="btn pequeno" data-id="${esc(x.id)}" onclick="eliminarEvidenciaRuta(this.dataset.id)">Eliminar</button>`:''}</div></div>${textoEvidenciaRuta(x)}</article>`).join('')||'<p>Sin registros para esta selección. Las observaciones no cambian las notas.</p>'}
   </section>`;
 }
 
@@ -143,7 +154,7 @@ function focosRuta(c,filas,areas) {
     const ambito={grupoId:c.grupoId,areaId:ar.id,periodoId:c.periodoId};
     const vistos=new Set();
     for(const r of registrosRuta(ambito)) {
-      const clave=JSON.stringify([r.alumnoId,r.competenciaId||r.actividadId]);
+      const clave=JSON.stringify([r.alumnoId,r.competenciaId,r.competenciaId?'':r.actividadId]);
       if(vistos.has(clave)) continue;
       vistos.add(clave);
       if(r.nivel==='apoyo') anotar(r.alumnoId,ar.id,ar.nombre+' · apoyo en '+(r.competencia||r.actividad||'la última observación'));
@@ -199,6 +210,7 @@ function resumenFichaRuta(c) {
 function panelFichaRuta(c,al) {
   if(!validoRuta(c)) return '';
   const lista=registrosRuta(c,al.id), apoyo=planApoyoDe(al.id,c.areaId,c.periodoId);
+  const traslados=(S.evidenciasAula||[]).filter(r=>r.alumnoId===al.id&&r.grupoId!==c.grupoId&&r.periodoId===c.periodoId);
   const instrumentos=(S.valoracionesFlexibles||[]).filter(r=>r.alumnoId===al.id && r.grupoId===c.grupoId && r.periodoId===c.periodoId && Number.isFinite(r.nota));
   const citas=(S.citasDocente||[]).filter(r=>r.alumnoId===al.id&&!r.cerrada).sort((x,y)=>String(x.fecha).localeCompare(String(y.fecha)));
   return `<section class="tarjeta ruta"><div class="ruta-fila"><h2>Ficha integral · ${esc(nombreAlumno(al))}</h2>
@@ -206,6 +218,8 @@ function panelFichaRuta(c,al) {
     ${resumenFichaRuta(c)}
     ${apoyo?`<p><b>Plan de apoyo</b> · ${esc(ESTADOS_APOYO[apoyo.estado])} · Entrega ${esc(apoyo.fechaEntrega)}</p>`:''}
     ${citas.length?`<p>Citas abiertas del año · ${citas.length} · Primera fecha ${esc(citas[0].fecha)}</p>`:''}
+    ${traslados.length?`<details><summary>Evidencias de otros grupos del periodo (${traslados.length})</summary>
+      ${traslados.map(x=>`<article class="ruta-item">${esc(nombreGrupoId(x.grupoId))} · ${esc(nombreArea(x.areaId))} · ${textoEvidenciaRuta(x)}</article>`).join('')}</details>`:''}
     ${instrumentos.length?`<details><summary>Instrumentos del periodo en todas las áreas (${instrumentos.length})</summary><ul>${instrumentos.map(r=>`<li>${esc(r.fecha)} · ${esc(r.instrumento?.nombre)} · ${fmtNota(r.nota)}</li>`).join('')}</ul></details>`:''}
     <h3>Evidencias de ${esc(nombreArea(c.areaId))} (${lista.length})</h3>
     <div class="ruta-lista">${lista.map(x=>`<article class="ruta-item">${textoEvidenciaRuta(x)}</article>`).join('')||'Sin observaciones para esta área y periodo.'}</div>

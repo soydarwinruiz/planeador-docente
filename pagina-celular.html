@@ -43,10 +43,21 @@ nav.pestanas button span{font-size:21px} nav.pestanas button.on{color:#1f4e79;fo
 @media (prefers-color-scheme:dark){body{background:#11161d;color:#e6ebf2}.tarjeta,.clase,nav.pestanas,.hoja>div{background:#19202a;border-color:#2a3442;color:#e6ebf2}
 .clase.actual{background:#1d3350}input,select,textarea{background:#11161d;border-color:#2a3442}.sec,.chip,.chips button,.asis button,.cuenta span,.motivo{background:#253246;color:#cfe0f5}
 .est{border-color:#2a3442} nav.pestanas button.on{background:#1d3350;color:#cfe0f5} h2,.azar,.momento b{color:#8fbcf0}}
+nav.pestanas[hidden]{display:none}
+nav.pestanas{overflow-x:auto}
+nav.pestanas button{min-width:64px;min-height:48px}
+@media(max-width:660px) and (min-height:480px){
+  nav.pestanas{display:grid;grid-template-columns:repeat(5,minmax(64px,1fr))}
+  nav.pestanas button{padding:4px 1px;font-size:11px}
+  nav.pestanas button span{font-size:18px}
+  body{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .aviso{bottom:calc(112px + env(safe-area-inset-bottom))}
+}
+@media(prefers-color-scheme:dark){label,nav.pestanas button{color:#c5d1e1}}
 </style></head><body>
 <header><button id="atras" hidden onclick="volver()">←</button><div class="t"><b id="titulo">Tiza</b><small id="sub"></small></div><span id="cola"></span></header>
 <main id="app"><div class="tarjeta">Cargando…</div></main>
-<nav class="pestanas" id="pestanas" hidden></nav>
+<nav class="pestanas" id="pestanas" aria-label="Herramientas de clase" hidden></nav>
 <div class="aviso" id="aviso"></div>
 <script>
 'use strict';
@@ -134,7 +145,7 @@ function revisarCola() {
     $('#mov-'+i).onclick=()=>resolver(true);
   });
   evidencias.forEach((x,i)=>{
-    $('#reintentar-em-'+i).onclick=()=>{if(!mismaCola(x))return;delete x.conflicto; guardarCola(); procesarCola(); revisarCola();};
+    $('#reintentar-em-'+i).onclick=()=>{if(!mismaCola(x))return;delete x.conflicto; guardarCola(); const envio=procesarCola(); revisarCola(); return envio;};
     $('#quitar-em-'+i).onclick=()=>{if(confirm('¿Descartar esta evidencia sin enviarla?')){cola=cola.filter(a=>a!==x);guardarCola();revisarCola();}};
   });
   if (otros.length) $('#descartar-otros').onclick=()=>{
@@ -261,7 +272,7 @@ function volver() { cargarInicio(); }
 const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['diario', '📓', 'Diario'], ['evidencia', '✍️', 'Evidencia'], ['progreso', '🎯', 'Progreso'], ['azar', '🎲', 'Azar']];
 function dibujarPestanas() {
   const p = $('#pestanas'); p.hidden = false;
-  p.innerHTML = PESTANAS.map(([k, i, t]) => `<button class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
+  p.innerHTML = PESTANAS.map(([k, i, t]) => `<button aria-pressed="${pestana===k}" class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
 }
 function dibujar() {
   const d = ctx.datos;
@@ -492,6 +503,7 @@ function vEvidenciaMovil(){
     <label>Estudiante<select id="em-al" required><option value="">Selecciona…</option>${opciones(d.alumnos)}</select></label>
     <label>Momento<select id="em-fase"><option value="diagnostica">Diagnóstica</option><option value="formativa" selected>Formativa</option><option value="sumativa">Sumativa</option></select></label>
     <label>Competencia<select id="em-comp"><option value="">General</option>${opciones(d.competencias)}</select></label>
+    <label>Actividad<select id="em-act"><option value="">Sin actividad</option>${opciones(d.actividades)}</select></label>
     <label>Resultado<select id="em-nivel" required><option value="">Selecciona…</option><option value="apoyo">Requiere apoyo</option><option value="proceso">En proceso</option><option value="logrado">Logrado</option></select></label>
     <label>¿Qué demostró?<textarea id="em-texto" required maxlength="1200"></textarea></label>
     <label>Próximo paso<textarea id="em-paso" maxlength="600"></textarea></label>
@@ -503,7 +515,7 @@ function vEvidenciaMovil(){
     if(!valor('texto')||!valor('al')||!valor('nivel'))return aviso('Completa estudiante, resultado y observación.');
     if(!info||!info.contextoAnio)return aviso('Actualiza Inicio antes de registrar.');
     enviar('evidencia',{grupoId:ctx.grupoId,areaId:ctx.areaId,periodoId:d.periodoId,fecha:ctx.fecha,alumnoId:valor('al'),
-      competenciaId:valor('comp'),fase:valor('fase'),nivel:valor('nivel'),texto:valor('texto'),siguiente:valor('paso')});
+      competenciaId:valor('comp'),actividadId:valor('act'),fase:valor('fase'),nivel:valor('nivel'),texto:valor('texto'),siguiente:valor('paso')});
     for(const k of ['al','nivel','texto','paso']) $('#em-'+k).value='';
     aviso('Evidencia en cola para sincronizar.');
   };

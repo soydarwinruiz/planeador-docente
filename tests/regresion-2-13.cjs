@@ -597,21 +597,51 @@ caso('Z5','La ficha y su PDF aíslan al estudiante, el periodo y las observacion
 });
 caso('Z6','Celular sin red, cierre posterior y reintento sin duplicar la evidencia',async e=>{
   const {m,red,pendientes,ejecutar,nodos}=await cliente(e);
-  red.activa=false;m.datosClase=muestraRuta(e);
+  e.planilla();red.activa=false;m.datosClase=muestraRuta(e);
   ejecutar("Object.assign(ctx,datosClase);ctx.datos.periodoId=datosClase.periodoId;vEvidenciaMovil()");
-  for(const [k,v] of Object.entries({al:'A',fase:'formativa',nivel:'apoyo',texto:'Explica',paso:'Revisar',comp:''}))
+  for(const [k,v] of Object.entries({al:'A',fase:'formativa',nivel:'apoyo',texto:'Explica',paso:'Revisar',comp:'',act:'a'}))
     ejecutar("$('#em-"+k+"').value="+JSON.stringify(v));
   nodos['#em-form'].onsubmit({preventDefault(){}});await vuelta();
   const item=pendientes()[0];assert.ok(item.cuerpo.operacionId);assert.equal(e.S.evidenciasAula.length,0);
   e.S.cierresPeriodos={[e.p.id]:{cerrado:true}};red.activa=true;await m.procesarCola();
   assert.ok(pendientes()[0].conflicto);assert.equal(e.S.evidenciasAula.length,0);
-  e.S.cierresPeriodos={};m.revisarCola();nodos['#reintentar-em-0'].onclick();await vuelta();await vuelta();
+  e.S.cierresPeriodos={};m.revisarCola();await nodos['#reintentar-em-0'].onclick();
   assert.equal(pendientes().length,0);assert.equal(e.S.evidenciasAula.length,1);
   await m.api('evidencia',item.cuerpo);assert.equal(e.S.evidenciasAula.length,1);
-  const progreso=await m.api('progreso',muestraRuta(e));assert.equal(progreso.ultimoPaso,'Revisar');
+  const progreso=await m.api('progreso',muestraRuta(e));assert.equal(progreso.ultimoPaso,'Revisar');assert.equal(e.S.evidenciasAula[0].actividad,'Lectura');
 });
 caso('Z7','La confirmación de un borrado vuelve a comprobar el bloqueo del periodo',async e=>{
   const {ctx,S,p}=e;ctx.registrarEvidenciaRuta(muestraRuta(e));const id=S.evidenciasAula[0].id;
   const borrar=ctx.eliminarEvidenciaRuta(id);S.cierresPeriodos={[p.id]:{cerrado:true}};ctx.responderConfirmacion(true);await borrar;
   assert.equal(S.evidenciasAula.length,1);
+});
+caso('Z8','Una corrección conserva la identidad de la evidencia sin cambiar de alumno ni duplicarla',async e=>{
+  const {ctx,S,ui,el}=e;
+  ctx.registrarEvidenciaRuta(muestraRuta(e),'celular');
+  const previa=S.evidenciasAula[0];
+  assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e,{alumnoId:'B'}),'pc',previa));
+  ui.vista='calificaciones';ctx.editarEvidenciaRuta(previa.id);
+  assert.match(el('modal').innerHTML,/&lt;sin revisar&gt;/);
+  for(const [k,v] of Object.entries({al:'A',fecha:e.p.inicio,fase:'formativa',nivel:'logrado',texto:'Ajuste',paso:'',act:'',comp:''}))
+    el('ruta-'+k).value=v;
+  ctx.guardarEvidenciaRuta();
+  const actual=S.evidenciasAula[0];
+  assert.equal(actual.texto,'Ajuste');assert.equal(actual.id,previa.id);assert.equal(actual.origen,'celular');
+  assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e),'pc',previa));
+  assert.equal(S.evidenciasAula.length,1);assert.equal(actual.texto,'Ajuste');
+});
+for(const tipo of ['Grupo','Alumno']) caso('Z9.'+tipo,'Baja y recuperación de evidencias desde la papelera',async e=>{
+  const {S,ctx}=e;ctx.registrarEvidenciaRuta(muestraRuta(e));
+  const op=ctx['eliminar'+tipo](tipo==='Grupo'?'g':'A');ctx.responderConfirmacion(true);await op;
+  assert.equal(S.evidenciasAula.length,0);
+  ctx.aplicarPapelera(S.papelera[0]);assert.equal(S.evidenciasAula.length,1);
+  assert.equal(S.evidenciasAula[0].alumnoId,'A');assert.ok(ctx.porId(ctx.alumnosDe('g'),'A'));
+});
+caso('Z10','Tras el traslado se mantiene el historial separado del PDF del nuevo grupo',async e=>{
+  const {S,ctx,ui,run}=e;ctx.registrarEvidenciaRuta(muestraRuta(e));
+  S.grupos.push({...S.grupos[0],id:'otro',nombre:'B'});S.alumnos[0].grupoId='otro';
+  ui.seg={...ui.cal,grupoId:'otro',alumnoId:'A'};
+  assert.match(run('RENDERS.seguimiento()'),/Evidencias de otros grupos del periodo \(1\)/);
+  let html;ctx.api.guardarPDF=async d=>{html=d.html;return {ok:true}};await ctx.pdfRuta();
+  assert.doesNotMatch(html,/Contrastar dos argumentos/);
 });

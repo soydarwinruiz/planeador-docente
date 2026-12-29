@@ -176,6 +176,9 @@ async function confirmarBajaDocente(tipo, id, texto) {
   const antes = foto();
   const borradores = (S.valoracionesFlexibles || []).filter(r => (tipo === 'grupo' ? r.grupoId : r.alumnoId) === id && flexEsBorrador(r));
   if (borradores.length) texto += ' Quedarán ' + borradores.length + ' borrador(es) solo para consulta hasta recuperar la matrícula.';
+  const idsBaja = new Set(afectados().map(a=>a.id));
+  const evidencias = (S.evidenciasAula||[]).filter(r=>idsBaja.has(r.alumnoId)).length;
+  if (evidencias) texto += ' También se enviarán a la papelera '+evidencias+' evidencia(s) de aula.';
   if (!await confirmar(texto,{papelera:false})) return false;
   const vigente = () => estado === S && !ui.archivo && !protegida() && foto() === antes;
   if (!vigente() || !await respaldarAntesDeCambiar() || !vigente()) {
@@ -202,6 +205,7 @@ async function eliminarGrupo(id) {
   for (const k of Object.keys(S.asistencia)) if (k.startsWith(id + '|')) delete S.asistencia[k];
   for (const pl of planillas) for (const c of pl.criterios) for (const a of c.actividades) { borrarEntregasActividad(a.id); delete S.notas[a.id]; delete S.notasRubrica[a.id]; }
   S.planillas = S.planillas.filter((p) => p.grupoId !== id);
+  S.evidenciasAula = (S.evidenciasAula||[]).filter(r=>!alumnosIds.has(r.alumnoId));
   for (const al of alumnosIds) borrarEntregasAlumno(al);
   for (const k of Object.keys(S.notas)) for (const al of alumnosIds) delete S.notas[k][al];
   guardar(); render();
@@ -270,6 +274,7 @@ async function eliminarAlumno(id) {
   if (!(await confirmarBajaDocente('alumno', id, `¿Eliminar a ${nombreAlumno(a)}? Se borrarán ${n} notas, ${entregas} registros de entrega y su historial de traslados.`))) return;
   S.traslados = (S.traslados || []).filter(t => t.alumnoId !== id);
   S.alumnos = S.alumnos.filter((x) => x.id !== id);
+  S.evidenciasAula = (S.evidenciasAula||[]).filter(r=>r.alumnoId!==id);
   borrarEntregasAlumno(id);
   for (const k of Object.keys(S.notas)) delete S.notas[k][id];
   for (const k of Object.keys(S.notasRubrica)) delete S.notasRubrica[k][id];
