@@ -539,3 +539,79 @@ caso('Y14','Pizarra distingue una imagen cambiada de otra idéntica',({ctx})=>{
   const a=ctx.pzFirmaRecursos({imagen:'AAAA'});assert.ok(ctx.pzMismosRecursos(a,{imagen:'AAAA'}));
   assert.ok(!ctx.pzMismosRecursos(a,{imagen:'BBBB'}));
 });
+
+function muestraRuta(e,extra={}) {
+  return {grupoId:'g',areaId:'ar',periodoId:e.p.id,alumnoId:'A',fecha:e.p.inicio,fase:'formativa',nivel:'apoyo',
+    texto:'Ensayo <sin revisar>',siguiente:'Contrastar dos argumentos',...extra};
+}
+caso('Z1','Evidencia cualitativa sin cambios en notas y con vínculos del mismo contexto',async e=>{
+  const {ctx,S,ui,run}=e;e.planilla();
+  ctx.registrarNota('a','A',4);
+  S.competenciasDocente.push({...ctx.contextoRuta(ui.cal),id:'c',nombre:'Argumenta',actividades:['a']});
+  for(const extra of [{grupoId:'otro'},{areaId:'otra'},{fecha:e.q.inicio},{fecha:'2026-02-30'},{alumnoId:'inactivo'},
+    {actividadId:'x'},{competenciaId:'x'},{fase:'constructor'},{nivel:'otro'},{texto:' '},{texto:'x'.repeat(1201)}])
+    assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e,extra)));
+  assert.equal(S.evidenciasAula.length,0);
+  for(const fase of ['diagnostica','formativa','sumativa'])assert.equal(ctx.registrarEvidenciaRuta(muestraRuta(e,{fase,competenciaId:'c',actividadId:'a'})),'');
+  assert.equal(ctx.nota('a','A'),4);assert.equal(S.evidenciasAula.length,3);
+  ui.cal.pestana='integral';ui.cal.faseRuta='diagnostica';
+  const html=run('RENDERS.calificaciones()');assert.match(html,/Registros \(1\)/);assert.match(html,/Argumenta · Lectura/);assert.match(html,/&lt;sin revisar&gt;/);
+});
+caso('Z2','Un cierre conserva evidencias y bloquea la edición y la baja del estudiante',async e=>{
+  const {ctx,p,S,ui}=e;ctx.registrarEvidenciaRuta(muestraRuta(e));
+  S.cierresPeriodos={[p.id]:{cerrado:true,foto:ctx.fotoCierreDocente(S,p.id)}};
+  assert.ok(ctx.alumnoCerradoDocente('A'));assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e)));
+  S.evidenciasAula[0].texto='cambio';ctx.guardar();assert.equal(S.evidenciasAula[0].texto,muestraRuta(e).texto);
+  await ctx.eliminarEvidenciaRuta(S.evidenciasAula[0].id);assert.equal(S.evidenciasAula.length,1);
+  S.cierresPeriodos={};ui.archivo={};assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e)));
+});
+caso('Z3','Estrategia reversible, sin reemplazar textos ni repetirlos y con competencia vinculada',async e=>{
+  const {ctx,S,ui}=e,p={...ctx.contextoRuta(ui.cal),id:'plan',tme:'Lo anterior'};
+  S.planeaciones.push(p);S.competenciasDocente.push({...ctx.contextoRuta(p),id:'c',nombre:'Resolver'});
+  ctx.aplicarEstrategiaRuta('plan',0);const texto=p.tme;assert.match(texto,/^Lo anterior\n/);assert.ok(p.ajustes&&p.evaluacion&&p.evidencias);
+  ctx.aplicarEstrategiaRuta('plan',0);assert.equal(p.tme,texto);assert.equal(S.versionesPlaneacion.plan[0].datos.tme,'Lo anterior');
+  ctx.vincularPlanRuta('plan','c',true);ctx.vincularPlanRuta('plan','c',true);assert.equal(S.competenciasDocente[0].planeaciones.length,1);
+  ctx.vincularPlanRuta('plan','c',false);assert.equal(S.competenciasDocente[0].planeaciones.length,0);
+});
+caso('Z4','Seguimiento compara periodos, omite datos ausentes y respeta el avance más reciente',async e=>{
+  const {S,ctx,ui,q}=e;e.planilla();S.config.faltanteComoMinima=true;
+  ctx.registrarNota('a','A',5);ctx.registrarNota('b','A',5);
+  S.planillas.push({id:'pl2',grupoId:'g',areaId:'ar',periodoId:q.id,criterios:[{id:'cr2',nombre:'Logro',peso:100,actividades:[{id:'c',nombre:'Ensayo'}]}]});
+  ctx.registrarNota('c','A',4);
+  const focos=()=>ctx.focosRuta({...ui.cal,periodoId:q.id},S.alumnos.map(a=>({a})),S.areas);
+  assert.equal(focos().length,1);assert.match(focos()[0].razones[0],/bajó/);
+  const r=muestraRuta(e,{alumnoId:'B',periodoId:q.id,fecha:q.inicio});
+  ctx.registrarEvidenciaRuta(r);assert.equal(focos().length,2);
+  ctx.registrarEvidenciaRuta({...r,nivel:'logrado'});assert.equal(focos().length,1);
+});
+caso('Z5','La ficha y su PDF aíslan al estudiante, el periodo y las observaciones privadas',async e=>{
+  const {S,ctx,run,ui}=e;
+  S.alumnos[0].observaciones='PRIVADO';ctx.registrarEvidenciaRuta(muestraRuta(e));
+  ctx.registrarEvidenciaRuta(muestraRuta(e,{alumnoId:'B',texto:'OTRO'}));
+  ctx.registrarEvidenciaRuta(muestraRuta(e,{periodoId:e.q.id,fecha:e.q.inicio,texto:'OTRO'}));
+  ctx.abrirFichaRuta('A');assert.match(run('RENDERS.seguimiento()'),/Ficha integral/);
+  let html;ctx.api.guardarPDF=async d=>{html=d.html;return {ok:true}};await ctx.pdfRuta();
+  assert.doesNotMatch(html,/OTRO|PRIVADO|<sin revisar>/);assert.match(html,/Contrastar dos argumentos/);
+  ctx.apoyoRuta();ctx.apoyoRuta();assert.equal(S.planesApoyo.length,1);assert.equal(S.planesApoyo[0].actividades,muestraRuta(e).siguiente);
+  ctx.abrirIntegralRuta(ui.seg);assert.equal(ui.cal.estudianteRuta,'A');
+});
+caso('Z6','Celular sin red, cierre posterior y reintento sin duplicar la evidencia',async e=>{
+  const {m,red,pendientes,ejecutar,nodos}=await cliente(e);
+  red.activa=false;m.datosClase=muestraRuta(e);
+  ejecutar("Object.assign(ctx,datosClase);ctx.datos.periodoId=datosClase.periodoId;vEvidenciaMovil()");
+  for(const [k,v] of Object.entries({al:'A',fase:'formativa',nivel:'apoyo',texto:'Explica',paso:'Revisar',comp:''}))
+    ejecutar("$('#em-"+k+"').value="+JSON.stringify(v));
+  nodos['#em-form'].onsubmit({preventDefault(){}});await vuelta();
+  const item=pendientes()[0];assert.ok(item.cuerpo.operacionId);assert.equal(e.S.evidenciasAula.length,0);
+  e.S.cierresPeriodos={[e.p.id]:{cerrado:true}};red.activa=true;await m.procesarCola();
+  assert.ok(pendientes()[0].conflicto);assert.equal(e.S.evidenciasAula.length,0);
+  e.S.cierresPeriodos={};m.revisarCola();nodos['#reintentar-em-0'].onclick();await vuelta();await vuelta();
+  assert.equal(pendientes().length,0);assert.equal(e.S.evidenciasAula.length,1);
+  await m.api('evidencia',item.cuerpo);assert.equal(e.S.evidenciasAula.length,1);
+  const progreso=await m.api('progreso',muestraRuta(e));assert.equal(progreso.ultimoPaso,'Revisar');
+});
+caso('Z7','La confirmación de un borrado vuelve a comprobar el bloqueo del periodo',async e=>{
+  const {ctx,S,p}=e;ctx.registrarEvidenciaRuta(muestraRuta(e));const id=S.evidenciasAula[0].id;
+  const borrar=ctx.eliminarEvidenciaRuta(id);S.cierresPeriodos={[p.id]:{cerrado:true}};ctx.responderConfirmacion(true);await borrar;
+  assert.equal(S.evidenciasAula.length,1);
+});

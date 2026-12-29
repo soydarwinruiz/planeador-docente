@@ -77,7 +77,7 @@ let cola = JSON.parse(localStorage.getItem(LS.cola) || '[]'), enviando = false;
 function guardarCola() { localStorage.setItem(LS.cola, JSON.stringify(cola)); const c = $('#cola'); c.style.display = cola.length ? 'inline' : 'none'; c.textContent = '⏳ ' + cola.length + ' por enviar'; }
 // Un reintento conserva el mismo identificador incluso después de recargar la página.
 function identificarEnvio(item) {
-  if (['puntos','anotacion','pendiente'].includes(item.accion) && !item.cuerpo.operacionId) {
+  if (['puntos','anotacion','pendiente','evidencia'].includes(item.accion) && !item.cuerpo.operacionId) {
     item.cuerpo.operacionId = 'cel-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   }
 }
@@ -111,11 +111,13 @@ function revisarCola() {
     return esc(nombres[v] || v || 'Sin registrar');
   };
   const ultimas = conflictos.filter((x,i) => !conflictos.slice(i+1).some(y => mismaCasilla(x,y)));
-  const otros = cola.filter(x => (!mismaCola(x) || x.conflicto) && !conflictos.includes(x));
+  const evidencias=cola.filter(x=>mismaCola(x)&&x.conflicto&&x.accion==='evidencia');
+  const otros = cola.filter(x => (!mismaCola(x) || x.conflicto) && !conflictos.includes(x) && !evidencias.includes(x));
   $('#app').innerHTML = '<h2>Revisar pendientes</h2>' + ultimas.map((x,i) =>
     '<div class="tarjeta"><b>'+esc(x.revision.alumno)+' · '+esc(x.revision.actividad)+'</b><p>Computador al detectar el cambio · '+valor(x,x.revision.actual)+
     '</p><p>Última propuesta del celular · '+valor(x,x.accion==='nota'?x.cuerpo.valor:x.cuerpo.estado)+'</p><button class="sec" id="pc-'+i+'">Conservar la del computador</button> '+
     '<button class="primario" id="mov-'+i+'">Usar la del celular</button></div>').join('') +
+    evidencias.map((x,i)=>'<div class="tarjeta"><b>Evidencia pendiente · '+esc(x.cuerpo.fecha)+'</b><p>'+esc(x.error||'Revisa el periodo en el computador.')+'</p><p>'+esc(x.cuerpo.texto)+'</p><button class="primario" id="reintentar-em-'+i+'">Reintentar</button> <button class="sec" id="quitar-em-'+i+'">Descartar</button></div>').join('') +
     (otros.length ? '<div class="tarjeta"><p>'+otros.length+' pendientes de otro año o con otros conflictos.</p><button id="descartar-otros">Descartar esos pendientes</button></div>' : '') +
     '<button class="sec" onclick="cargarInicio()">Volver a Inicio</button>';
   ultimas.forEach((x,i)=>{
@@ -130,6 +132,10 @@ function revisarCola() {
     };
     $('#pc-'+i).onclick=()=>resolver(false);
     $('#mov-'+i).onclick=()=>resolver(true);
+  });
+  evidencias.forEach((x,i)=>{
+    $('#reintentar-em-'+i).onclick=()=>{if(!mismaCola(x))return;delete x.conflicto; guardarCola(); procesarCola(); revisarCola();};
+    $('#quitar-em-'+i).onclick=()=>{if(confirm('¿Descartar esta evidencia sin enviarla?')){cola=cola.filter(a=>a!==x);guardarCola();revisarCola();}};
   });
   if (otros.length) $('#descartar-otros').onclick=()=>{
     if (confirm('¿Descartar esos '+otros.length+' pendientes?')) {
@@ -153,6 +159,7 @@ async function procesarCola() {
           if (!mismaCola(x)) break;
           continue;
         }
+        if(e.conflicto && x.accion==='evidencia'){ x.conflicto=true; x.error=e.message; guardarCola(); aviso(e.message,6000); continue; }
         if (e.otroAnio || e.conflicto) { if(e.conflicto)x.conflicto=true; guardarCola(); aviso(e.message,6000); break; }
         // Sin conexión, computador ocupado o bloqueado, o permiso vencido: lo marcado se conserva y se envía después
         if (e.red || [401, 409, 423, 429].includes(e.codigo)) { if (e.codigo !== 401) setTimeout(procesarCola, 5000); break; }
@@ -251,7 +258,7 @@ async function recargarClase() {
   dibujarPestanas(); dibujar();
 }
 function volver() { cargarInicio(); }
-const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['diario', '📓', 'Diario'], ['progreso', '🎯', 'Progreso'], ['azar', '🎲', 'Azar']];
+const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['diario', '📓', 'Diario'], ['evidencia', '✍️', 'Evidencia'], ['progreso', '🎯', 'Progreso'], ['azar', '🎲', 'Azar']];
 function dibujarPestanas() {
   const p = $('#pestanas'); p.hidden = false;
   p.innerHTML = PESTANAS.map(([k, i, t]) => `<button class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
@@ -259,7 +266,7 @@ function dibujarPestanas() {
 function dibujar() {
   const d = ctx.datos;
   if (!d.alumnos.length) { $('#app').innerHTML = '<div class="tarjeta">Este grupo no tiene estudiantes.</div>'; return; }
-  ({ asistencia: vAsistencia, notas: vNotas, camara: vCamara, anotar: vAnotar, puntos: vPuntos, clase: vClase, diario:vDiarioMovil, progreso:vProgresoMovil, azar: vAzar })[pestana]();
+  ({ asistencia: vAsistencia, notas: vNotas, camara: vCamara, anotar: vAnotar, puntos: vPuntos, clase: vClase, diario:vDiarioMovil, evidencia:vEvidenciaMovil, progreso:vProgresoMovil, azar: vAzar })[pestana]();
 }
 
 function vAsistencia() {
@@ -474,6 +481,34 @@ function vDiarioMovil(){
     catch(e){if(btn.isConnected){btn.disabled=false;aviso(e.message,6000);}}
   };
 }
+function vEvidenciaMovil(){
+  const d=ctx.datos;
+  if(!ctx.areaId||!d.periodoId||d.periodoCerrado){
+    $('#app').innerHTML='<div class="tarjeta">'+(d.periodoCerrado?'El periodo está cerrado.':'Elige una clase con área y fecha dentro de un periodo.')+'</div>';return;
+  }
+  const opciones=lista=>(lista||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.nombre)}</option>`).join('');
+  $('#app').innerHTML=`<form id="em-form" class="tarjeta"><h2>Evidencia de aula</h2>
+    <p>${esc(d.area)} · ${esc(ctx.fecha)} · ${esc(d.periodo)}</p>
+    <label>Estudiante<select id="em-al" required><option value="">Selecciona…</option>${opciones(d.alumnos)}</select></label>
+    <label>Momento<select id="em-fase"><option value="diagnostica">Diagnóstica</option><option value="formativa" selected>Formativa</option><option value="sumativa">Sumativa</option></select></label>
+    <label>Competencia<select id="em-comp"><option value="">General</option>${opciones(d.competencias)}</select></label>
+    <label>Resultado<select id="em-nivel" required><option value="">Selecciona…</option><option value="apoyo">Requiere apoyo</option><option value="proceso">En proceso</option><option value="logrado">Logrado</option></select></label>
+    <label>¿Qué demostró?<textarea id="em-texto" required maxlength="1200"></textarea></label>
+    <label>Próximo paso<textarea id="em-paso" maxlength="600"></textarea></label>
+    <p>Se añade a la ficha sin cambiar notas. El texto puede incluirse en su PDF.</p>
+    <button class="primario">Registrar evidencia</button></form>`;
+  $('#em-form').onsubmit=function(event){
+    event.preventDefault();
+    const valor=k=>$('#em-'+k).value.trim();
+    if(!valor('texto')||!valor('al')||!valor('nivel'))return aviso('Completa estudiante, resultado y observación.');
+    if(!info||!info.contextoAnio)return aviso('Actualiza Inicio antes de registrar.');
+    enviar('evidencia',{grupoId:ctx.grupoId,areaId:ctx.areaId,periodoId:d.periodoId,fecha:ctx.fecha,alumnoId:valor('al'),
+      competenciaId:valor('comp'),fase:valor('fase'),nivel:valor('nivel'),texto:valor('texto'),siguiente:valor('paso')});
+    for(const k of ['al','nivel','texto','paso']) $('#em-'+k).value='';
+    aviso('Evidencia en cola para sincronizar.');
+  };
+}
+
 function vProgresoMovil(){
   const d=ctx.datos;
   $('#app').innerHTML='<div class="tarjeta"><h2>Progreso por estudiante</h2><p>Resultados registrados, no predicciones.</p><label>Estudiante<select id="pm-al"><option value="">Seleccionar…</option>'+d.alumnos.map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.nombre)+'</option>';}).join('')+'</select></label><div id="pm-datos"></div></div>';
@@ -481,7 +516,7 @@ function vProgresoMovil(){
     const select=this,id=this.value,el=$('#pm-datos');if(!id){el.textContent='';return;}if(!d.periodoId){el.textContent='La fecha no tiene periodo asignado.';return;}
     el.textContent='Consultando…';
     try{const r=await api('progreso',{grupoId:ctx.grupoId,areaId:ctx.areaId,alumnoId:id,periodoId:d.periodoId});if(!el.isConnected||select.value!==id)return;
-      el.innerHTML='<p><b>Nota del periodo:</b> '+esc(r.nota==null?'Sin nota':r.nota.toFixed(1))+'</p><p><b>Asistencia:</b> '+esc(r.asistencia?r.asistencia.pct+'%':'Sin registros')+'</p>'+r.competencias.map(function(c){return '<div class="momento"><b>'+esc(c.nombre)+'</b>'+esc(c.promedio==null?'Sin evidencia':c.promedio.toFixed(2)+' · '+c.evaluadas+'/'+c.total+' actividades')+'</div>';}).join('');
+      el.innerHTML='<p><b>Evidencias</b> · '+esc(r.cantidadEvidencias||0)+'</p>'+(r.ultimoPaso?'<p><b>Próximo paso</b> · '+esc(r.ultimoPaso)+'</p>':'')+'<p><b>Nota del periodo:</b> '+esc(r.nota==null?'Sin nota':r.nota.toFixed(1))+'</p><p><b>Asistencia:</b> '+esc(r.asistencia?r.asistencia.pct+'%':'Sin registros')+'</p>'+r.competencias.map(function(c){return '<div class="momento"><b>'+esc(c.nombre)+'</b>'+esc(c.promedio==null?'Sin evidencia':c.promedio.toFixed(2)+' · '+c.evaluadas+'/'+c.total+' actividades')+'</div>';}).join('');
     }catch(e){if(el.isConnected)el.textContent=e.message;}
   };
 }

@@ -310,7 +310,7 @@ RENDERS.calificaciones = () => {
   const c = ui.cal || (ui.cal = { grupoId: '', areaId: '', periodoId: '', pestana: 'planilla', ...filtrosDocente('cal') });
   c.pestana ||= 'planilla';
   contextoPorDefecto(c);
-  const principales = [['planilla','📊 Planilla de notas'],['entregas','📥 Entregas y nota por lote']];
+  const principales = [['planilla','📊 Planilla de notas'],['entregas','📥 Entregas y nota por lote'],['integral','Evaluación integral']];
   const otras = {
     'Planificación y seguimiento': [['programacion','Programación evaluativa'],['rubricas','Rúbricas e instrumentos'],['apoyo','Planes de apoyo']],
     'Consultas e informes': [['anual','Consolidado anual'],['riesgo','Semáforo de riesgo'],['observaciones','Observaciones del boletín'],['registro','Registro de cambios']],
@@ -329,6 +329,7 @@ RENDERS.calificaciones = () => {
   if (c.pestana === 'rubricas') return cab + pestanas + vistaRubricas();
   if (!S.grupos.length || !S.config.periodos.length) return cab + pestanas + '<div class="tarjeta vacio">Configura primero tus grupos y los periodos académicos.</div>';
   if (c.pestana === 'anual') return cab + pestanas + selectorGrupoArea(c, 'ui.cal') + vistaAnual(c);
+  if (c.pestana === 'integral') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaIntegralRuta(c);
   if (c.pestana === 'riesgo') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaRiesgo(c);
   if (c.pestana === 'observaciones') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaObservaciones(c);
   if (c.pestana === 'apoyo') return cab + pestanas + selectorGrupoArea(c, 'ui.cal', { periodo: true }) + vistaApoyo(c);

@@ -24,6 +24,8 @@ function fuentesBusqueda() {
   for (const f of S.fichas || []) r.push({ tipo: '🧩 Ficha', titulo: f.titulo || TIPOS_FICHA[f.tipo].t, detalle: TIPOS_FICHA[f.tipo].t, texto: [f.titulo, f.palabras, f.pistas, f.pares, f.texto, ...Object.values(f.guia || {})].join(' '), ir: () => { ui.ficha = structuredClone(f); ir('fichas'); } });
   for (const t of S.pizarras || []) r.push({ tipo: '🖍️ Tablero', titulo: t.titulo || 'Tablero sin título', detalle: [t.grupoIds.map(nombreGrupoId).join(', '), t.areaId ? nombreArea(t.areaId) : '', fechaCorta(t.fecha)].filter(Boolean).join(' · '),
     texto: t.titulo + ' ' + pzTextoDe(t), ir: () => pzAbrir(t.id) });
+  if(vistaVisible('calificaciones')) r.push({tipo:'Ir a',titulo:'Evaluación integral',detalle:'Registrar evidencias por estudiante',
+    texto:'evaluación integral evidencia diagnóstica formativa sumativa',ir:()=>{ui.cal={grupoId:'',areaId:'',periodoId:'',...ui.cal,pestana:'integral'};ir('calificaciones');}});
   for (const v of vistasMenu()) r.push({ tipo: '➡️ Ir a', titulo: v.nombre, detalle: '', texto: v.nombre, ir: () => ir(v.id) });
   return r;
 }

@@ -15,13 +15,16 @@ function fotoCierreDocente(E,pid){
   const recuperaciones=Object.fromEntries(Object.entries(E.recuperaciones||{}).filter(([k])=>k.split('|')[2]===pid));
   const reglas=Object.fromEntries(REGLAS_CIERRE_DOCENTE.filter(k=>E.config[k]!==undefined).map(k=>[k,E.config[k]]));
   const periodo=E.config.periodos.find(p=>p.id===pid)||null;
-  return clonarCierreDocente({planillas,mapas,recuperaciones,reglas,periodo});
+  // El campo ausente mantiene compatibles los cierres anteriores sin evidencias.
+  const evidencias=(E.evidenciasAula||[]).filter(r=>r.periodoId===pid);
+  return clonarCierreDocente({planillas,mapas,recuperaciones,reglas,periodo,...(evidencias.length?{evidencias}:{})});
 }
 function cierresAlteradosDocente(E){
   return Object.entries(E.cierresPeriodos||{}).filter(([id,c])=>c?.cerrado&&c.foto&&canonCierreDocente(c.foto)!==canonCierreDocente(fotoCierreDocente(E,id))).map(([id])=>id);
 }
 function restaurarFotoCierreDocente(E,pid,f){
   const ids=new Set([...E.planillas.filter(p=>p.periodoId===pid),...f.planillas].flatMap(p=>p.criterios.flatMap(c=>c.actividades.map(a=>a.id))));
+  E.evidenciasAula=[...(E.evidenciasAula||[]).filter(r=>r.periodoId!==pid),...clonarCierreDocente(f.evidencias||[])];
   E.planillas=[...E.planillas.filter(p=>p.periodoId!==pid),...clonarCierreDocente(f.planillas)];
   for(const k of MAPAS_CIERRE_DOCENTE){const m=E[k]||={};for(const id of ids)delete m[id];Object.assign(m,clonarCierreDocente(f.mapas[k]||{}));}
   for(const k of Object.keys(E.recuperaciones||{}))if(k.split('|')[2]===pid)delete E.recuperaciones[k];
@@ -41,11 +44,12 @@ function permitirPeriodoDocente(id){if(!periodoCerradoDocente(id))return true;av
 function permitirActividadDocente(id){return permitirPeriodoDocente(periodoActividadDocente(id));}
 function permitirPlanillaDocente(id){return permitirPeriodoDocente(porId(S.planillas,id)?.periodoId);}
 function instrumentoCerradoDocente(id){return S.planillas.some(p=>periodoCerradoDocente(p.periodoId)&&p.criterios.some(c=>c.actividades.some(a=>a.rubricaId===id)));}
-function entidadCerradaDocente(campo,id){return S.planillas.some(p=>p[campo]===id&&periodoCerradoDocente(p.periodoId));}
+function entidadCerradaDocente(campo,id){return [...S.planillas,...(S.evidenciasAula||[])].some(p=>p[campo]===id&&periodoCerradoDocente(p.periodoId));}
 function alumnoCerradoDocente(id) {
   return Object.entries(S.cierresPeriodos || {}).some(([pid,c]) => c?.cerrado && (
     MAPAS_CIERRE_DOCENTE.some(k => Object.values(c.foto?.mapas?.[k] || {}).some(m => m && Object.hasOwn(m,id))) ||
     Object.values(c.foto?.recuperaciones || {}).some(m => m && Object.hasOwn(m,id)) ||
+    (S.evidenciasAula || []).some(r => r.periodoId === pid && r.alumnoId === id) ||
     (S.valoracionesFlexibles || []).some(r => r.periodoId === pid && r.alumnoId === id)
   ));
 }

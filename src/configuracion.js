@@ -240,7 +240,7 @@ function agregarPeriodo() {
 // El id del periodo vincula las notas y contenidos al consolidado.
 function periodoEnUso(p) {
   const id = p.id;
-  const listas = [flexRegistros(), S.planillas, S.planeaciones, S.planesPeriodo, S.planesAula, S.planesApoyo, S.pruebas, S.proyectos];
+  const listas = [S.evidenciasAula||[], flexRegistros(), S.planillas, S.planeaciones, S.planesPeriodo, S.planesAula, S.planesApoyo, S.pruebas, S.proyectos];
   return listas.some(lista => lista.some(x => x.periodoId === id))
     || S.mallas.some(m => m.periodos?.[id]?.items?.length || m.periodos?.[id]?.pregunta)
     || [S.cronograma, S.observaciones, S.recuperaciones].some(m => Object.keys(m).some(k => k.split('|')[2] === id))
@@ -493,7 +493,7 @@ function aplicarNuevoAnio(op, destino) {
 
   // Datos propios del año: siempre se vacían (quedan en el año archivado)
   cancelarPapelera();
-  Object.assign(S, { papelera: [], traslados: [], proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, valoracionesFlexibles: [], recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
+  Object.assign(S, { papelera: [], traslados: [], proyectos: [], asistencia: {}, notas: {}, notasRubrica: {}, valoracionesFlexibles: [], evidenciasAula: [], recuperaciones: {}, registroNotas: [], entregas: {}, fechasEntregas: {}, anotaciones: [], observaciones: {}, diario: [], comunicadosEnviados: [],
     alertasOcultas: [], planesApoyo: [], gamificacion: {}, retro: {}, informes: {} });
   delete S.config.filtrosDocente;
   reiniciarFiltros();

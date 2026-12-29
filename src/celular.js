@@ -93,7 +93,7 @@ function dialogoVincularCelular() {
   if (ui.archivo) return aviso('Primero vuelve al año en curso.', 'error');
   const cfg = configCelular();
   abrirModal(`<h2>📱 Vincular el celular del docente</h2>
-    <p class="ayuda">Tu celular funcionará como una extensión del computador: asistencia, notas, anotaciones, puntos, tu clase de hoy y estudiante al azar. No hay que instalar nada.</p>
+    <p class="ayuda">Tu celular funcionará como una extensión del computador: asistencia, notas, evidencias, anotaciones, puntos, tu clase de hoy y estudiante al azar. No hay que instalar nada.</p>
     <div class="campo"><label>¿Cuánto tiempo queda autorizado el celular?</label><select id="cel-duracion">${DURACIONES_CEL.map(([k, t]) => `<option value="${k}" ${cfg.duracion === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="botones"><button class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario" onclick="generarVinculo()">Continuar</button></div>`);
 }
@@ -151,7 +151,7 @@ async function atenderCelular(accion, b, ip) {
   if (!['inicio','desvincular'].includes(accion) && (b.contextoAnio !== actual.config.identidadAnio || +b.anio !== +actual.config.anio))
     return celFalla(409, 'La solicitud pertenece a otro año lectivo o a una sesión antigua. Abre Inicio y revisa los pendientes.', { otroAnio:true });
   if (['nota','rubrica','entrega'].includes(accion) && periodoCerradoDocente(periodoActividadDocente(b.actividadId,actual),actual)) return celFalla(409,'El periodo de esta actividad está cerrado. Reábrelo desde Tiza.',{conflicto:true});
-  if (['puntos','anotacion','pendiente'].includes(accion) && !b.operacionId)
+  if (['puntos','anotacion','pendiente','evidencia'].includes(accion) && !b.operacionId)
     return celFalla(409, 'Recarga la página del celular para enviar los pendientes sin duplicarlos.');
   if (accion === 'foto') return ui.archivo ? celFalla(409, 'En el computador se está consultando un año anterior: vuelve al año en curso.') : fn(b, disp);
   return conAnioActual(() => fn(b, disp));
@@ -357,7 +357,16 @@ const ACCIONES_CEL = {
   progreso({grupoId,areaId,alumnoId,periodoId}) {
     if(!alumnoDeGrupo(grupoId,alumnoId)||!porId(areasDeGrupo(grupoId),areaId)||!porId(S.config.periodos,periodoId))return celFalla(404,'Estudiante, área o periodo no disponible.');
     const pl=buscarPlanilla(grupoId,areaId,periodoId),per=porId(S.config.periodos,periodoId);
-    return celOk({nota:pl?notaFinal(pl,alumnoId):null,asistencia:asistenciaAlumno(alumnoId,grupoId,per),competencias:(S.competenciasDocente||[]).filter(c=>c.grupoId===grupoId&&c.areaId===areaId&&c.periodoId===periodoId).map(c=>({nombre:c.nombre,...resultadoCompetenciaDocente(c,alumnoId)}))});
+    const evidencias=registrosRuta({grupoId,areaId,periodoId},alumnoId);
+    return celOk({cantidadEvidencias:evidencias.length,ultimoPaso:evidencias[0]?.siguiente||'',nota:pl?notaFinal(pl,alumnoId):null,asistencia:asistenciaAlumno(alumnoId,grupoId,per),competencias:(S.competenciasDocente||[]).filter(c=>c.grupoId===grupoId&&c.areaId===areaId&&c.periodoId===periodoId).map(c=>({nombre:c.nombre,...resultadoCompetenciaDocente(c,alumnoId)}))});
+  },
+  evidencia(cuerpo, dispositivo) {
+    return aplicarEnvioCelular('evidencia',cuerpo,dispositivo,()=>{
+      const error=registrarEvidenciaRuta(cuerpo,'celular');
+      if(error) return celFalla(409,error,{conflicto:true});
+      refrescarPorCelular(['seguimiento','calificaciones']);
+      return celOk();
+    });
   },
   anotacion(cuerpo, dispositivo) {
     return aplicarEnvioCelular('anotacion', cuerpo, dispositivo, () => {

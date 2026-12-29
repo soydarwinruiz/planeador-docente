@@ -165,6 +165,7 @@ async function confirmarBajaDocente(tipo, id, texto) {
     });
     return JSON.stringify([alumnos, propios(S.notas), propios(S.notasRubrica), propios(S.entregas),
       propios(S.fechasEntregas), propios(S.recuperaciones),
+      (S.evidenciasAula || []).filter(r => ids.has(r.alumnoId)),
       (S.valoracionesFlexibles || []).filter(r => ids.has(r.alumnoId)),
       tipo === 'grupo' ? S.planillas.filter(p => p.grupoId === id) : null,
       tipo === 'grupo' ? Object.entries(S.asistencia).filter(([k]) => k.startsWith(id+'|')) : null]);

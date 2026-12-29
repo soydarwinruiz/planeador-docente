@@ -589,3 +589,25 @@ body.oscuro #selector-modulos :is(legend, strong) { color:var(--texto); }
 .doc-papel th,.doc-papel td{border:1px solid #abb9c6;padding:5px;vertical-align:top}
 .doc-papel th{background:#e5edf4}
 @media(max-width:850px){.doc-editor-grid{grid-template-columns:1fr}}
+
+/* Ruta de aula compartida por planeación, evaluación y seguimiento */
+.ruta { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); border-inline-start:4px solid var(--azul-2); overflow-wrap:anywhere }
+.ruta :is(h2,h3,p,.fila) { margin:0 }
+.ruta-fila { display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between }
+.ruta-fila > div:first-child { flex:1; min-width:min(100%,200px) }
+.ruta-fila > :is(select,input) { width:min(100%,280px) }
+.ruta-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); margin-block:4px }
+.ruta-grid > * { min-width:0 }
+.ruta-grid > div { padding:12px; background:var(--superficie-2); border-radius:var(--radio) }
+.ruta summary { cursor:pointer; font-weight:600; padding:6px 0 }
+.ruta details label { display:block; padding:6px 0 }
+.ruta-lista { max-height:330px; overflow:auto; padding-inline-end:5px }
+.ruta-item { padding:12px 0; border-top:1px solid var(--borde); line-height:1.55 }
+.ruta-item[hidden] { display:none }
+.ruta-item p { margin-block:8px }
+.ruta-texto { white-space:pre-wrap; overflow-wrap:anywhere }
+.ruta :focus-visible { outline:3px solid var(--azul-2); outline-offset:2px }
+@media (max-width:680px) {
+  .ruta .btn, .eval-vistas button { min-height:42px; white-space:normal }
+  .ruta-fila > :is(select,input) { width:100% }
+}

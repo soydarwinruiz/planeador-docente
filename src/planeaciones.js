@@ -282,6 +282,7 @@ RENDERS.editor = ({ id }) => {
   </div></div>
   <div class="fila"><button class="btn pequeno" onclick="dialogoAplicarPlantilla('${p.id}')" title="Llena la identificación y la diversidad del aula desde una plantilla">📋 Aplicar plantilla</button>
       <button class="btn pequeno" onclick="guardarComoPlantilla('${p.id}')" title="Guarda estos datos como plantilla del grupo o grado para próximas planeaciones">💾 Guardar como plantilla</button></div>
+  ${panelRutaPlan(p)}
   <nav class="fila plan-atajos" aria-label="Secciones de la planeación">
     ${incluyeSeccionBase(p,'metodologia') && p.sesiones?.length ? `<button class="btn primario" onclick="irASeccionPlan('plan-sesion-${Math.max(0,p.sesiones.findIndex(s => s.fecha === hoyISO()))}')">Ir a la sesión</button>` : ''}
     <select aria-label="Ir a una sección" onchange="if(this.value){irASeccionPlan(this.value);this.selectedIndex=0}">
@@ -311,7 +312,7 @@ RENDERS.editor = ({ id }) => {
       <div ${p.ocultosFormato?.includes('grupoId') ? 'hidden' : ''} class="campo"><label>Grado / grupo</label><select onchange="cambiarPlan('${p.id}','grupoId',this.value);aplicarDiversidadGrupo(porId(S.planeaciones,'${p.id}'));render()">${opcionesGrupos(p.grupoId, '(sin grupo)')}</select>
         <div class="ayuda">${!p.ocultosFormato?.includes('numEstudiantes') && numEstudiantesPlan(p) ? `${numEstudiantesPlan(p)} estudiante(s)` : ''}${p.plantillaId && porId(S.plantillas, p.plantillaId) ? ` · plantilla: ${esc(nombrePlantilla(porId(S.plantillas, p.plantillaId)))}` : ''}</div></div>
       <div ${p.ocultosFormato?.includes('areaId') ? 'hidden' : ''} class="campo"><label>Área / asignatura</label><select onchange="cambiarPlan('${p.id}','areaId',this.value);render()">${opcionesAreas(p.areaId, '(sin área)', areas)}</select></div>
-      <div ${p.ocultosFormato?.includes('periodoId') ? 'hidden' : ''} class="campo"><label>Período</label><select onchange="cambiarPlan('${p.id}','periodoId',this.value)">${opcionesPeriodos(p.periodoId, '(sin periodo)')}</select></div>
+      <div ${p.ocultosFormato?.includes('periodoId') ? 'hidden' : ''} class="campo"><label>Período</label><select onchange="cambiarPlan('${p.id}','periodoId',this.value);render()">${opcionesPeriodos(p.periodoId, '(sin periodo)')}</select></div>
       ${campoLinea(p, 'duracion', 'Duración', 'Ej.: 2 horas académicas')}
       <div ${p.ocultosFormato?.includes('fechaInicio') ? 'hidden' : ''} class="campo"><label>Fecha de inicio</label><input type="date" value="${esc(p.fechaInicio)}" onchange="cambiarPlan('${p.id}','fechaInicio',this.value);if(!porId(S.planeaciones,'${p.id}').periodoId){cambiarPlan('${p.id}','periodoId',periodoDeFecha(this.value)?.id||'');render()}"></div>
       <div ${p.ocultosFormato?.includes('fechaFin') ? 'hidden' : ''} class="campo"><label>Fecha de finalización</label><input type="date" value="${esc(p.fechaFin)}" onchange="cambiarPlan('${p.id}','fechaFin',this.value)"></div>
@@ -411,7 +412,10 @@ function cambiarCriterioPlan(id, i, k, v) { const p = porId(S.planeaciones, id);
 function eliminarCriterioPlan(id, i) { const p = porId(S.planeaciones, id); p.criterios.splice(i, 1); tocarPlan(p); render(); }
 
 function tocarPlan(p) { p.modificada = new Date().toISOString(); guardar(); }
-function cambiarPlan(id, campo, valor) { const p = porId(S.planeaciones, id); p[campo] = valor; tocarPlan(p); }
+function cambiarPlan(id, campo, valor) { const p = porId(S.planeaciones, id); p[campo] = valor; tocarPlan(p);
+  const lista=document.getElementById('ruta-lista-plan');
+  if(lista && ['objetivo','dba','estandares','competencias','tme','ajustes','evidencias','evaluacion'].includes(campo)) lista.innerHTML=listaPlanRuta(p);
+}
 function rubricasDelPlan(p) {
   return (p.rubricaIds || []).map(id => porId(S.rubricas,id)).filter(Boolean);
 }

@@ -14,7 +14,7 @@ const PAPELERA_NOMBRES = {
   planillas: 'programaciones de evaluación', notas: 'calificaciones', notasRubrica: 'calificaciones con rúbrica', rubricas: 'instrumentos de evaluación', historialInstrumentos: 'historial de instrumentos',
   eventos: 'eventos del calendario', cronograma: 'cronograma', planesArea: 'planes de área', mallas: 'mallas curriculares',
   planesPeriodo: 'planes de periodo', planesAula: 'planes de aula', bancoPedagogico: 'banco pedagógico', plantillas: 'plantillas',
-  planesApoyo: 'planes de apoyo', piar: 'PIAR', observaciones: 'observaciones', diario: 'diario de campo', pendientes: 'pendientes',
+  evidenciasAula: 'evidencias de aula', planesApoyo: 'planes de apoyo', piar: 'PIAR', observaciones: 'observaciones', diario: 'diario de campo', pendientes: 'pendientes',
   pruebas: 'pruebas y talleres', gamificacion: 'gamificación', fichas: 'fichas', retro: 'retroalimentación', pizarras: 'tableros',
   config: 'configuración', horario: 'horario', comunicadosEnviados: 'comunicados',
   recuperaciones: 'recuperaciones', entregas: 'entregas', fechasEntregas: 'fechas de entrega', registroNotas: 'registro de notas', anotaciones: 'anotaciones', portafolio: 'portafolio',

@@ -74,13 +74,13 @@ RENDERS.seguimiento = () => {
   const c = ui.seg || (ui.seg = { grupoId: '', alumnoId: '', areaId: '', periodoId: '', ...filtrosDocente('seg') });
   if (!S.grupos.length) return `<h1>Seguimiento del estudiante</h1><div class="tarjeta vacio"><div class="grande">📈</div>Primero crea tus grupos y estudiantes.</div>`;
   if (!c.grupoId || !porId(S.grupos, c.grupoId)) c.grupoId = [...S.grupos].sort(ordenGrupos)[0].id;
-  if (!c.periodoId) c.periodoId = periodoActual()?.id || '';
+  if (!porId(S.config.periodos,c.periodoId)) c.periodoId = periodoActual()?.id || '';
   const alumnos = alumnosDe(c.grupoId);
   if (c.alumnoId && !alumnos.some((a) => a.id === c.alumnoId)) c.alumnoId = '';
   return `
   <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div><div class="acciones"><button class="btn" onclick="verAnaliticaDocente()">Analítica y comparación</button><button class="btn" onclick="verComisionDocente()">Comisión de evaluación</button><button class="btn" onclick="asistenteRefuerzoDocente()">Asistente de refuerzo</button></div></div>
   <div class="filtros tarjeta">
-    <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.alumnoId='';render();recordarFiltros('seg')">${opcionesGrupos(c.grupoId)}</select></div>
+    <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.areaId='';ui.seg.alumnoId='';render();recordarFiltros('seg')">${opcionesGrupos(c.grupoId)}</select></div>
     <div style="min-width:260px"><label>Estudiante</label><select onchange="ui.seg.alumnoId=this.value;render()"><option value="">— Resumen del grupo —</option>${alumnos.map((a) => `<option value="${a.id}" ${a.id === c.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}</option>`).join('')}</select></div>
     <div><label>Periodo</label><select onchange="ui.seg.periodoId=this.value;render();recordarFiltros('seg')">${opcionesPeriodos(c.periodoId)}</select></div>
     ${c.alumnoId ? `<div style="margin-left:auto"><button class="btn" onclick="moverAlumnoSeg(-1)">◀</button> <button class="btn" onclick="moverAlumnoSeg(1)">▶</button></div>` : ''}
@@ -111,12 +111,13 @@ function vistaGrupoSeg(c) {
   <div class="estadisticas">
     ${tarjetaDato(fmtNota(promGrupo), 'Promedio del grupo', chipDesempeno(promGrupo))}
     ${tarjetaDato(filas.length, 'Estudiantes')}
-    ${tarjetaDato(enRiesgo.length, 'Requieren atención', '<div class="ayuda">Alguna área en Bajo o asistencia &lt; 80%</div>')}
+    ${tarjetaDato(enRiesgo.length, 'Nota baja o baja asistencia', '<div class="ayuda">Alguna área en Bajo o asistencia &lt; 80%</div>')}
     ${tarjetaDato(conProm.filter((f) => desempeno(f.prom) === S.config.desempenos[S.config.desempenos.length - 1].nombre).length, `En desempeño ${esc(S.config.desempenos[S.config.desempenos.length - 1].nombre)}`)}
   </div>
+  ${panelSeguimientoRuta(c,filas,areas)}
   ${filas.length ? `<div class="envoltura-tabla"><table class="tabla planilla"><thead><tr><th style="width:26px" title="Semáforo de riesgo"></th><th class="alumno">Estudiante</th>
     ${areas.map((ar) => `<th class="num">${esc(ar.abreviatura || ar.nombre)}</th>`).join('')}<th class="num">Promedio</th><th>Desempeño</th><th class="num">Asistencia</th><th></th></tr></thead><tbody>
-    ${filas.sort((x, y) => (ORDEN_SEMAFORO[x.sem] - ORDEN_SEMAFORO[y.sem]) || (y.bajas - x.bajas) || ((x.prom ?? 99) - (y.prom ?? 99))).map((f) => `<tr>
+    ${filas.sort((x, y) => (ORDEN_SEMAFORO[x.sem] - ORDEN_SEMAFORO[y.sem]) || (y.bajas - x.bajas) || ((x.prom ?? 99) - (y.prom ?? 99))).map((f) => `<tr data-tiza-contexto="alumno" data-tiza-id="${esc(f.a.id)}">
       <td>${puntoSemaforo(f.sem)}</td><td class="alumno"><a href="#" onclick="ui.seg.alumnoId='${f.a.id}';render();return false">${esc(nombreAlumno(f.a))}</a> ${f.a.piar ? '<span class="chip piar">PIAR</span>' : ''}</td>
       ${f.notas.map((n) => `<td class="prom ${claseNota(n)}">${fmtNota(n)}</td>`).join('')}
       <td class="final ${claseNota(f.prom)}">${fmtNota(f.prom)}</td><td>${chipDesempeno(f.prom)}</td>
@@ -158,6 +159,7 @@ function vistaAlumno(c) {
     ${tarjetaDato(bajas.length, 'Áreas en desempeño bajo', bajas.length ? `<div class="ayuda">${bajas.map((b) => esc(b.nombre)).join(', ')}</div>` : '')}
     ${tarjetaDato(pendientes.length, 'Entregas pendientes', indicadoresEntregas({ pendientes: pendientes.length, porCalificar: recibidas }))}
   </div>
+  ${panelFichaRuta(c,al)}
   ${tarjetaCalculadora(c.grupoId, al.id, c.periodoId)}
   <div class="rejilla r2" style="align-items:start">
     <div class="tarjeta"><h3>Promedio general por periodo</h3>${graficaLinea(serie, { ref: +S.config.notaAprobacion, titulo: 'Promedio general por periodo' })}</div>

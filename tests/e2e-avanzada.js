@@ -49,5 +49,40 @@ const {assert,fs,path,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,te
       assert.deepEqual(movil,[200,200,409,'Actividad realizada']);await esperarGuardado(w);assert.deepStrictEqual(errores,[]);
     }finally{await app.close();}
   });
+  await prueba('De la planeación a la ficha y al plan de apoyo con persistencia',async()=>{
+    const dir=nuevaCarpeta(),{app,w,errores}=await abrir(dir);
+    try{
+      await sembrar(w);
+      const fecha=await w.evaluate(()=>{
+        const per=S.config.periodos[0];
+        S.planeaciones.push({id:'ej',titulo:'Proporciones',tipo:'sesion',estado:'borrador',grupoId:'g1',areaId:'a1',
+          periodoId:per.id,criterios:[],sesiones:[nuevaSesion(per.inicio)],objetivo:'Interpretar una razón'});
+        editarPlaneacion('ej');return per.inicio;
+      });
+      const pulsar=t=>w.getByText(t,{exact:true}).first().click({timeout:6500});
+      await pulsar('Estrategias y ajustes de inclusión');await pulsar('Añadir sin reemplazar');
+      await pulsar('Competencias vinculadas (0)');await pulsar('+ Competencia vinculada');
+      assert.ok(await w.locator('[data-cd-plan]').isChecked());
+      await w.fill('#cd-nombre','Razonamiento');await w.click('#modal .primario');
+      await pulsar('Evaluar este grupo');await pulsar('+ Nueva evidencia');
+      await w.selectOption('#ruta-al','al0');await w.fill('#ruta-fecha',fecha);
+      await w.selectOption('#ruta-nivel','apoyo');await w.selectOption('#ruta-comp',{index:1});
+      await w.fill('#ruta-texto','Explica la relación entre las cantidades.');
+      await w.fill('#ruta-paso','Ensayar con dos recetas distintas.');
+      await pulsar('Guardar evidencia');await pulsar('Ficha integral');
+      await pulsar('Crear plan de apoyo');await pulsar('Listo');
+      await esperarGuardado(w);
+      const d=datos(dir);
+      assert.equal(d.evidenciasAula[0].competencia,'Razonamiento');
+      assert.equal(d.planesApoyo[0].actividades,'Ensayar con dos recetas distintas.');
+      assert.ok(d.planeaciones.find(p=>p.id==='ej').ajustes);
+      await w.evaluate(()=>{ui.seg.alumnoId='';render()});
+      const buscar=w.getByPlaceholder('Buscar estudiante o motivo');
+      await buscar.fill('inexistente');assert.ok(!await w.locator('.ruta-item:visible').count());
+      await buscar.fill('apoyo');await pulsar('Ver ficha');
+      assert.equal(await w.evaluate(()=>ui.seg.alumnoId),'al0');
+      assert.deepStrictEqual(errores,[]);
+    }finally{await app.close();}
+  });
   terminar();
 })();
