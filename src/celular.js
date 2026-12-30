@@ -226,7 +226,7 @@ const ACCIONES_CEL = {
     const per = periodoDeFecha(hoy);
     return celOk({
       anio:S.config.anio, contextoAnio:S.config.identidadAnio, docente: S.config.docente || '', institucion: S.config.institucion || '', fecha: hoy, fechaTexto: fechaLarga(hoy), periodo: per?.nombre || '',
-      dispositivo: { nombre: disp.nombre, expira: disp.expira, vence: textoVence(disp.expira) },
+      dispositivo: { id:disp.id, nombre: disp.nombre, expira: disp.expira, vence: textoVence(disp.expira) },
       clases: clasesDelDia(hoy).map(({ b: bl, c }) => {
         const plan = planDeClase(c.grupoId, c.areaId, hoy);
         return { inicio: bl.inicio, fin: bl.fin, grupoId: c.grupoId, areaId: c.areaId, grupo: nombreGrupoId(c.grupoId), area: nombreArea(c.areaId),
@@ -240,6 +240,40 @@ const ACCIONES_CEL = {
       pendientes: (S.pendientes || []).filter((p) => !p.hecho).map((p) => ({ id: p.id, texto: p.texto, fecha: p.fecha || '' })),
       frases: (typeof frases === 'function' ? frases() : []).map((f) => ({ atajo: f.atajo, texto: f.texto })),
     });
+  },
+  jornada({fecha},disp) {
+    if(!fechaActivaDocente(fecha))return celFalla(400,'Selecciona un día del año activo.');
+    const hasta=Math.min(Date.now()+7*86400000,disp.expira?Date.parse(disp.expira):Infinity);
+    if(!Number.isFinite(hasta)||deISO(fecha).getTime()>=hasta)return celFalla(400,'La autorización debe cubrir el día seleccionado. Revisa la duración al vincular el celular.');
+    const clases=[];
+    for(const {b,c} of clasesDelDia(fecha)){
+      if(!porId(areasDeGrupo(c.grupoId),c.areaId))continue;
+      const {grupoId,areaId}=c;
+      const r=ACCIONES_CEL.clase({grupoId,areaId,fecha});
+      if(r.codigo!==200)continue;
+      const {grupo,area,periodo,periodoId,periodoCerrado,alumnos,asistencia,sesion,actividades,competencias}=r.datos;
+      const lista=alumnos.map(a=>({id:a.id,nombre:a.nombre,corto:a.corto}));
+      clases.push({grupoId,areaId,inicio:b.inicio,fin:b.fin,datos:{grupo,area,periodo,periodoId,periodoCerrado,alumnos:lista,
+        asistencia:Object.fromEntries(lista.filter(a=>asistencia[a.id]).map(a=>[a.id,asistencia[a.id]])),sesion,
+        actividades:actividades.map(({id,nombre})=>({id,nombre})),competencias:competencias.map(({id,nombre})=>({id,nombre}))}});
+    }
+    return celOk({hasta,clases,info:{fecha,fechaTexto:fechaLarga(fecha),anio:S.config.anio,contextoAnio:S.config.identidadAnio,
+      tipos:TIPOS_ANOTACION,frases:[],dispositivo:{id:disp.id}}});
+  },
+  proyeccion({grupoId,areaId,fecha,paso}){
+    if(![0,1,-1].includes(paso))return celFalla(400,'Acción no disponible.');
+    if(!ui.archivo && aula.pestana==='proyector'&&document.getElementById('aula')&&!document.getElementById('aula').classList.contains('oculto')){
+      const actual=porId(aula.proy.tipo==='plan'?S.planeaciones:S.pruebas,aula.proy.id);
+      if(actual&&actual.grupoId===grupoId&&actual.areaId===areaId&&diapositivasProyector().length){
+        if(paso)moverDiapositiva(paso);
+        return celOk({actual:aula.proy.i+1,total:diapositivasProyector().length});
+      }
+    }
+    const p=window._proy;
+    if(ui.archivo||!p||!document.getElementById('proyeccion')||p.grupoId!==grupoId||p.areaId!==areaId||
+      p.fecha!==fecha||p.anioId!==S.config.identidadAnio)return celFalla(404,'Abre Mi clase ahora y proyecta esta clase en el computador.');
+    if(paso)moverProyeccion(paso);
+    return celOk({actual:p.i+1,total:p.d.length});
   },
   clase({ grupoId, areaId, fecha }) {
     const g = grupoValido(grupoId);
@@ -374,7 +408,8 @@ const ACCIONES_CEL = {
       texto = String(texto || '').trim().slice(0, 2000);
       if (!texto) return celFalla(400, 'Escribe la anotación.');
       if (!grupoValido(grupoId)) return celFalla(404, 'Grupo no válido.');
-      const fecha = hoyISO();
+      const fecha = cuerpo.fecha || hoyISO();
+      if(cuerpo.fecha && !fechaActivaDocente(fecha))return celFalla(400,'Fecha de la anotación no válida.');
       if (alumnoId) {
         if (!alumnoDeGrupo(grupoId, alumnoId)) return celFalla(404, 'Estudiante no válido.');
         (S.anotaciones ||= []).push({ id: uid(), alumnoId, grupoId, areaId: areaId || '', fecha, tipo: TIPOS_ANOTACION[tipo] ? tipo : 'general', texto, origen: 'celular', creada: new Date().toISOString() });
@@ -504,6 +539,7 @@ function tarjetaCelular() {
   const lista = cfg.dispositivos || [];
   return `<div class="tarjeta" id="tarjeta-celular"><div class="cabecera"><h2 style="margin:0">📱 Celular del docente</h2>
       <button class="btn primario" onclick="dialogoVincularCelular()">＋ Vincular un celular</button></div>
+    <p class="ayuda">Para trabajar sin conexión, prepara la jornada desde el teléfono y abre su acceso guardado. Elige un permiso que cubra esa fecha y sincroniza al volver a la red.</p>
     <p class="ayuda">Usa tu celular como extensión del computador durante la clase: asistencia, notas, anotaciones, puntos de gamificación, tu planeación de hoy, estudiante al azar y pendientes. Funciona sin internet, en la misma red que el computador, mientras el programa esté abierto.</p>
     <p>${CEL.activo ? '🟢 Disponible para los celulares autorizados.' : '⚪ Apagado.'}
       ${CEL.activo ? '<button class="btn pequeno" onclick="configCelular().apagado=true;guardar();activarCelular(false).then(render)">Apagar</button>' : lista.some((d) => !d.expira || d.expira > ahora) ? '<button class="btn pequeno" onclick="configCelular().apagado=false;guardar();activarCelular(true).then(render)">Encender</button>' : ''}</p>

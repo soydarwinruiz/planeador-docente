@@ -121,6 +121,22 @@ async function atender(req, res) {
     // Celular del docente
     if (url.pathname === '/cel' || url.pathname.startsWith('/cel/')) {
       if (!celularActivo) return json(res, 503, { error: 'El acceso desde el celular está apagado en el computador.' });
+      if(req.method==='GET'&&url.pathname==='/cel/acceso-215.js'){
+        res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'});
+        return res.end(`const shell='/cel/jornada-215.html';
+          self.addEventListener('install',event=>event.waitUntil(caches.open('tiza-215').then(cache=>cache.add(shell))));
+          self.addEventListener('fetch',event=>{
+            const u=new URL(event.request.url);
+            if(event.request.method==='GET'&&u.origin===location.origin&&u.pathname===shell)
+              event.respondWith(caches.match(shell).then(r=>r||fetch(event.request)));
+          });`);
+      }
+      // Solo se permite cachear el HTML sin datos de la jornada. El token y las consultas nunca se incluyen.
+      if(req.method==='GET' && url.pathname==='/cel/jornada-215.html'){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, max-age=604800, immutable',
+          'X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'});
+        return res.end(paginaCelular());
+      }
       if (req.method === 'GET' && (url.pathname === '/cel' || url.pathname === '/cel/')) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
         return res.end(paginaCelular());
@@ -128,7 +144,7 @@ async function atender(req, res) {
       const m = url.pathname.match(/^\/cel\/api\/([a-zA-Z]+)$/);
       if (req.method !== 'POST' || !m) return json(res, 404, { error: 'No encontrado' });
       // Las fotos (hojas de respuesta, trabajos) llegan ya reducidas por el celular: se aceptan hasta 6 MB
-      const r = await pedirAInterfaz(m[1], await leerCuerpo(req, m[1] === 'foto' ? 6000000 : 100000), req.socket.remoteAddress || '');
+      const r = await pedirAInterfaz(m[1], await leerCuerpo(req, m[1] === 'foto' ? 6000000 : m[1] === 'evidencia' ? 300000 : 100000), req.socket.remoteAddress || '');
       return json(res, r.codigo, r.datos);
     }
     if (!sesion) return json(res, 503, { error: 'No hay ninguna prueba abierta en este momento.' });

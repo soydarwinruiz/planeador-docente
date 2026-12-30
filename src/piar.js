@@ -111,6 +111,7 @@ RENDERS.piarEditor = ({ alumnoId }) => {
     ${[['recomendaciones', 'Recomendaciones (para la familia, docentes y el plan de mejoramiento institucional)'], ['compromisosFamilia', 'Compromisos de la familia'], ['compromisosInstitucion', 'Compromisos de la institución']]
       .map(([k, t]) => `<div class="campo"><label>${t}</label><textarea style="min-height:90px" oninput="porId(S.piar,'${p.id}')['${k}']=this.value;guardar()">${esc(p[k] || '')}</textarea></div>`).join('')}
   </div></div>
+  ${resumenDuaPiar(alumnoId)}
   <div class="tarjeta"><div class="cabecera"><h2 style="margin:0">8. Seguimiento</h2>
     <button class="btn pequeno primario" onclick="porId(S.piar,'${p.id}').seguimiento.push({id:uid(),fecha:hoyISO(),texto:'',responsable:S.config.docente||''});guardar();render()">＋ Registro</button></div>
     ${p.seguimiento.length ? `<table class="tabla"><thead><tr><th style="width:150px">Fecha</th><th>Avances, dificultades y acciones</th><th style="width:200px">Responsable</th><th></th></tr></thead><tbody>

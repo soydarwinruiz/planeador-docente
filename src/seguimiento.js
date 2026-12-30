@@ -78,7 +78,7 @@ RENDERS.seguimiento = () => {
   const alumnos = alumnosDe(c.grupoId);
   if (c.alumnoId && !alumnos.some((a) => a.id === c.alumnoId)) c.alumnoId = '';
   return `
-  <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div><div class="acciones"><button class="btn" onclick="verAnaliticaDocente()">Analítica y comparación</button><button class="btn" onclick="verComisionDocente()">Comisión de evaluación</button><button class="btn" onclick="asistenteRefuerzoDocente()">Asistente de refuerzo</button></div></div>
+  <div class="cabecera"><div><h1>Seguimiento del estudiante</h1><p class="sub">Progreso académico y asistencia a lo largo de los periodos.</p></div><div class="acciones"><button class="btn primario" onclick="abrirAnalisisTiza(ui.seg)">Mapa de aprendizaje</button><button class="btn" onclick="verAnaliticaDocente()">Analítica y comparación</button><button class="btn" onclick="verComisionDocente()">Comisión de evaluación</button><button class="btn" onclick="asistenteRefuerzoDocente()">Asistente de refuerzo</button></div></div>
   <div class="filtros tarjeta">
     <div><label>Grupo</label><select onchange="ui.seg.grupoId=this.value;ui.seg.areaId='';ui.seg.alumnoId='';render();recordarFiltros('seg')">${opcionesGrupos(c.grupoId)}</select></div>
     <div style="min-width:260px"><label>Estudiante</label><select onchange="ui.seg.alumnoId=this.value;render()"><option value="">— Resumen del grupo —</option>${alumnos.map((a) => `<option value="${a.id}" ${a.id === c.alumnoId ? 'selected' : ''}>${esc(nombreAlumno(a))}</option>`).join('')}</select></div>

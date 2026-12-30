@@ -165,7 +165,7 @@ function proyectarClase() {
   if (!ses) return;
   const diapositivas = [{ t: plan.titulo || 'Nuestra clase de hoy', texto: [plan.objetivo ? '🎯 ' + plan.objetivo : '', plan.pregunta ? '❓ ' + plan.pregunta : ''].filter(Boolean).join('\n\n') },
     ...MOMENTOS.filter((m) => (ses[m.k + 'Alumno'] || '').trim()).map((m) => ({ t: m.t, texto: ses[m.k + 'Alumno'] }))];
-  window._proy = { d: diapositivas, i: 0, titulo: `${nombreGrupoId(c.grupoId)} · ${nombreArea(c.areaId)}` };
+  window._proy = { grupoId:c.grupoId,areaId:c.areaId,fecha:c.fecha,anioId:S.config.identidadAnio,d: diapositivas, i: 0, titulo: `${nombreGrupoId(c.grupoId)} · ${nombreArea(c.areaId)}` };
   const capa = document.createElement('div');
   capa.id = 'proyeccion';
   document.body.appendChild(capa);

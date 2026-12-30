@@ -31,7 +31,16 @@ function registrarEvidenciaRuta(d,origen='pc',previa=null) {
   const comp=porId(competenciasEnContextoDocente(d),d.competenciaId);
   const act=actividadesCompetenciaDocente(d).find(({a})=>a.id===d.actividadId)?.a;
   if((d.competenciaId&&!comp)||(d.actividadId&&!act)) return 'La competencia o actividad ya no pertenece a esta clase.';
+  const duo=typeof d.dua==='string'?d.dua.split('|'):[];
+  const planDua=duo[0]&&porId(S.planeaciones,duo[0]);
+  const ajuste=planDua&&!planDua.enBanco&&coincideRuta(d,planDua)&&porId(planDua.apoyosDua||[],duo[1]);
+  if((d.dua||d.impacto)&&(!ajuste||typeof d.impacto!=='string'||!Object.hasOwn(IMPACTO_TIZA,d.impacto)))return 'Selecciona el ajuste y su resultado juntos.';
+  const foto=previa?.foto||(origen==='celular'?d.foto:'');
+  if(foto&&(typeof foto!=='string'||foto.length>260000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(foto)))return 'La imagen debe ser JPEG y caber en el límite de la evidencia.';
   const registro={
+    ...(foto?{foto}:{}),
+    errorFrecuente:typeof d.etiqueta==='string'?d.etiqueta.trim().slice(0,90):'',
+    ...(ajuste?{planDuaId:planDua.id,ajusteDuaId:ajuste.id,barreraDua:ajuste.barrera,impactoDua:d.impacto}:{}),
     ...contextoRuta(d),id:previa?.id||uid(),alumnoId:d.alumnoId,fecha:d.fecha,fase:d.fase,nivel:d.nivel,texto,siguiente,origen:previa?.origen||origen,
     competenciaId:comp?.id||'',competencia:comp?.nombre||'',actividadId:act?.id||'',actividad:act?.nombre||''
   };
@@ -77,6 +86,10 @@ function dialogoEvidenciaRuta(c,alumnoId,previa=null) {
       <label>Actividad<select id="ruta-act">${opciones(actividadesCompetenciaDocente(c).map(x=>x.a),previa?.actividadId,{vacio:'Sin actividad'})}</select></label>
     </div>
     <label>¿Qué demostró el estudiante?<textarea id="ruta-texto" required maxlength="1200" rows="3">${esc(previa?.texto)}</textarea></label>
+    <label>Error observado (opcional)<input id="ruta-etiqueta" list="ruta-errores" maxlength="90" placeholder="Ej. Confunde numerador y denominador" value="${esc(previa?.errorFrecuente)}"></label>
+    <datalist id="ruta-errores">${[...new Set(registrosRuta(c).map(x=>x.errorFrecuente).filter(Boolean))].map(e=>`<option value="${esc(e)}"></option>`).join('')}</datalist>
+    <div class="ruta-grid"><label>Ajuste de la planeación<select id="ruta-dua">${opcionesDuaTiza(c,previa?.planDuaId+'|'+previa?.ajusteDuaId)}</select></label>
+    <label>Resultado del ajuste<select id="ruta-impacto"><option value="">Sin valorar</option>${opcionesRuta(IMPACTO_TIZA,previa?.impactoDua)}</select></label></div>
     <label>Próximo paso acordado<textarea id="ruta-paso" maxlength="600" rows="2">${esc(previa?.siguiente)}</textarea></label>
     <p class="ayuda">Quedará en la ficha. No modifica la nota. El texto puede incluirse en el PDF individual.</p>
     <div class="botones"><button type="button" class="btn" onclick="cerrarModal()">Cancelar</button><button class="btn primario">Guardar evidencia</button></div></form>`,{ancho:true,alCerrar:()=>{borradorRuta=null;}});
@@ -85,7 +98,7 @@ function guardarEvidenciaRuta() {
   if(borradorRuta?.estado!==S||ui.archivo) return aviso('Vuelve a abrir el registro en el año actual.','error');
   const valor=k=>document.getElementById('ruta-'+k).value;
   const error=registrarEvidenciaRuta({...borradorRuta.contexto,alumnoId:valor('al'),fecha:valor('fecha'),fase:valor('fase'),
-    nivel:valor('nivel'),competenciaId:valor('comp'),actividadId:valor('act'),texto:valor('texto'),siguiente:valor('paso')},'pc',borradorRuta.previa);
+    etiqueta:valor('etiqueta'),dua:valor('dua'),impacto:valor('impacto'),nivel:valor('nivel'),competenciaId:valor('comp'),actividadId:valor('act'),texto:valor('texto'),siguiente:valor('paso')},'pc',borradorRuta.previa);
   if(error) return aviso(error,'error');
   borradorRuta=null;
   if(ui.vista==='calificaciones') { ui.cal.estudianteRuta=valor('al'); ui.cal.faseRuta=''; }
@@ -102,6 +115,11 @@ function textoEvidenciaRuta(x) {
   return `<b>${esc(x.fecha)} · ${esc(FASES_RUTA[x.fase])} · ${esc(NIVELES_RUTA[x.nivel])}</b>
     <div>${esc([x.competencia,x.actividad].filter(Boolean).join(' · '))}</div><div class="ruta-texto">${esc(x.texto)}</div>
     ${x.siguiente?`<div class="ruta-texto"><strong>Próximo paso</strong> · ${esc(x.siguiente)}</div>`:''}`;
+}
+function detallePrivadoTiza(x){
+  return `${x.errorFrecuente?`<p>Error observado · ${esc(x.errorFrecuente)}</p>`:''}
+    ${x.impactoDua?`<p>${esc(x.barreraDua)} · ${esc(IMPACTO_TIZA[x.impactoDua])}</p>`:''}
+    ${x.foto?.startsWith('data:image/jpeg;base64,')?`<details><summary>Ver trabajo adjunto</summary><img alt="Trabajo del estudiante" loading="lazy" style="max-width:100%" src="${esc(x.foto)}"></details>`:''}`;
 }
 function vistaIntegralRuta(c) {
   if(!validoRuta(c)) return '<p class="tarjeta">Elige un grupo con área y periodo para registrar evidencias.</p>';
@@ -127,7 +145,7 @@ function vistaIntegralRuta(c) {
     <h3>Registros (${lista.length})</h3>
     ${lista.map(x=>`<article class="ruta-item"><div class="ruta-fila"><strong>${esc(nombreAlumno(porAlumno.get(x.alumnoId)))}</strong>
     <div>${vistaVisible('seguimiento')?`<button class="btn pequeno" data-id="${esc(x.alumnoId)}" onclick="abrirFichaRuta(this.dataset.id)">Ficha</button>`:''}
-    ${editableRuta(c)?`<button class="btn pequeno" data-id="${esc(x.id)}" onclick="editarEvidenciaRuta(this.dataset.id)">Editar</button> <button class="btn pequeno" data-id="${esc(x.id)}" onclick="eliminarEvidenciaRuta(this.dataset.id)">Eliminar</button>`:''}</div></div>${textoEvidenciaRuta(x)}</article>`).join('')||'<p>Sin registros para esta selección. Las observaciones no cambian las notas.</p>'}
+    ${editableRuta(c)?`<button class="btn pequeno" data-id="${esc(x.id)}" onclick="editarEvidenciaRuta(this.dataset.id)">Editar</button> <button class="btn pequeno" data-id="${esc(x.id)}" onclick="eliminarEvidenciaRuta(this.dataset.id)">Eliminar</button>`:''}</div></div>${textoEvidenciaRuta(x)}${detallePrivadoTiza(x)}</article>`).join('')||'<p>Sin registros para esta selección. Las observaciones no cambian las notas.</p>'}
   </section>`;
 }
 
@@ -222,7 +240,7 @@ function panelFichaRuta(c,al) {
       ${traslados.map(x=>`<article class="ruta-item">${esc(nombreGrupoId(x.grupoId))} · ${esc(nombreArea(x.areaId))} · ${textoEvidenciaRuta(x)}</article>`).join('')}</details>`:''}
     ${instrumentos.length?`<details><summary>Instrumentos del periodo en todas las áreas (${instrumentos.length})</summary><ul>${instrumentos.map(r=>`<li>${esc(r.fecha)} · ${esc(r.instrumento?.nombre)} · ${fmtNota(r.nota)}</li>`).join('')}</ul></details>`:''}
     <h3>Evidencias de ${esc(nombreArea(c.areaId))} (${lista.length})</h3>
-    <div class="ruta-lista">${lista.map(x=>`<article class="ruta-item">${textoEvidenciaRuta(x)}</article>`).join('')||'Sin observaciones para esta área y periodo.'}</div>
+    <div class="ruta-lista">${lista.map(x=>`<article class="ruta-item">${textoEvidenciaRuta(x)}${detallePrivadoTiza(x)}</article>`).join('')||'Sin observaciones para esta área y periodo.'}</div>
     <div class="fila">
     ${vistaVisible('calificaciones')&&editableRuta(c)?`<button class="btn primario" onclick="dialogoEvidenciaRuta(ui.seg,ui.seg.alumnoId)">+ Evidencia</button>
       <button class="btn" onclick="apoyoRuta()">${apoyo?'Abrir':'Crear'} plan de apoyo</button>`:''}
@@ -237,7 +255,10 @@ function apoyoRuta() {
   let plan=planApoyoDe(c.alumnoId,c.areaId,c.periodoId);
   if(!plan) {
     plan=nuevoPlanApoyo(c.grupoId,c.areaId,c.periodoId,c.alumnoId);
-    plan.actividades=registrosRuta(c,c.alumnoId)[0]?.siguiente||'';
+    const apoyos=apoyosActivosTiza(c,c.alumnoId);
+    plan.actividades=[...new Set(apoyos.map(x=>x.siguiente).filter(Boolean))].join('\n');
+    plan.evidenciasIds=apoyos.map(x=>x.id);
+    if(apoyos.length)plan.dificultades=[plan.dificultades,...apoyos.map(x=>[x.competencia||x.actividad,x.texto].filter(Boolean).join(' · '))].filter(Boolean).join('\n');
     S.planesApoyo.push(plan); guardar();
   }
   editarPlanApoyo(plan.id);
@@ -286,6 +307,9 @@ function panelRutaPlan(p) {
     <div class="ruta-fila"><h3>Preparar la clase</h3>
     ${valido&&vistaVisible('calificaciones')?'<button class="btn pequeno" onclick="abrirIntegralRuta(porId(S.planeaciones,this.closest(\'section\').dataset.id))">Evaluar este grupo</button>':''}</div>
     <div id="ruta-lista-plan">${listaPlanRuta(p)}</div>
+    ${valido?`<button class="btn pequeno" onclick="abrirAdaptativaTiza('${p.grupoId}','${p.areaId}','${fechaValidaDocente(p.fechaInicio)?p.fechaInicio:''}')">Comparar lo planeado y lo realizado</button>`:''}
+    ${conexionesPlanTiza(p)}
+    ${panelDuaTiza(p)}
     <details id="ruta-estrategias"><summary>Estrategias y ajustes de inclusión</summary>
       <div class="ruta-grid">${ESTRATEGIAS_RUTA.map((x,i)=>`<article class="ruta-item"><b>${x.nombre}</b>
         <p>${x.tme}</p><p>${x.ajustes}</p><p>${x.evidencias} ${x.evaluacion}</p>

@@ -26,6 +26,8 @@ function fuentesBusqueda() {
     texto: t.titulo + ' ' + pzTextoDe(t), ir: () => pzAbrir(t.id) });
   if(vistaVisible('calificaciones')) r.push({tipo:'Ir a',titulo:'Evaluación integral',detalle:'Registrar evidencias por estudiante',
     texto:'evaluación integral evidencia diagnóstica formativa sumativa',ir:()=>{ui.cal={grupoId:'',areaId:'',periodoId:'',...ui.cal,pestana:'integral'};ir('calificaciones');}});
+  if(vistaVisible('planeaciones')) r.push({tipo:'Ir a',titulo:'Planeación adaptativa',detalle:'Balance semanal y distribución anual',texto:'planeación adaptativa reprogramar carga',ir:()=>abrirAdaptativaTiza()});
+  if(vistaVisible('seguimiento')) r.push({tipo:'Ir a',titulo:'Mapa de aprendizaje',detalle:'Competencias, intervenciones y apoyos',texto:'mapa de calor analítica intervenciones',ir:()=>abrirAnalisisTiza(ui.seg||{})});
   for (const v of vistasMenu()) r.push({ tipo: '➡️ Ir a', titulo: v.nombre, detalle: '', texto: v.nombre, ir: () => ir(v.id) });
   return r;
 }

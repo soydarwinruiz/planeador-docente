@@ -84,5 +84,66 @@ const {assert,fs,path,abrir,sembrar,nuevaCarpeta,esperarGuardado,datos,prueba,te
       assert.deepStrictEqual(errores,[]);
     }finally{await app.close();}
   });
+  await prueba('Planeación adaptativa, ajuste DUA, mapa y captura móvil sin red',async()=>{
+    const dir=nuevaCarpeta(),{app,w,errores}=await abrir(dir);
+    try{
+      await sembrar(w);w.setDefaultTimeout(12000);
+      const fecha=await w.evaluate(()=>{
+        const per=S.config.periodos[0],fecha=lunesDe(sumarDias(per.inicio,6));
+        S.alumnos[0].piar=true;obtenerPiar('al0');
+        const c={grupoId:'g1',areaId:'a1',periodoId:per.id};
+        S.horario={bloques:[{id:'bl',inicio:'07:00',fin:'07:55'}],celdas:{'1|bl':c}};
+        const s=nuevaSesion(fecha);s.exploracion='Ejemplo';s.exploracionAlumno='Explica el procedimiento.';
+        S.planeaciones.push({...c,id:'clase',titulo:'Razones',tipo:'sesion',estado:'borrador',criterios:[],fechaInicio:fecha,fechaFin:fecha,sesiones:[s]});
+        S.competenciasDocente.push({...c,id:'com',nombre:'Proporciones',actividades:[],planeaciones:['clase']});
+        abrirAdaptativaTiza('g1','a1',fecha);return fecha;
+      });
+      await w.locator('td button[data-id="clase"]').first().click();
+      await w.getByText('Identificar barreras y apoyos',{exact:true}).click();
+      await w.selectOption('#dua-banco','lectura');await w.selectOption('#dua-al','al0');
+      await w.click('#modal .primario');
+      await w.locator('.ruta details').filter({hasText:'valoraciones'}).locator('summary').first().click();
+      await w.getByText('Valorar el ajuste',{exact:true}).click();
+      await w.selectOption('#ruta-al','al0');await w.fill('#ruta-fecha',fecha);
+      await w.selectOption('#ruta-impacto','parcial');await w.selectOption('#ruta-nivel','proceso');
+      await w.selectOption('#ruta-comp','com');await w.fill('#ruta-texto','Compara cantidades.');
+      await w.click('#modal .primario');
+      await w.evaluate(()=>abrirAnalisisTiza(S.planeaciones[0]));
+      assert.equal(await w.locator('.mapa-proceso').count(),1);
+      const red=await w.evaluate(async()=>{dialogoVincularCelular();await generarVinculo();return {pin:CEL.pin,puerto:CEL.conexion.puerto}});
+      const [tel]=await Promise.all([app.waitForEvent('window',{timeout:12000}),app.evaluate(({BrowserWindow})=>{
+        global.simuladorTiza=new BrowserWindow({width:390,height:810,webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}});
+        global.simuladorTiza.loadURL('about:blank');
+      })]);
+      tel.setDefaultTimeout(12000);
+      tel.on('pageerror',e=>errores.push(e.message));
+      await tel.goto('http://127.0.0.1:'+red.puerto+'/cel');
+      await tel.fill('#pin',red.pin);await tel.click('button:has-text("Vincular")');
+      await tel.click('summary:has-text("Preparar un día")');
+      await tel.fill('#jornada-fecha',fecha);await tel.click('#jornada-preparar');
+      await tel.waitForSelector('button:has-text("Ver jornada guardada")');
+      await tel.evaluate(()=>{window.redReal=window.fetch;window.fetch=()=>Promise.reject(Error('Desconectado'));return cargarInicio()});
+      await tel.click('button.clase');await tel.click('nav >> text=Evidencia');
+      await tel.selectOption('#em-al','al1');await tel.selectOption('#em-nivel','logrado');
+      await tel.fill('#em-texto','Explicación gráfica');
+      await tel.click('summary:has-text("Fotografiar")');
+      await tel.evaluate(async()=>{
+        const c=document.createElement('canvas');c.width=120;c.height=240;
+        c.getContext('2d').fillText('Trabajo',20,30);
+        const archivo=await new Promise(r=>c.toBlob(r,'image/jpeg'));
+        await fotoEvidenciaTiza({files:[archivo]});
+      });
+      await tel.check('#em-documento');await tel.waitForSelector('#em-preview');
+      await tel.click('button:has-text("Registrar evidencia")');
+      await tel.waitForFunction(()=>!enviando&&cola.length===1);
+      await tel.evaluate(()=>{window.fetch=window.redReal;window.dispatchEvent(new Event('online'))});
+      await w.waitForFunction(()=>S.evidenciasAula.length===2);
+      await esperarGuardado(w);
+      const d=datos(dir);assert.equal(d.evidenciasAula[0].impactoDua,'parcial');
+      assert.match(d.evidenciasAula[1].foto,/^data:image\/jpeg;base64,/);
+      assert.equal(d.evidenciasAula[1].alumnoId,'al1');assert.deepStrictEqual(errores,[]);
+    }finally{await app.close();}
+  });
+
   terminar();
 })();

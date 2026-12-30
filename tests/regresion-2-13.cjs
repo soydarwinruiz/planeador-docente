@@ -645,3 +645,120 @@ caso('Z10','Tras el traslado se mantiene el historial separado del PDF del nuevo
   let html;ctx.api.guardarPDF=async d=>{html=d.html;return {ok:true}};await ctx.pdfRuta();
   assert.doesNotMatch(html,/Contrastar dos argumentos/);
 });
+
+// Tiza 2.15 · planeación, inclusión, aprendizaje y jornada móvil.
+function aula215(e){
+  const {ctx,p,ui,S}=e;e.planilla();
+  const fecha=ctx.lunesDe(ctx.sumarDias(p.inicio,6)),despues=ctx.sumarDias(fecha,7);
+  const s=ctx.nuevaSesion(fecha),t=ctx.nuevaSesion(despues);
+  s.exploracion='Inicio';s.hechos={exploracion:true};s.duracion=100;t.exploracion='Conservar';
+  const datos=ctx.contextoRuta(ui.cal);
+  const plan={...datos,id:'s1',sesiones:[s,t],titulo:'Razones',tipo:'secuencia',fechaInicio:fecha,fechaFin:despues};
+  S.planeaciones.push(plan);
+  const comp={...datos,id:'x',actividades:['a','b'],planeaciones:['s1'],nombre:'Proporciones'};
+  S.competenciasDocente.push(comp);
+  S.diario.push({...datos,fecha,id:'d',pendiente:'Aplicar a recetas',logrado:'Reconoce la razón',planeacionId:'s1'});
+  S.horario={bloques:[{id:'bl',inicio:'07:00',fin:'07:55'}],celdas:{[ctx.diaSemana(fecha)+'|bl']:datos},sabado:true};
+  const acts=S.planillas[0].criterios[0].actividades;
+  acts[0].fecha=fecha;acts[1].fecha=despues;
+  return {plan,comp,fecha,despues,datos,s,t};
+}
+caso('AA1','El balance semanal usa minutos reales, marcas y diario, sin duplicar pendientes',e=>{
+  const {ctx,run,S}=e,{plan,fecha,t}=aula215(e);
+  const semana=ctx.cargaAdaptativa('g',fecha);assert.equal(semana.length,7);
+  const dia=semana.find(d=>d.fecha===fecha);
+  assert.equal(dia.min,100);assert.equal(dia.disponibles,55);assert.ok(dia.exceso);
+  const x=ctx.balanceAdaptativo('g','ar');assert.equal(x.sesiones[0].hechos.length,1);assert.equal(x.sesiones[0].diario.length,1);
+  ctx.abrirAdaptativaTiza('g','ar',fecha);assert.match(run('RENDERS.adaptativa()'),/Reconoce la razón/);
+  ctx.programarPendienteTiza('d','s1|'+t.id);ctx.programarPendienteTiza('d','s1|'+t.id);
+  assert.equal(t.exploracion.match(/recetas/g).length,1);assert.match(t.exploracion,/Conservar/);
+  assert.equal(S.versionesPlaneacion[plan.id][0].datos.sesiones[1].exploracion,'Conservar');
+  assert.equal(ctx.balanceAdaptativo('g','ar').pendientes.length,0);
+});
+caso('AA2','No se traslada un pendiente a un cierre, festivo, sesión ejecutada ni año archivado',e=>{
+  const {ctx,S,ui,p}=e,{t}=aula215(e),dest='s1|'+t.id;
+  S.cierresPeriodos={[p.id]:{cerrado:true}};ctx.programarPendienteTiza('d',dest);S.cierresPeriodos={};
+  S.eventos.push({fecha:t.fecha,tipo:'festivo'});ctx.programarPendienteTiza('d',dest);S.eventos.pop();
+  t.hechos={practica:true};ctx.programarPendienteTiza('d',dest);t.hechos={};
+  ui.archivo={};ctx.programarPendienteTiza('d',dest);assert.equal(t.exploracion,'Conservar');
+});
+caso('AA3','Preguntas de continuidad y vínculos entre áreas sin mezclar otros grupos',e=>{
+  const {ctx,S,el}=e,{plan,t}=aula215(e);
+  S.areas.push({id:'bi',nombre:'Ciencias'});S.grupos[0].areas.push({areaId:'bi'});
+  S.planeaciones.push({...plan,id:'otro',areaId:'bi',titulo:'Mezclas'},{...plan,id:'fuera',areaId:'bi',grupoId:'otro'});
+  el('pa-destino').value='s1|'+t.id;el('pa-puente').value='¿Qué proporciones observaste?';ctx.enlazarSesionTiza('s1');
+  assert.match(t.exploracion,/proporciones/);assert.match(t.exploracion,/Conservar/);
+  ctx.document.querySelectorAll=()=>['otro','fuera'].map(paId=>({dataset:{paId}}));
+  el('pa-producto').value='Bitácora';ctx.guardarInterTiza('s1');
+  assert.equal(plan.interdisciplinar.planes.join(','),'otro');
+  assert.match(ctx.conexionesPlanTiza(S.planeaciones[1]),/Bitácora/);
+});
+caso('AA4','Mapa con evidencia cualitativa, error recurrente y apoyo de la competencia correcta',e=>{
+  const {ctx,S,ui,run}=e,{comp}=aula215(e);
+  for(const etiqueta of ['Unidades','unidades '])ctx.registrarEvidenciaRuta(muestraRuta(e,{competenciaId:'x',etiqueta}));
+  ctx.registrarEvidenciaRuta(muestraRuta(e,{actividadId:'b',nivel:'logrado',siguiente:'No copiar'}));
+  assert.equal(ctx.resumenCompetenciaDocente(comp).conEvidencia,1);
+  assert.equal(ctx.resumenCompetenciaDocente(comp).promedio,null);
+  ctx.abrirAnalisisTiza(ui.cal);const html=run('RENDERS.analisisTiza()');
+  assert.match(html,/mapa-apoyo/);assert.match(html,/2 registros en 1/);assert.match(html,/mapa-vacio/);
+  ctx.abrirFichaRuta('A');ctx.apoyoRuta();
+  assert.equal(S.planesApoyo[0].actividades,muestraRuta(e).siguiente);assert.equal(ctx.nota('a','A'),null);
+});
+caso('AA5','Intervenciones con mediciones emparejadas y planes sin nota final',e=>{
+  const {ctx,ui,S,run}=e,{despues,comp,datos}=aula215(e);
+  ctx.registrarNota('a','A',2);ctx.registrarNota('b','A',4);ctx.registrarNota('a','B',1);
+  S.grupos.push({...S.grupos[0],id:'h',nombre:'Paralelo'},{...S.grupos[0],id:'i',grado:8,nombre:'Distinto'});
+  const r=ctx.paresIntervencionTiza(datos,S.alumnos,despues,comp);
+  assert.equal(r.length,1);assert.equal(r[0].antes,2);assert.equal(r[0].despues,4);
+  S.planesApoyo.push({...datos,alumnoId:'A',estado:'superado',notaInicial:2,notaFinal:'4'},{...datos,alumnoId:'B',estado:'pendiente',notaInicial:1,notaFinal:''});
+  const a=ctx.analisisApoyoTiza(datos,S.alumnos);assert.equal(a.pares.length,1);assert.equal(a.cerrados.length,1);assert.equal(a.superados,1);
+  ctx.abrirAnalisisTiza(ui.cal);ui.analisisTiza.fecha=despues;
+  const h=run('RENDERS.analisisTiza()').split('Comparación del mismo grado')[1];assert.match(h,/Paralelo/);assert.doesNotMatch(h,/Distinto/);assert.match(h,/Variación \+2/);
+});
+caso('AA6','DUA conecta planeación, PIAR y valoración sin pasar datos privados al grupo',async e=>{
+  const {ctx,S,el,ui}=e,{plan}=aula215(e);
+  S.alumnos[0].piar=true;const piar=ctx.obtenerPiar('A');piar.diagnostico='PRIVADO';
+  plan.ajustes='Mantener';
+  for(let n=0;n<2;n++){
+    ctx.asistenteDuaTiza('s1');ctx.cargarDuaTiza('lectura');el('dua-barrera').value='Mi barrera';el('dua-guardar').checked=true;
+    el('dua-al').value='A';ctx.aplicarDuaTiza();
+  }
+  assert.match(plan.ajustes,/Mantener/);assert.equal(plan.apoyosDua.length,1);assert.equal(S.bancoDua.length,1);
+  assert.doesNotMatch(JSON.stringify(plan),/PRIVADO/);assert.equal(piar.ajustes[0].barreras,'Mi barrera');
+  const duo='s1|'+plan.apoyosDua[0].id;
+  assert.ok(ctx.registrarEvidenciaRuta(muestraRuta(e,{dua:duo})));
+  assert.equal(ctx.registrarEvidenciaRuta(muestraRuta(e,{dua:duo,impacto:'parcial'})),'');
+  assert.match(ctx.resumenDuaPiar('A'),/Ayudó parcialmente/);assert.equal(ctx.resumenDuaPiar('B'),'');
+  assert.match(ctx.panelDuaTiza(plan),/Ayudó parcialmente · 1/);
+  let html;ui.seg=muestraRuta(e);ctx.api.guardarPDF=async x=>{html=x.html;return {ok:true}};await ctx.pdfRuta();
+  assert.doesNotMatch(html,/Mi barrera|PRIVADO/);
+});
+caso('AA7','Preparar el día, abrirlo sin red, registrar asistencia y texto, sincronizar y borrar copia',async e=>{
+  const {ctx,S}=e,{fecha}=aula215(e);
+  S.alumnos[0].piar=true;ctx.registrarNota('a','A',3);
+  const {m,ejecutar,red,nodos,pendientes}=await cliente(e);
+  const j=await m.api('jornada',{fecha});assert.equal(j.clases.length,1);
+  assert.doesNotMatch(JSON.stringify(j),/"piar"|"notas"|"token"|"diagnostico"/);
+  m.j=j;ejecutar("localStorage.setItem(CLAVE_JORNADA,JSON.stringify(j));info=null;navigator.onLine=false");
+  red.activa=false;await m.cargarInicio();assert.match(nodos['#app'].innerHTML,/Ver jornada guardada/);
+  m.abrirClaseLocal(0);m.vClase();assert.match(nodos['#app'].innerHTML,/Razones/);
+  m.marcar('A','P');await vuelta();m.vAnotar();ejecutar("$('#an-tx').value='Observación guardada'");m.guardarAnotacion();await vuelta();
+  assert.equal(pendientes().length,2);red.activa=true;await m.procesarCola();assert.equal(pendientes().length,0);
+  assert.equal(S.asistencia['g|ar'][fecha].A,'P');assert.match(S.diario[0].novedades,/Observación/);
+  assert.equal(m.jornadaLocal().clases[0].datos.asistencia.A,'P');
+  ejecutar("j.hasta=1;localStorage.setItem(CLAVE_JORNADA,JSON.stringify(j))");assert.equal(m.jornadaLocal(),null);
+});
+caso('AA8','Control autorizado de la clase activa sin permitir saltos ni afectar otras áreas',async e=>{
+  const {ctx,S}=e,{fecha,datos}=aula215(e),{m}=await cliente(e);
+  ctx._proy={...datos,fecha,anioId:S.config.identidadAnio,d:[{t:'uno'},{t:'dos'}],i:0};
+  assert.equal((await m.api('proyeccion',{...datos,fecha,paso:1})).actual,2);
+  await assert.rejects(m.api('proyeccion',{...datos,fecha,paso:-2}));
+  await assert.rejects(m.api('proyeccion',{...datos,areaId:'otra',fecha,paso:-1}));
+  assert.equal(ctx._proy.i,1);
+});
+caso('AA9','El escáner transforma a grises y rechaza adjuntos incorrectos o excesivos',async e=>{
+  const {m}=await cliente(e),pixeles=new Uint8ClampedArray([80,120,90,255,250,250,250,255]);
+  m.contrastePapelTiza(pixeles);assert.equal(pixeles[0],pixeles[1]);assert.equal(pixeles[4],255);
+  for(const foto of ['texto','data:image/jpeg;base64,/9j/'+('A'.repeat(260000))])assert.ok(e.ctx.registrarEvidenciaRuta(muestraRuta(e,{foto}),'celular'));
+  assert.equal(e.S.evidenciasAula.length,0);
+});

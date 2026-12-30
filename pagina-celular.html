@@ -71,13 +71,173 @@ let pestana = 'asistencia';
 let actividadSel = '', notasAct = {}, anot = { alumnoId: '', tipo: 'positiva' }, azar = { usados: [], sinRepetir: true, ultimo: '' };
 
 function aviso(t, ms = 2600) { const a = $('#aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.style.display = 'none'; }, ms); }
+// La página sin datos se guarda por separado. La jornada se prepara solo a petición del docente.
+const CLAVE_JORNADA='tiza-jornada-215', RUTA_JORNADA='/cel/jornada-215.html';
+let sinRed=false;
+function jornadaLocal(){
+  if(!token)return null;
+  try{
+    const j=JSON.parse(localStorage.getItem(CLAVE_JORNADA)||'null');
+    if(!j)return null;
+    if(Date.now()>=j.hasta||(info&&(j.info.contextoAnio!==info.contextoAnio||(info.dispositivo&&j.info.dispositivo.id!==info.dispositivo.id)))){
+      localStorage.removeItem(CLAVE_JORNADA);return null;
+    }
+    return j;
+  }catch(e){return null;}
+}
+function herramientasJornada(){
+  const j=jornadaLocal();
+  return `<div class="tarjeta"><h2>Jornada sin conexión</h2>
+    ${j?`<p>${esc(j.info.fechaTexto)} · ${j.clases.length} clases disponibles hasta ${esc(new Date(j.hasta).toLocaleString())}</p>
+      <button class="sec" onclick="abrirJornada()">Ver jornada guardada</button>
+      <button class="sec" onclick="quitarJornada()">Borrar copia</button>`:''}
+    ${sinRed?'<p>Se está usando la copia local. Los cambios se envían al recuperar la conexión con Tiza y mantener esta página abierta.</p><button class="primario" onclick="cargarInicio()">Volver a conectar</button>':
+      `<details><summary>Preparar un día</summary>
+      <p>Usa un dispositivo personal con bloqueo. Se guardarán el horario, las sesiones, la lista y la asistencia en este navegador durante un máximo de siete días, hasta que venza el permiso. Una nueva copia reemplaza la anterior.</p>
+      <label>Fecha<input type="date" id="jornada-fecha" value="${esc(info.fecha)}"></label>
+      <button id="jornada-preparar" class="primario" onclick="prepararJornada(this)">Preparar jornada</button></details>`}
+      <p class="ayuda">Abre y guarda <a href="${RUTA_JORNADA}">este acceso</a> en favoritos mientras hay red. Ábrelo en el mismo navegador. Si se vacía la caché tendrás que volver a conectarte.</p></div>`;
+}
+async function prepararJornada(btn){
+  if(!token||!info||sinRed)return;
+  const fecha=$('#jornada-fecha').value,antes=info,credencial=token;
+  if(!fecha)return aviso('Selecciona una fecha.');
+  btn.disabled=true;
+  try{
+    const j=await api('jornada',{fecha:fecha});
+    if(antes!==info||credencial!==token)return;
+    if(!j.clases.length)return aviso('No hay clases programadas para ese día.');
+    if(!j.hasta||j.hasta<=Date.now())return aviso('Revisa la vigencia de la vinculación.');
+    if(window.isSecureContext && 'serviceWorker' in navigator){
+      try{await navigator.serviceWorker.register('/cel/acceso-215.js',{scope:RUTA_JORNADA});}catch(e){ /* Se conserva la caché HTTP. */ }
+    }
+    const pagina=await fetch(RUTA_JORNADA,{cache:'reload'});
+    if(!pagina.ok)throw Error('No se pudo preparar el acceso sin red.');
+    await pagina.text();
+    if(antes!==info||credencial!==token)return;
+    localStorage.setItem(CLAVE_JORNADA,JSON.stringify(j));
+    aviso('Jornada lista. Conserva este acceso en favoritos.',6000);
+    if(typeof location!=='undefined'&&location.pathname!==RUTA_JORNADA)location.assign(RUTA_JORNADA);
+    else cargarInicio();
+  }catch(e){aviso(e.name==='QuotaExceededError'?'Falta espacio. La copia anterior se conserva.':e.message,6000);}
+  finally{btn.disabled=false;}
+}
+function quitarJornada(){
+  localStorage.removeItem(CLAVE_JORNADA);sinRed=false;info=null;cargarInicio();
+}
+function abrirJornada(){
+  const j=jornadaLocal();
+  if(!j)return aviso('No hay una copia vigente.');
+  ctx=null;info=j.info;sinRed=true;pestana='asistencia';
+  $('#pestanas').hidden=true;$('#atras').hidden=true;$('#titulo').textContent='Jornada guardada';
+  $('#sub').textContent=info.fechaTexto;
+  $('#app').innerHTML=herramientasJornada()+
+    (cola.length?'<button class="sec" onclick="revisarCola()">Revisar pendientes</button>':'')+
+    j.clases.map((x,i)=>`<button class="clase" onclick="abrirClaseLocal(${i})"><b>${esc(x.inicio+'–'+x.fin+' · '+x.datos.grupo+' · '+x.datos.area)}</b>
+    <br>${esc(x.datos.sesion&&x.datos.sesion.titulo||'Sin planeación')}</button>`).join('');
+  procesarCola();
+}
+function abrirClaseLocal(i){
+  const j=jornadaLocal(),x=j&&j.clases[i];
+  if(!x)return aviso('La jornada ya no está disponible.');
+  ctx={grupoId:x.grupoId,areaId:x.areaId,fecha:j.info.fecha,datos:x.datos,local:true};
+  actividadSel='';anot={alumnoId:'',tipo:'positiva'};azar={usados:[],sinRepetir:true,ultimo:''};
+  for(const item of cola.filter(y=>mismaCola(y)&&!y.conflicto)){
+    const b=item.cuerpo;
+    if(item.accion==='asistencia'&&b.grupoId===x.grupoId&&b.areaId===x.areaId&&b.fecha===ctx.fecha){
+      if(b.estado)x.datos.asistencia[b.alumnoId]=b.estado;else delete x.datos.asistencia[b.alumnoId];
+    }
+  }
+  $('#atras').hidden=false;$('#titulo').textContent=x.datos.grupo+' · '+x.datos.area;
+  $('#sub').textContent=j.info.fechaTexto+' · Copia local';
+  pestana='asistencia';dibujarPestanas();dibujar();
+}
+function confirmarMarcaLocal(item){
+  if(item.accion!=='asistencia'&&item.accion!=='todosPresentes')return;
+  const j=jornadaLocal(),b=item.cuerpo;
+  if(!j||b.contextoAnio!==j.info.contextoAnio||b.fecha!==j.info.fecha)return;
+  for(const x of j.clases.filter(y=>y.grupoId===b.grupoId&&y.areaId===b.areaId)){
+    const a=x.datos.asistencia;
+    if(item.accion==='todosPresentes')x.datos.alumnos.forEach(al=>{if(!a[al.id])a[al.id]='P';});
+    else if(b.estado)a[b.alumnoId]=b.estado;
+    else delete a[b.alumnoId];
+  }
+  try{localStorage.setItem(CLAVE_JORNADA,JSON.stringify(j));}catch(e){localStorage.removeItem(CLAVE_JORNADA);}
+}
+async function controlClaseTiza(paso){
+  const antes=ctx;
+  if(!antes||antes.local)return aviso('El control remoto necesita conexión.');
+  try{
+    const r=await api('proyeccion',{grupoId:antes.grupoId,areaId:antes.areaId,fecha:antes.fecha,paso:paso});
+    if(ctx===antes&&$('#estado-proy'))$('#estado-proy').textContent='Diapositiva '+r.actual+' de '+r.total;
+  }catch(e){aviso(e.message,4500);}
+}
+function dictarTiza(id){
+  const campo=$('#'+id);
+  const Voz=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Voz||!window.isSecureContext){campo.focus();return aviso('Usa el micrófono del teclado para dictar en este navegador.',5500);}
+  if(!confirm('El servicio de voz del navegador podría enviar audio para transcribirlo. Evita datos identificables. ¿Iniciar dictado?'))return;
+  try{
+    const voz=new Voz();voz.lang='es-CO';voz.interimResults=false;
+    voz.onresult=function(e){if(!campo.isConnected)return;campo.value=(campo.value+' '+e.results[0][0].transcript).trim().slice(0,campo.maxLength>0?campo.maxLength:1200);campo.focus();};
+    voz.onerror=function(){aviso('Dictado no disponible. Usa el micrófono del teclado.');};
+    voz.start();aviso('Escuchando…');
+  }catch(e){aviso('No se pudo activar el micrófono.');}
+}
+function contrastePapelTiza(pixeles){
+  for(let i=0;i<pixeles.length;i+=4){
+    const gris=pixeles[i]*0.299+pixeles[i+1]*0.587+pixeles[i+2]*0.114;
+    pixeles[i]=pixeles[i+1]=pixeles[i+2]=(gris-128)*1.55+145;
+  }
+}
+function dibujarEscaneoTiza(panel){
+  if(!panel.original)return;
+  const img=panel.original,c=document.createElement('canvas'),g=c.getContext('2d'),giro=panel.giro;
+  const margen=Number($('#em-margen').value)/100;
+  const ancho=img.width*(1-2*margen),alto=img.height*(1-2*margen);
+  c.width=giro%2?alto:ancho;c.height=giro%2?ancho:alto;
+  g.translate(c.width/2,c.height/2);g.rotate(giro*Math.PI/2);
+  g.drawImage(img,img.width*margen,img.height*margen,ancho,alto,-ancho/2,-alto/2,ancho,alto);
+  if($('#em-documento').checked){
+    const d=g.getImageData(0,0,c.width,c.height);contrastePapelTiza(d.data);g.putImageData(d,0,0);
+  }
+  let url=c.toDataURL('image/jpeg',0.81);
+  for(let q=0.72;url.length>260000&&q>0.23;q-=0.1)url=c.toDataURL('image/jpeg',q);
+  if(url.length>260000){
+    const mini=document.createElement('canvas');mini.width=c.width*0.6;mini.height=c.height*0.6;
+    mini.getContext('2d').drawImage(c,0,0,mini.width,mini.height);url=mini.toDataURL('image/jpeg',0.55);
+  }
+  panel.foto=url.length<=260000?url:'';
+  $('#em-preview').src=panel.foto;$('#em-preview').hidden=!panel.foto;
+  if(!panel.foto)aviso('La imagen sigue siendo grande. Recorta los bordes o repite la foto.');
+}
+async function fotoEvidenciaTiza(input){
+  const f=input.files[0],panel=$('#em-form');
+  if(!f)return;
+  const intento=(panel.intento||0)+1;panel.intento=intento;
+  panel.foto='';panel.original=null;$('#em-preview').hidden=true;panel.ocupado=true;
+  try{
+    const img=new Image();
+    const url=await reducirFoto(f,1150);
+    await new Promise((ok,mal)=>{img.onload=ok;img.onerror=mal;img.src=url;});
+    if(!panel.isConnected||panel.intento!==intento)return;
+    panel.original=img;panel.giro=0;dibujarEscaneoTiza(panel);
+  }catch(e){aviso('No se pudo cargar la foto.');}
+  finally{if(panel.intento===intento)panel.ocupado=false;}
+}
+function limpiarFotoTiza(panel){
+  panel.intento=(panel.intento||0)+1;panel.ocupado=false;panel.foto='';panel.original=null;
+  $('#em-archivo').value='';$('#em-preview').hidden=true;$('#em-preview').src='data:,';
+  $('#em-margen').value='0';$('#em-documento').checked=false;
+}
+
 async function api(accion, cuerpo = {}) {
   let r;
   try { r = await fetch('/cel/api/' + accion, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(info ? {anio:info.anio,contextoAnio:info.contextoAnio} : {}), ...cuerpo, token }), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); }
   catch (e) { throw Object.assign(new Error('Sin conexión con el computador.'), { red: true }); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (d.revincular) { token = ''; localStorage.removeItem(LS.token); pantallaVincular(d.error); }
+    if (d.revincular) { localStorage.removeItem(CLAVE_JORNADA); token = ''; localStorage.removeItem(LS.token); pantallaVincular(d.error); }
     throw Object.assign(new Error(d.error || 'Error'), { codigo: r.status, red: r.status >= 500, otroAnio:d.otroAnio, revisarHoja:d.revisarHoja, conflicto:d.conflicto, actual:d.actual, alumno:d.alumno, actividad:d.actividad });
   }
   return d;
@@ -98,6 +258,7 @@ if (cola.length) {
 }
 function enviar(accion, cuerpo) {
   if (!info || !info.contextoAnio) return aviso('Abre Inicio para verificar el año lectivo.');
+  if(sinRed&&!jornadaLocal()){aviso('La jornada ha vencido. Vuelve a conectarte.');return false;}
   const item = { accion, cuerpo:{...cuerpo,anio:info.anio,contextoAnio:info.contextoAnio} };
   identificarEnvio(item);
   const anterior = cola.find(a => a.conflicto && mismaCasilla(a,item));
@@ -105,7 +266,9 @@ function enviar(accion, cuerpo) {
     item.conflicto = true; item.revision = anterior.revision;
     aviso('Hay una diferencia pendiente. Revisa los pendientes en Inicio.');
   }
-  cola.push(item); guardarCola(); procesarCola();
+  cola.push(item);
+  try{guardarCola();}catch(e){cola.pop();aviso('No se pudo guardar el envío. Libera espacio o sincroniza los pendientes.',7000);return false;}
+  procesarCola();return true;
 }
 function mismaCola(x) { return info && x.cuerpo.contextoAnio === info.contextoAnio && +x.cuerpo.anio === +info.anio; }
 function mismaCasilla(a,b) {
@@ -160,7 +323,7 @@ async function procesarCola() {
   try {
     while (cola.some(x => mismaCola(x) && !x.conflicto)) {
       const x = cola.find(x => mismaCola(x) && !x.conflicto);
-      try { await api(x.accion, x.cuerpo); cola=cola.filter(a=>a!==x); guardarCola(); }
+      try { await api(x.accion, x.cuerpo); cola=cola.filter(a=>a!==x); guardarCola(); confirmarMarcaLocal(x); }
       catch (e) {
         if (e.conflicto && ['nota','asistencia','entrega'].includes(x.accion) && e.actual !== undefined) {
           for (const y of cola) if (mismaCasilla(y,x)) {
@@ -199,7 +362,7 @@ function pantallaVincular(error) {
 async function vincular() {
   try {
     const d = await api('vincular', { pin: $('#pin').value, nombre: $('#nombre').value });
-    token = d.token; localStorage.setItem(LS.token, token);
+    localStorage.removeItem(CLAVE_JORNADA);token = d.token; localStorage.setItem(LS.token, token);
     aviso('Celular vinculado ✔');
     info = null;
     cargarInicio();
@@ -210,7 +373,11 @@ async function vincular() {
 async function cargarInicio() {
   ctx = null; $('#pestanas').hidden = true; $('#atras').hidden = true;
   if (!token) return pantallaVincular();
-  try { info = await api('inicio'); } catch (e) { if (token) pantallaError(e.message, cargarInicio); return; }
+  if(typeof navigator!=='undefined'&&navigator.onLine===false&&jornadaLocal())return abrirJornada();
+  try { info = await api('inicio');sinRed=false; } catch (e) {
+    if(e.red&&!e.codigo&&jornadaLocal())return abrirJornada();
+    if(token)pantallaError(e.message,cargarInicio);return;
+  }
   $('#titulo').textContent = info.docente ? 'Hola, ' + info.docente.split(' ')[0] : 'Tiza';
   $('#sub').textContent = 'Año ' + info.anio + ' · ' + info.fechaTexto + (info.periodo ? ' · ' + info.periodo : '');
   guardarCola(); procesarCola();
@@ -222,6 +389,7 @@ async function cargarInicio() {
         <b>${esc(c.inicio)}–${esc(c.fin)} · ${esc(c.grupo)}</b>${c.actual ? '<span class="chip">Ahora</span>' : ''}${c.asistencia ? '<span class="chip ok">✔ Asistencia</span>' : ''}<br>
         <span class="ayuda">${esc(c.area)}${c.plan ? ' · 📝 ' + esc(c.plan) : ''}</span></button>`).join('') : '<p class="ayuda">No hay clases en tu horario para hoy.</p>'}
     </div>
+    ${herramientasJornada()}
     <div class="tarjeta"><h2>Otro grupo o fecha</h2>
       <label>Grupo</label><select id="g" onchange="dibujarAreas()">${grupos.map((g) => `<option value="${g.id}">${esc(g.nombre)}</option>`).join('')}</select>
       <div class="fila"><div style="flex:1"><label>Área</label><select id="a"></select></div><div style="flex:1"><label>Fecha</label><input type="date" id="f" value="${esc(info.fecha)}"></div></div>
@@ -237,7 +405,7 @@ function nuevoPendiente() { const t = $('#np').value.trim(); if (!t) return; env
 async function desvincular() {
   if (!confirm('¿Desvincular este celular? Tendrás que pedir un PIN nuevo en el computador.')) return;
   try { await api('desvincular'); } catch (e) { /* igual se olvida aquí */ }
-  token = ''; localStorage.removeItem(LS.token); pantallaVincular();
+  localStorage.removeItem(CLAVE_JORNADA);token = ''; localStorage.removeItem(LS.token); pantallaVincular();
 }
 function pantallaError(msg, reintentar) {
   $('#app').innerHTML = `<div class="tarjeta"><h2>⚠️ ${esc(msg)}</h2><p class="ayuda">Revisa que el computador esté encendido, con el Planeador abierto y en la misma red que este celular.</p>
@@ -268,11 +436,11 @@ async function recargarClase() {
   $('#sub').textContent = ctx.datos.fechaTexto;
   dibujarPestanas(); dibujar();
 }
-function volver() { cargarInicio(); }
+function volver() { if(ctx&&ctx.local&&jornadaLocal())abrirJornada();else cargarInicio(); }
 const PESTANAS = [['asistencia', '✅', 'Lista'], ['notas', '📊', 'Notas'], ['camara', '📷', 'Cámara'], ['anotar', '📝', 'Anotar'], ['puntos', '🏆', 'Puntos'], ['clase', '📖', 'Clase'], ['diario', '📓', 'Diario'], ['evidencia', '✍️', 'Evidencia'], ['progreso', '🎯', 'Progreso'], ['azar', '🎲', 'Azar']];
 function dibujarPestanas() {
   const p = $('#pestanas'); p.hidden = false;
-  p.innerHTML = PESTANAS.map(([k, i, t]) => `<button aria-pressed="${pestana===k}" class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
+  p.innerHTML = PESTANAS.filter(x=>!ctx.local||['asistencia','anotar','clase','evidencia','azar'].includes(x[0])).map(([k, i, t]) => `<button aria-pressed="${pestana===k}" class="${pestana === k ? 'on' : ''}" onclick="pestana='${k}';dibujarPestanas();dibujar()"><span>${i}</span>${t}</button>`).join('');
 }
 function dibujar() {
   const d = ctx.datos;
@@ -294,10 +462,20 @@ function vAsistencia() {
 function marcar(alumnoId, e) {
   const a = ctx.datos.asistencia, estadoAnterior = a[alumnoId] || ''; const estado = estadoAnterior === e ? '' : e;
   if (estado) a[alumnoId] = estado; else delete a[alumnoId];
-  enviar('asistencia', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha, alumnoId, estado, estadoAnterior });
+  if(!enviar('asistencia', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha, alumnoId, estado, estadoAnterior })){
+    if(estadoAnterior)a[alumnoId]=estadoAnterior;else delete a[alumnoId];
+  }
   vAsistencia();
 }
 function todosPresentes() {
+  if(ctx.local){
+    const a=ctx.datos.asistencia;
+    for(const al of ctx.datos.alumnos)if(!a[al.id]){
+      if(!enviar('asistencia',{grupoId:ctx.grupoId,areaId:ctx.areaId,fecha:ctx.fecha,alumnoId:al.id,estado:'P',estadoAnterior:''}))break;
+      a[al.id]='P';
+    }
+    vAsistencia();return;
+  }
   ctx.datos.alumnos.forEach((x) => { if (!ctx.datos.asistencia[x.id]) { ctx.datos.asistencia[x.id] = 'P'; } });
   enviar('todosPresentes', { grupoId: ctx.grupoId, areaId: ctx.areaId, fecha: ctx.fecha });
   vAsistencia();
@@ -442,8 +620,8 @@ function ponerNota(alumnoId, input) {
   if (v !== '' && (isNaN(+v) || +v < e.min || +v > e.max)) { aviso(`La nota debe estar entre ${e.min} y ${e.max}`); input.value = notasAct[alumnoId] == null ? '' : notasAct[alumnoId]; return; }
   const previa = notasAct[alumnoId];
   const notaAnterior = previa == null || previa === '' ? null : Number(String(previa).replace(',', '.'));
+  if(!enviar('nota', { actividadId: actividadSel, alumnoId, valor: v, notaAnterior, operacionId:nuevaOperacionNota() })){input.value=previa==null?'':previa;return;}
   notasAct[alumnoId] = v; input.classList.toggle('bajo', v !== '' && +v < e.aprobacion);
-  enviar('nota', { actividadId: actividadSel, alumnoId, valor: v, notaAnterior, operacionId:nuevaOperacionNota() });
 }
 
 function vAnotar() {
@@ -451,12 +629,12 @@ function vAnotar() {
   $('#app').innerHTML = `<div class="tarjeta"><label>¿Sobre quién?</label>
     <select id="an-al" onchange="anot.alumnoId=this.value"><option value="">👥 Todo el grupo (va al diario de campo)</option>${d.alumnos.map((a) => `<option value="${a.id}" ${anot.alumnoId === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select>
     <label>Tipo</label><div class="chips">${Object.entries(info.tipos).map(([k, t]) => `<button class="${anot.tipo === k ? 'on' : ''}" onclick="anot.tipo='${k}';vAnotar()">${esc(t)}</button>`).join('')}</div>
-    <label>Anotación</label><textarea id="an-tx" rows="4" placeholder="Escribe o dicta con el micrófono del teclado…"></textarea>
+    <button class="sec" onclick="dictarTiza('an-tx')">Dictar anotación</button><label>Anotación</label><textarea id="an-tx"  rows="4" placeholder="Escribe o dicta con el micrófono del teclado…"></textarea>
     <button class="primario ancho" style="margin-top:10px" onclick="guardarAnotacion()">Guardar anotación</button></div>`;
 }
 function guardarAnotacion() {
   const texto = $('#an-tx').value.trim(); if (!texto) return aviso('Escribe la anotación');
-  enviar('anotacion', { grupoId: ctx.grupoId, areaId: ctx.areaId, alumnoId: anot.alumnoId, tipo: anot.tipo, texto });
+  if(!enviar('anotacion', { fecha:ctx.fecha, grupoId: ctx.grupoId, areaId: ctx.areaId, alumnoId: anot.alumnoId, tipo: anot.tipo, texto }))return;
   $('#an-tx').value = ''; aviso('Anotación guardada ✔');
 }
 
@@ -477,6 +655,8 @@ function hojaPuntos(alumnoId) {
 function vClase() {
   const s = ctx.datos.sesion;
   $('#app').innerHTML = s ? `<div class="tarjeta"><h2>📝 ${esc(s.titulo || 'Planeación')}</h2>${s.sesion ? `<p><b>${esc(s.sesion)}</b></p>` : ''}
+    ${ctx.local?'':`<div class="fila"><button class="sec" onclick="controlClaseTiza(-1)">Anterior</button><button class="sec" onclick="controlClaseTiza(0)">Estado</button><button class="primario" onclick="controlClaseTiza(1)">Siguiente</button></div>
+    <p id="estado-proy" role="status">Para controlar las diapositivas, inicia la proyección desde Mi clase ahora en el computador.</p>`}
     ${s.objetivo ? `<div class="momento"><b>🎯 Objetivo</b>${esc(s.objetivo)}</div>` : ''}${s.pregunta ? `<div class="momento"><b>❓ Pregunta problematizadora</b>${esc(s.pregunta)}</div>` : ''}
     ${s.momentos.map((m) => `<div class="momento"><b>${esc(m.t)}</b>${esc(m.texto)}${m.med ? `<br><small class="ayuda">🧰 ${esc(m.med)}</small>` : ''}</div>`).join('') || '<p class="ayuda">La sesión de esta fecha aún no tiene momentos escritos.</p>'}</div>`
     : '<div class="tarjeta">No hay una planeación con sesión en esta fecha para este grupo y área.</div>';
@@ -506,6 +686,17 @@ function vEvidenciaMovil(){
     <label>Actividad<select id="em-act"><option value="">Sin actividad</option>${opciones(d.actividades)}</select></label>
     <label>Resultado<select id="em-nivel" required><option value="">Selecciona…</option><option value="apoyo">Requiere apoyo</option><option value="proceso">En proceso</option><option value="logrado">Logrado</option></select></label>
     <label>¿Qué demostró?<textarea id="em-texto" required maxlength="1200"></textarea></label>
+    <button class="sec" type="button" onclick="dictarTiza('em-texto')">Dictar observación</button>
+    <label>Error observado (opcional)<input id="em-error" maxlength="90"></label>
+    <details><summary>Fotografiar o escanear un trabajo</summary>
+      <p>Adjunta una página sin datos ajenos al trabajo. La imagen se conserva en la ficha y queda fuera del PDF.</p>
+      <input id="em-archivo" type="file" accept="image/*" capture="environment" onchange="fotoEvidenciaTiza(this)">
+      <label><input type="checkbox" style="width:auto" id="em-documento" onchange="dibujarEscaneoTiza(this.form)"> Documento en alto contraste</label>
+      <label>Recortar bordes<input type="range" min="0" max="25" id="em-margen" value="0" onchange="dibujarEscaneoTiza(this.form)"></label>
+      <button type="button" class="sec" onclick="if(this.form.original){this.form.giro=(this.form.giro+1)%4;dibujarEscaneoTiza(this.form)}">Girar</button>
+      <button type="button" class="sec" onclick="limpiarFotoTiza(this.form)">Quitar foto</button>
+      <img id="em-preview" alt="Vista previa del escaneo" style="max-width:100%" hidden>
+    </details>
     <label>Próximo paso<textarea id="em-paso" maxlength="600"></textarea></label>
     <p>Se añade a la ficha sin cambiar notas. El texto puede incluirse en su PDF.</p>
     <button class="primario">Registrar evidencia</button></form>`;
@@ -514,8 +705,11 @@ function vEvidenciaMovil(){
     const valor=k=>$('#em-'+k).value.trim();
     if(!valor('texto')||!valor('al')||!valor('nivel'))return aviso('Completa estudiante, resultado y observación.');
     if(!info||!info.contextoAnio)return aviso('Actualiza Inicio antes de registrar.');
-    enviar('evidencia',{grupoId:ctx.grupoId,areaId:ctx.areaId,periodoId:d.periodoId,fecha:ctx.fecha,alumnoId:valor('al'),
-      competenciaId:valor('comp'),actividadId:valor('act'),fase:valor('fase'),nivel:valor('nivel'),texto:valor('texto'),siguiente:valor('paso')});
+    if(this.ocupado)return aviso('Espera a que termine el escaneo.');
+    if($('#em-archivo').value&&!this.foto)return aviso('Revisa o quita la foto antes de registrar.');
+    if(!enviar('evidencia',{foto:this.foto||'',etiqueta:valor('error'),grupoId:ctx.grupoId,areaId:ctx.areaId,periodoId:d.periodoId,fecha:ctx.fecha,alumnoId:valor('al'),
+      competenciaId:valor('comp'),actividadId:valor('act'),fase:valor('fase'),nivel:valor('nivel'),texto:valor('texto'),siguiente:valor('paso')}))return;
+    limpiarFotoTiza(this);$('#em-error').value='';
     for(const k of ['al','nivel','texto','paso']) $('#em-'+k).value='';
     aviso('Evidencia en cola para sincronizar.');
   };
@@ -549,5 +743,11 @@ function elegirAzar() {
   const t = setInterval(() => { el.textContent = lista[Math.floor(Math.random() * lista.length)].corto; if (++n > 12) { clearInterval(t); const a = lista[Math.floor(Math.random() * lista.length)]; azar.ultimo = a.corto; azar.usados.push(a.id); vAzar(); if (navigator.vibrate) navigator.vibrate(80); } }, 70);
 }
 
+setInterval(function(){
+  if(sinRed&&!jornadaLocal()){
+    sinRed=false;info=null;ctx=null;$('#pestanas').hidden=true;
+    pantallaError('La jornada ya venció. Conecta de nuevo con el computador.',cargarInicio);
+  }
+},30000);
 guardarCola(); procesarCola(); cargarInicio();
 </script></body></html>
